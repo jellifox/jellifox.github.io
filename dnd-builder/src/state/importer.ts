@@ -3,7 +3,7 @@
 
 import type { BookIndex, IndexEntry } from '../data/toc'
 import type { AbilityKey, CharacterChoices, MulticlassPick } from '../types'
-import { WEAPONS } from '../rules/rules'
+import { ARMORS, WEAPONS } from '../rules/rules'
 import { DEFAULT_CHOICES } from './draft'
 import { SAVE_FORMAT, normalizeChoices } from './roster'
 
@@ -48,7 +48,7 @@ function fromMianbuan(state: { page1: Loose; page2?: Loose }, index: BookIndex):
     c.multiclasses = picks.slice(1).map((p): MulticlassPick => ({
       classUrl: p.url, subclassUrl: p.subclassUrl, level: p.level, skill: null,
     }))
-    c.level = picks.reduce((n, p) => n + p.level, 0)
+    c.level = Math.max(1, Math.min(20, picks.reduce((n, p) => n + p.level, 0)))
   } else {
     c.level = Math.max(1, Math.min(20, parseInt(p1.level, 10) || 1))
   }
@@ -72,9 +72,17 @@ function fromMianbuan(state: { page1: Loose; page2?: Loose }, index: BookIndex):
   }
 
   c.shield = p1.shield === '是'
-  c.weaponIds = ((p1.weapons ?? []) as Loose[])
-    .map(w => WEAPONS.find(d => d.nameCn && String(w.name ?? '').includes(d.nameCn))?.id)
-    .filter((x): x is string => !!x)
+  c.heroicInspiration = !!p1.heroicInspiration
+  // 按中文名长度降序匹配，避免「长矛」被更短的「矛」抢先命中
+  const weaponsByLen = [...WEAPONS].sort((a, b) => b.nameCn.length - a.nameCn.length)
+  c.weaponIds = [...new Set(((p1.weapons ?? []) as Loose[])
+    .map(w => weaponsByLen.find(d => d.nameCn && String(w.name ?? '').includes(d.nameCn))?.id)
+    .filter((x): x is string => !!x))]
+  // 从装备文本尝试还原护甲
+  const equipText = String(p2.equipment ?? '')
+  const armorsByLen = [...ARMORS].filter(a => a.id !== 'none').sort((a, b) => b.nameCn.length - a.nameCn.length)
+  const armorHit = armorsByLen.find(a => equipText.includes(a.nameCn))
+  if (armorHit) c.armorId = armorHit.id
   c.alignment = String(p2.alignment ?? '')
   c.about = String(p2.backstory ?? '')
   const langs = String(p2.languages ?? '').split(/[、，,\s]+/).filter(Boolean)

@@ -7,9 +7,9 @@ const mods = { STR: 0, DEX: 0, CON: 0, INT: 0, WIS: 0, CHA: 3 }
 const byName = (r: ReturnType<typeof classResources>) => Object.fromEntries(r.limits.map(l => [l.name, l.uses]))
 
 describe('classResources', () => {
-  it('术士 5 级：术法点 5，武器精通之类的数量列与法术列不算资源', () => {
+  it('术士 5 级：术法点 5 + 2024 先天术法 2，武器精通之类的数量列与法术列不算资源', () => {
     const inst = classInstances(choices({ level: 5, classUrl: 's' }), loaded({ cls: sorcerer }))
-    expect(byName(classResources(inst, mods))).toEqual({ 术法点: 5 })
+    expect(byName(classResources(inst, mods))).toEqual({ 术法点: 5, 先天术法: 2 })
   })
 
   it('战士 9 级：回气、动作如潮、不屈；武器精通不是资源', () => {

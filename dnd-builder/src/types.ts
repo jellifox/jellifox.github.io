@@ -186,6 +186,7 @@ export interface ClassData {
   skillChoicesRaw: string
   weaponProf: string
   armorTraining: string
+  toolProf: string
   equipmentOptions: string[]
   spellAbility: AbilityKey | null
   /** 「作为兼职角色」段原文：兼职时获得的部分熟练，第三方职业还含兼职先决 */
@@ -278,8 +279,14 @@ export interface CharacterChoices {
   bonusSchemes: Record<string, number> // 加值来源键 -> 所选方案索引（原文含「或者」时）
   traitOptions: Record<string, string> // 选项式特质（精灵血系、邪魔遗赠…）-> 所选行名
   abilityMethod: AbilityMethod
+  /** 2024 规则下忽略旧版/第三方种族的属性加值；开启此项则允许叠加（房规兼容） */
+  useLegacySpeciesBonus: boolean
+  /** 2024 职业内置分支选项（如牧师神圣职阶 protector/thaumaturge、德鲁伊原初职阶 warden/magician） */
+  classOrders: Record<string, string>
   hpMethod: HpMethod
-  hpRolls: number[] // 逐级投骰结果，索引 0 对应 2 级（1 级固定取生命骰最大值）
+  hpRolls: number[] // 旧版扁平投骰（向后兼容）
+  /** 按职业 url 分存的逐级生命骰（索引 0 为该职业首个按升级算的等级），避免升级/兼职错位 */
+  hpRollsByClass: Record<string, number[]>
   hpManual: number | null // 手动指定的生命值上限
   baseScores: Record<AbilityKey, number | null>
   rolledSets: number[][] // 投骰生成的 5 组候选数组
@@ -293,16 +300,27 @@ export interface CharacterChoices {
   bgEquipChoice: number
   armorId: string
   shield: boolean
+  /** 若角色习得法师护甲且未穿甲，是否启用 13+敏捷 计算 AC */
+  mageArmorActive: boolean
   weaponIds: string[]
   /** 武器精通选择的武器 id（超出名额的保留但不生效） */
   masteryIds: string[]
   languages: string[]
   /** 背景工具为「选择一种赌具」之类时的具体选择 */
   toolChoice: string
-  spells: string[] // 从法术速查中勾选的法术
+  spells: string[] // 旧版扁平法术列表（向后兼容）
+  /** 按职业 classUrl 分开准备的法术列表（符合 5E 兼职分职业准备规则） */
+  spellsByClass: Record<string, string[]>
+  /** 魔契师 11/13/15/17 级玄奥秘法（6–9 环各 1 道） */
+  mysticArcanum: Record<number, string>
+  /** 特性或房规解锁的额外跨职法术列表（如魔法奥秘、神圣之魂、特殊子职等） */
+  extraSpellLists?: string[]
+  /** 职业可选菜单资源选择项（超魔法、魔能祈唤、战技、血咒等）：resourceUrl -> 已选条目 */
+  featurePicks?: Record<string, TraitEntry[]>
   spellsText: string // 额外自由输入的法术
-  /** 专长/种族自选法术：FeatSpellChoice.key -> 所选列表与法术 */
-  featSpells: Record<string, { list: string; spells: string[] }>
+  /** 专长/种族自选法术：FeatSpellChoice.key -> 所选列表、法术与施法属性 */
+  featSpells: Record<string, { list: string; spells: string[]; ability?: AbilityKey }>
   feats: Record<string, TraitEntry> // 槽位 key（origin/style/lv4/lv19epic…）-> 已选专长快照
+  heroicInspiration: boolean
   about: string
 }

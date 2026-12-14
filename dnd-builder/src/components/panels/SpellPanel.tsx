@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
+import type { AbilityKey } from '../../types'
 import { ABILITY_CN } from '../../data/mappings'
-import {
-  classInstances, maxPreparableRing, onClassList, spellAbilityOf, spellPreparable, spellQuotas, spellSlotsFor,
-} from '../../rules/multiclass'
-import { effectiveSpellList, grantedSpells, spellGroupOptions } from '../../rules/spells'
+import { SPELL_CLASSES } from '../../data/parsers'
+import { onClassList, spellAbilityOf, spellListNames } from '../../rules/multiclass'
+import { effectiveSpellList, spellGroupOptions } from '../../rules/spells'
 import { deriveCharacter } from '../../rules/character'
+import { fmtMod } from '../../rules/rules'
+import { IconSparkle } from '../icons'
 import { EntityStatus, Section, type PanelProps } from '../ui'
-
-// ---------- 第五步：法术（从法术速查中勾选，覆盖全部扩展书） ----------
 
 const RING_NAMES = ['戏法', '一环', '二环', '三环', '四环', '五环', '六环', '七环', '八环', '九环']
 
@@ -16,185 +16,206 @@ export function SpellPanel({
   update,
   loaded,
   flags,
-}: Pick<PanelProps, 'choices' | 'update' | 'loaded' | 'flags'>) {
+  activeFlash,
+}: Pick<PanelProps, 'choices' | 'update' | 'loaded' | 'flags' | 'activeFlash'>) {
   const [filter, setFilter] = useState('')
-  const cls = loaded.cls
-  const spellList = loaded.spellList
-  const inst = classInstances(choices, loaded)
-  // 兼职时按兼职施法者表合算法术位；契约魔法单列
-  const slotInfo = spellSlotsFor(inst)
-  // 每个职业在自己的等级上的戏法/准备法术名额（规则：法术准备按职业分别决定）
-  const quotas = spellQuotas(inst)
-  const quotaRows = quotas.rows
-  // 特性赋予的法术（种族/子职/专长），不占名额
-  const granted = useMemo(() => grantedSpells(choices, loaded), [choices, loaded])
-  const hasSlots = Object.keys(slotInfo.slots).length > 0 || !!slotInfo.pact
+  const [activeClassTab, setActiveClassTab] = useState<string>('')
+  const [showCrossClass, setShowCrossClass] = useState(false)
 
-  // 可准备的最高环阶：各职业按自己的等级算，取其中最高者决定显示到哪一环
-  const maxRing = Math.max(-1, ...inst.map(maxPreparableRing))
-  // 职业可选法术：从全表按各职业可用列表筛选（含三分之一施法者的法师列表、魔法奥秘）
-  const classSpells = useMemo(
-    () => (spellList?.all ?? []).filter(s => inst.some(i => onClassList(s, i))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [spellList, inst.map(i => `${i.cls.id}${i.level}${i.subclass?.id ?? ''}`).join()]
+  const d = useMemo(() => deriveCharacter(choices, loaded), [choices, loaded])
+  const spellList = loaded.spellList
+  const allSpells = useMemo(() => spellList?.all ?? [], [spellList])
+  const byName = useMemo(() => new Map(allSpells.map(sp => [sp.name, sp])), [allSpells])
+  const extraLists = choices.extraSpellLists ?? []
+
+  const quotas = d.classSpellQuotas
+  const activeQuota = quotas.find(q => q.inst.cls.id === activeClassTab) ?? quotas[0] ?? null
+  const grantedNames = useMemo(() => new Set(d.granted.map(g => g.name)), [d.granted])
+
+  const autoLists = useMemo(
+    () => (activeQuota ? spellListNames(activeQuota.inst, []) : []),
+    [activeQuota]
   )
-  const byName = new Map(classSpells.map(sp => [sp.name, sp]))
-  const preparable = (name: string) => {
-    const sp = byName.get(name)
-    return !sp || spellPreparable(sp, inst)
-  }
+  const effectiveLists = useMemo(
+    () => (activeQuota ? spellListNames(activeQuota.inst, extraLists) : []),
+    [activeQuota, extraLists]
+  )
+
+  const activeClassSpells = useMemo(() => {
+    if (!activeQuota) return []
+    return allSpells.filter(s => onClassList(s, activeQuota.inst, extraLists))
+  }, [allSpells, activeQuota, extraLists])
+
+  const activePicked = useMemo(
+    () => (activeQuota ? d.spellsByClass[activeQuota.inst.cls.id] ?? [] : []),
+    [d.spellsByClass, activeQuota]
+  )
 
   const byRing = useMemo(() => {
-    if (!spellList) return []
-    const groups: { ring: number; spells: typeof classSpells }[] = []
-    for (let r = 0; r <= Math.max(0, maxRing); r++) {
-      const list = classSpells.filter(
-        s =>
-          s.ring === r &&
-          (!filter ||
-            s.name.toLowerCase().includes(filter.toLowerCase()) ||
-            s.school.includes(filter))
+    if (!activeQuota || !spellList) return []
+    const q = filter.trim().toLowerCase()
+    const groups: { ring: number; spells: typeof activeClassSpells }[] = []
+    for (let r = 0; r <= Math.max(0, activeQuota.maxRing); r++) {
+      const list = activeClassSpells.filter(
+        s => s.ring === r && (!q || s.name.toLowerCase().includes(q) || s.school.includes(q))
       )
       if (list.length) groups.push({ ring: r, spells: list })
     }
     return groups
-  }, [spellList, classSpells, filter, maxRing])
+  }, [spellList, activeQuota, activeClassSpells, filter])
 
-  // 空法术表视同没有（非施法职业在总表里没有条目）
-  const hasSpells = classSpells.length > 0
-  // 专长/种族自选法术（魔法学徒等）：非施法职业也要显示
-  const d = deriveCharacter(choices, loaded)
+  const hasSlots = Object.keys(d.slots.slots).length > 0 || !!d.slots.pact
   const featChoices = d.featSpellChoices
-  if (!cls && !featChoices.length) return null
-  if (!hasSlots && !hasSpells && granted.length === 0 && !featChoices.length) return null
+  const noSpellcastingYet = !hasSlots && quotas.length === 0 && d.granted.length === 0 && !featChoices.length
 
-  function setFeatSpells(key: string, patch: Partial<{ list: string; spells: string[] }>) {
+  function toggleExtraList(clsName: string) {
+    update(prev => {
+      const cur = prev.extraSpellLists ?? []
+      return {
+        extraSpellLists: cur.includes(clsName) ? cur.filter(x => x !== clsName) : [...cur, clsName],
+      }
+    })
+  }
+
+  function setFeatSpells(key: string, patch: Partial<{ list: string; spells: string[]; ability?: AbilityKey }>) {
     update(prev => {
       const cur = prev.featSpells?.[key] ?? { list: '', spells: [] }
       return { featSpells: { ...prev.featSpells, [key]: { ...cur, ...patch } } }
     })
   }
 
-  const slotChips: string[] = []
-  for (const [lv, n] of Object.entries(slotInfo.slots)) slotChips.push(`${lv}环 ×${n}`)
-  if (slotInfo.pact) {
-    slotChips.push(`魔契法术位 ${slotInfo.pact.level}环 ×${slotInfo.pact.count}（短休回复）`)
-  }
-
-  // 名额：戏法与准备法术分开计数，取自职业等级表；已满时禁止再选（取消始终允许）
-  const isCantrip = (name: string) => byName.get(name)?.ring === 0
-  const chosenCantrips = choices.spells.filter(isCantrip).length
-  const chosenLeveled = choices.spells.length - chosenCantrips
-  const maxCantrips = quotas.cantrips
-  const maxPrepared = quotas.prepared
-  const grantedNames = new Set(granted.map(g => g.name))
-
-  function quotaFull(name: string): boolean {
-    if (isCantrip(name)) return maxCantrips != null && chosenCantrips >= maxCantrips
-    return maxPrepared != null && chosenLeveled >= maxPrepared
-  }
-
-  // 已选但不可准备的法术（如降级后）：保留并标红，允许取消
-  const overRing = choices.spells.filter(n => !preparable(n))
-
-  function toggleSpell(name: string) {
-    update(prev => {
-      if (prev.spells.includes(name)) return { spells: prev.spells.filter(s => s !== name) }
-      if (quotaFull(name) || !preparable(name)) return {}
-      return { spells: [...prev.spells, name] }
+  function toggleClassSpell(classUrl: string, name: string) {
+    if (!activeQuota) return
+    const sp = byName.get(name)
+    const isCantrip = sp?.ring === 0
+    const curList = d.spellsByClass[classUrl] ?? []
+    const exists = curList.includes(name)
+    if (!exists) {
+      if (sp && (sp.ring > activeQuota.maxRing || !onClassList(sp, activeQuota.inst, extraLists))) return
+      const curCantrips = curList.filter(n => byName.get(n)?.ring === 0).length
+      const curLeveled = curList.length - curCantrips
+      if (isCantrip && activeQuota.cantrips != null && curCantrips >= activeQuota.cantrips) return
+      if (!isCantrip && activeQuota.prepared != null && curLeveled >= activeQuota.prepared) return
+    }
+    const nextList = exists ? curList.filter(s => s !== name) : [...curList, name]
+    update(() => {
+      const nextMap: Record<string, string[]> = { ...d.spellsByClass, [classUrl]: nextList }
+      return { spellsByClass: nextMap, spells: [] }
     })
   }
 
+  const slotChips: string[] = []
+  for (const [lv, n] of Object.entries(d.slots.slots)) slotChips.push(`${lv}环 ×${n}`)
+  if (d.slots.pact) {
+    slotChips.push(`魔契 ${d.slots.pact.level}环 ×${d.slots.pact.count}（短休）`)
+  }
+
+  const chosenCantrips = activePicked.filter(n => byName.get(n)?.ring === 0).length
+  const chosenLeveled = activePicked.length - chosenCantrips
+  const overRing = activeQuota
+    ? activePicked.filter(n => {
+        const sp = byName.get(n)
+        return sp && (sp.ring > activeQuota.maxRing || !onClassList(sp, activeQuota.inst, extraLists))
+      })
+    : []
+
+  const totalSpellsSelected = d.spells.length
+
   return (
-    <Section step="五" title="法术" hint="法术列表来自速查，覆盖全部扩展书">
-      <div className="kv-grid">
-        {slotChips.length > 0 && (
-          <><span>法术位</span><b>
-            {slotChips.join('，')}
-            {slotInfo.mode === 'multi' && `（兼职施法者等级 ${slotInfo.casterLevel}）`}
-          </b></>
-        )}
-        {maxCantrips != null && (
-          <><span>戏法</span><b className={chosenCantrips > maxCantrips ? 'warn' : ''}>
-            已选 {chosenCantrips} / {maxCantrips}
-          </b></>
-        )}
-        {maxPrepared != null && (
-          <><span>准备法术</span><b className={chosenLeveled > maxPrepared ? 'warn' : ''}>
-            已选 {chosenLeveled} / {maxPrepared}
-          </b></>
-        )}
-        {quotaRows.length > 1 && (
-          <><span>名额来源</span><b>
-            {quotaRows.map(({ i, row }) =>
-              `${i.cls.nameCn}${i.level}：戏法 ${row!.cantrips ?? 0}、准备 ${row!.preparedSpells ?? 0}`
-            ).join('；')}
-          </b></>
-        )}
-        {inst.some(i => spellAbilityOf(i)) && (
-          <><span>施法属性</span><b>
-            {/* 兼职时每个职业的法术用该职业自己的施法属性 */}
-            {inst.filter(i => spellAbilityOf(i))
-              .map(i => `${ABILITY_CN[spellAbilityOf(i)!]}${inst.length > 1 ? `（${i.cls.nameCn}）` : ''}`)
-              .join('、')}
-          </b></>
-        )}
-        {maxRing >= 0 && (
-          <><span>可准备至</span><b>{RING_NAMES[maxRing]}{inst.length > 1 && '（兼职时每个法术按其所属职业的等级判断）'}</b></>
-        )}
-        {choices.spells.length > 0 && (<><span>已选法术</span><b>{choices.spells.length} 个</b></>)}
-      </div>
-      {overRing.length > 0 && (
-        <>
-          <p className="meta warn">
-            以下已选法术超出当前可准备的环阶（可能是降级或改了职业），点击取消：
-          </p>
-          <div className="chip-row">
-            {overRing.map(n => (
-              <button key={n} className="chip small active warn" onClick={() => toggleSpell(n)}>
-                {n} ×
-              </button>
-            ))}
-          </div>
-        </>
+    <Section
+      id="spells"
+      title="奥术法典与法术准备"
+      hint="2024 兼职合算法术位、分职业准备；支持特性自动解锁与跨职法术列表扩展"
+      status={{ kind: 'ok', label: `共 ${totalSpellsSelected} 道法术` }}
+      flash={activeFlash === 'spells'}
+    >
+      {noSpellcastingYet && (
+        <div className="info-banner first-row">
+          <span>当前职业与专长暂无施法能力。选择施法职业、三分之一施法子职或「魔法学徒」等专长后，法术位与法术书将自动展开。</span>
+        </div>
+      )}
+
+      {(slotChips.length > 0 || d.casterSummaries.length > 0) && (
+        <div className="stat-ribbon first-row">
+          {slotChips.length > 0 && (
+            <div className="stat-badge">
+              <span className="stat-badge-k">
+                <IconSparkle size={12} />
+                <span>法术位{d.slots.mode === 'multi' ? `（兼职施法者 ${d.slots.casterLevel} 级）` : ''}</span>
+              </span>
+              <span className="stat-badge-v mono">{slotChips.join(' / ')}</span>
+            </div>
+          )}
+          {d.casterSummaries.length > 0 && (
+            <div className="stat-badge">
+              <span className="stat-badge-k">
+                <IconSparkle size={12} />
+                <span>施法豁免 DC 与法术攻击</span>
+              </span>
+              <span className="stat-badge-v mono">
+                {d.casterSummaries
+                  .map(s => `${d.casterSummaries.length > 1 ? `${s.label} ` : ''}DC ${s.dc} / ${fmtMod(s.attack)}（${ABILITY_CN[s.ability]}）`)
+                  .join('；')}
+              </span>
+            </div>
+          )}
+        </div>
       )}
 
       <EntityStatus flag={flags.spellList} />
 
-      {granted.length > 0 && (
+      {d.granted.length > 0 && (
         <>
           <div className="field-label">
-            特性赋予的法术（{granted.length} 个，自动获得，不占名额）
+            <span>常备与特性赋予法术（{d.granted.length} 道，自动获得，不占职业准备名额）</span>
           </div>
           <div className="chip-row">
-            {granted.map(g => (
-              <span key={g.name} className="chip small granted" title={`${g.source} · ${g.level}级获得`}>
+            {d.granted.map(g => (
+              <span key={g.name} className="chip small granted" title={`${g.source}（${g.level}级获得）`}>
                 {g.name}
-                <span className="tag">{g.level}级</span>
+                <span className="tag">{g.source.split('·')[0]} {g.level}级</span>
               </span>
             ))}
           </div>
         </>
       )}
 
+      {/* 专长、种族、子职特性自带的跨职自选法术（如魔法学徒、逸闻学院魔法发现等） */}
       {featChoices.map(ch => {
         const sel = choices.featSpells?.[ch.key]
         const list = effectiveSpellList(ch, sel?.list)
         const live = d.featSpellPicks[ch.key] ?? []
         const total = ch.groups.reduce((n, g) => n + g.count, 0)
         return (
-          <div key={ch.key} className="feat-spells">
-            <div className="field-label">
-              {ch.source}：自选法术（已选 {live.length}/{total}，不占职业名额）
-              {!ch.chooseList && ch.lists.length > 0 && ` · ${ch.lists.join('、')}法术列表`}
+          <div key={ch.key} className="sub-well">
+            <div className="field-label first-row">
+              <span>
+                {ch.source}：自选法术（已选 {live.length}/{total}，不占职业名额）
+                {!ch.chooseList && ch.lists.length > 0 && `（${ch.lists.join('、')}列表）`}
+              </span>
             </div>
+            {ch.chooseAbility && (
+              <div className="bonus-row">
+                <span className="meta">施法属性（2024 规则三选一）：</span>
+                {(['INT', 'WIS', 'CHA'] as AbilityKey[]).map(abKey => (
+                  <button
+                    key={abKey}
+                    type="button"
+                    className={`chip small ${sel?.ability === abKey ? 'active' : ''}`}
+                    onClick={() => setFeatSpells(ch.key, { ability: abKey })}
+                  >
+                    {ABILITY_CN[abKey]}
+                  </button>
+                ))}
+              </div>
+            )}
             {ch.chooseList && (
               <div className="chip-row">
                 {ch.lists.map(l => (
                   <button
                     key={l}
+                    type="button"
                     className={`chip small ${list === l ? 'active' : ''}`}
-                    // 换列表时清空已选法术，免得旧列表的法术被静默丢弃后还占着位置
                     onClick={() => setFeatSpells(ch.key, { list: l, spells: list === l ? sel?.spells ?? [] : [] })}
                   >
                     {l}法术列表
@@ -203,83 +224,212 @@ export function SpellPanel({
               </div>
             )}
             {list == null ? (
-              <p className="meta">先选择一个法术列表。</p>
+              <p className="meta">请先选择一个职业法术列表。</p>
             ) : ch.groups.map((g, gi) => {
-              const opts = spellGroupOptions(g, list, spellList?.all ?? [])
-                .filter(s => !filter || s.name.toLowerCase().includes(filter.toLowerCase()))
+              const opts = spellGroupOptions(g, list, allSpells)
               const chosen = opts.filter(s => live.includes(s.name)).length
               return (
-                <div key={gi}>
-                  <div className="meta">
-                    {RING_NAMES[g.ring]} × {g.count}
-                    {g.schools.length > 0 && `（${g.schools.join('或')}学派）`}
-                    {g.ritual && '（仪式）'}
-                  </div>
+                <details key={gi} className="traits" open={chosen < g.count}>
+                  <summary>
+                    {RING_NAMES[g.ring]}（已选 {chosen}/{g.count}
+                    {g.schools.length > 0 && `，限 ${g.schools.join('或')}学派`}
+                    {g.ritual && '，限仪式'}）
+                  </summary>
                   <div className="chip-row">
                     {opts.map(s => {
                       const on = live.includes(s.name)
                       return (
                         <button
                           key={s.name}
+                          type="button"
                           className={`chip small ${on ? 'active' : ''}`}
                           disabled={!on && chosen >= g.count}
-                          title={`${s.school} · ${s.source}`}
+                          title={`${s.school}，${s.castingTime}${s.concentration ? '，专注' : ''}${s.ritual ? '，仪式' : ''}，${s.source}`}
                           onClick={() => setFeatSpells(ch.key, {
-                            list: list,
+                            list,
                             spells: on ? live.filter(n => n !== s.name) : [...live, s.name],
                           })}
                         >
                           {s.name}
+                          {s.concentration && <span className="spell-badge">专</span>}
+                          {s.ritual && <span className="spell-badge">仪</span>}
                         </button>
                       )
                     })}
                   </div>
-                </div>
+                </details>
               )
             })}
           </div>
         )
       })}
 
-      {hasSpells && spellList && (
+      {/* 职业分表法术准备 + 跨职法术列表特性解锁 */}
+      {quotas.length > 0 && activeQuota && spellList && (
         <>
+          {quotas.length > 1 && (
+            <div className="spell-tabs">
+              {quotas.map(q => {
+                const list = d.spellsByClass[q.inst.cls.id] ?? []
+                const cCnt = list.filter(n => byName.get(n)?.ring === 0).length
+                const lCnt = list.length - cCnt
+                return (
+                  <button
+                    key={q.inst.cls.id}
+                    type="button"
+                    className={`spell-tab ${activeQuota.inst.cls.id === q.inst.cls.id ? 'active' : ''}`}
+                    onClick={() => setActiveClassTab(q.inst.cls.id)}
+                  >
+                    {q.inst.cls.nameCn} {q.inst.level}级（戏法 {cCnt}/{q.cantrips ?? 0}，准备 {lCnt}/{q.prepared ?? 0}）
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          <div className="info-banner">
+            <span>
+              <b>{activeQuota.inst.cls.nameCn} {activeQuota.inst.level}级</b>
+              {spellAbilityOf(activeQuota.inst) && `，${ABILITY_CN[spellAbilityOf(activeQuota.inst)!]}施法`}
+              {`，可选列表：${effectiveLists.join('、')}`}
+            </span>
+            <span className="inline-actions">
+              <span className="mono">
+                {activeQuota.cantrips != null && `戏法 ${chosenCantrips}/${activeQuota.cantrips}`}
+                {activeQuota.cantrips != null && activeQuota.prepared != null && ' / '}
+                {activeQuota.prepared != null && `准备 ${chosenLeveled}/${activeQuota.prepared}`}
+              </span>
+              <button
+                type="button"
+                className={`btn small ${showCrossClass || extraLists.length > 0 ? 'primary' : ''}`}
+                onClick={() => setShowCrossClass(o => !o)}
+              >
+                跨职法术列表{extraLists.length > 0 ? `（+${extraLists.length}）` : ''}
+              </button>
+            </span>
+          </div>
+
+          {(showCrossClass || extraLists.length > 0) && (
+            <div className="sub-well">
+              <div className="field-label first-row">
+                <span>跨职法术列表解锁（当特性如魔法奥秘、神圣之魂、魔契秘典或 DM 允许选他职法术时开启）</span>
+              </div>
+              <div className="chip-row">
+                {SPELL_CLASSES.map(clsName => {
+                  const isAuto = autoLists.some(n => n.includes(clsName) || clsName.includes(n))
+                  const isExtra = extraLists.includes(clsName)
+                  return (
+                    <button
+                      key={clsName}
+                      type="button"
+                      className={`chip small ${isAuto ? 'granted' : isExtra ? 'active' : ''}`}
+                      disabled={isAuto}
+                      title={isAuto ? '当前职业或子职特性已自动解锁此列表' : `点击解锁或关闭 ${clsName} 法术列表`}
+                      onClick={() => toggleExtraList(clsName)}
+                    >
+                      {clsName}
+                      {isAuto && <span className="tag">已内置</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {overRing.length > 0 && (
+            <div className="warn-banner">
+              <div>以下已选法术超出 {activeQuota.inst.cls.nameCn} 当前可准备范围，点击移除：</div>
+              <div className="chip-row compact-chips">
+                {overRing.map(n => (
+                  <button
+                    key={n}
+                    type="button"
+                    className="chip small warn-chip"
+                    onClick={() => toggleClassSpell(activeQuota.inst.cls.id, n)}
+                  >
+                    {n} ×
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeQuota.arcanumRings.length > 0 && (
+            <div className="sub-well">
+              <div className="field-label first-row">
+                <span>玄奥秘法 Mystic Arcanum（每长休各可施展 1 次，不消耗魔契法术位）</span>
+              </div>
+              <div className="grid2">
+                {activeQuota.arcanumRings.map(ring => {
+                  const opts = activeClassSpells.filter(s => s.ring === ring)
+                  return (
+                    <label key={ring}>
+                      {RING_NAMES[ring]}玄奥秘法
+                      <select
+                        value={choices.mysticArcanum?.[ring] ?? ''}
+                        onChange={e =>
+                          update(prev => ({
+                            mysticArcanum: { ...prev.mysticArcanum, [ring]: e.target.value },
+                          }))
+                        }
+                      >
+                        <option value="">请选择一道 {RING_NAMES[ring]} 法术</option>
+                        {opts.map(s => (
+                          <option key={s.name} value={s.name}>{s.name}（{s.school}）</option>
+                        ))}
+                      </select>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           <label>
-            搜索法术（共 {classSpells.length} 个）
+            搜索法术（当前可选共 {activeClassSpells.length} 道，最高 {RING_NAMES[Math.max(0, activeQuota.maxRing)]}）
             <input
               value={filter}
-              placeholder="输入中文/英文名或学派过滤…"
+              placeholder="输入法术中文、英文名或学派（如防护、塑能）…"
               onChange={e => setFilter(e.target.value)}
             />
           </label>
           <div className="spell-groups">
             {byRing.map(g => (
-              <details key={g.ring} className="traits" open={!!filter}>
+              <details key={g.ring} className="traits" open={!!filter || g.ring <= 1}>
                 <summary>
-                  {RING_NAMES[g.ring]}（{g.spells.length} 个
-                  {g.spells.filter(s => choices.spells.includes(s.name)).length > 0 &&
-                    `，已选 ${g.spells.filter(s => choices.spells.includes(s.name)).length}`}
+                  {RING_NAMES[g.ring]}（{g.spells.length} 道
+                  {g.spells.filter(s => activePicked.includes(s.name)).length > 0 &&
+                    `，已选 ${g.spells.filter(s => activePicked.includes(s.name)).length}`}
                   ）
                 </summary>
                 <div className="chip-row">
-                  {g.spells.map(s => (
-                    <button
-                      key={s.name + s.source}
-                      className={`chip small ${choices.spells.includes(s.name) ? 'active' : ''} ${
-                        grantedNames.has(s.name) ? 'granted' : ''
-                      } ${choices.spells.includes(s.name) && !spellPreparable(s, inst) ? 'warn' : ''}`}
-                      disabled={!choices.spells.includes(s.name) && (quotaFull(s.name) || !spellPreparable(s, inst))}
-                      title={
-                        grantedNames.has(s.name)
-                          ? `${s.school} · 已由特性赋予，无需占用名额`
-                          : !spellPreparable(s, inst)
-                            ? `${s.school} · 你的职业在当前等级还不能准备这一环的此法术`
-                            : `${s.school}${s.source ? ` · ${s.source}` : ''}`
-                      }
-                      onClick={() => toggleSpell(s.name)}
-                    >
-                      {s.name}
-                    </button>
-                  ))}
+                  {g.spells.map(s => {
+                    const isPicked = activePicked.includes(s.name)
+                    const isGranted = grantedNames.has(s.name)
+                    const quotaFull = s.ring === 0
+                      ? (activeQuota.cantrips != null && chosenCantrips >= activeQuota.cantrips)
+                      : (activeQuota.prepared != null && chosenLeveled >= activeQuota.prepared)
+                    return (
+                      <button
+                        key={s.name + s.source}
+                        type="button"
+                        className={`chip small ${isPicked ? 'active' : ''} ${isGranted && !isPicked ? 'granted' : ''}`}
+                        disabled={!isPicked && (isGranted || quotaFull)}
+                        title={
+                          isGranted
+                            ? `${s.school}，已由特性常备，无需占用名额`
+                            : `${s.school}，施法时间：${s.castingTime}，成分：${s.components || '无'}${s.concentration ? '，专注' : ''}${s.ritual ? '，仪式' : ''}${s.source ? `，${s.source}` : ''}`
+                        }
+                        onClick={() => toggleClassSpell(activeQuota.inst.cls.id, s.name)}
+                      >
+                        {s.name}
+                        <span className="spell-meta-badges">
+                          {s.concentration && <span className="spell-badge">专</span>}
+                          {s.ritual && <span className="spell-badge">仪</span>}
+                        </span>
+                      </button>
+                    )
+                  })}
                 </div>
               </details>
             ))}
@@ -287,12 +437,12 @@ export function SpellPanel({
         </>
       )}
 
-      <label>
-        额外法术（每行一个，自由输入）
+      <label className="field-tight">
+        额外自由补充法术（每行一个，若存在于法术表会自动匹配元数据）
         <textarea
           rows={2}
           value={choices.spellsText}
-          placeholder="法术速查中没有的法术可以手动补充…"
+          placeholder="法术速查之外的房规或特殊法术可在此补充…"
           onChange={e => update({ spellsText: e.target.value })}
         />
       </label>

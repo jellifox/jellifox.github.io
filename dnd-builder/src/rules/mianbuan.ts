@@ -46,9 +46,6 @@ export interface MianbuanState {
 }
 
 const derived = (value: number | null): Derived => ({ value, overridden: false })
-const profDerived = (prof: number, value: number | null): ProfDerived => ({
-  prof, value, overridden: false,
-})
 
 // 面团用 id 做条目增删的主键；同一毫秒内生成多个块会撞号，这里用全局递增计数器兜底
 let _idSeq = 0
@@ -85,7 +82,12 @@ export function toMianbuan(c: CharacterChoices, loaded: LoadedEntities): Mianbua
     stats[key] = ab.total[k]
     modifiers[key] = derived(ab.mods[k])
     const isProf = saveSet.has(k)
-    savingThrows[key] = profDerived(isProf ? 1 : 0, ab.mods[k] + (isProf ? pb : 0))
+    const autoSave = ab.mods[k] + (isProf ? pb : 0)
+    savingThrows[key] = {
+      prof: isProf ? 1 : 0,
+      value: d.saveTotals[k],
+      overridden: d.saveTotals[k] !== autoSave,
+    }
   }
   const skills: Record<string, ProfDerived> = {}
   for (const [sk, mb] of Object.entries(SKILL_TO_MIANBUAN) as [SkillKey, string][]) {
@@ -95,19 +97,20 @@ export function toMianbuan(c: CharacterChoices, loaded: LoadedEntities): Mianbua
     skills[mb] = { prof, value: d.skillBonus[sk], overridden: d.skillBonus[sk] !== auto }
   }
 
-  // ---- 武器攻击（面团固定 6 行） ----
+  // ---- 武器攻击（面团固定 6 行；超出部分写入装备栏避免静默丢失） ----
   const weapons = Array.from({ length: 6 }, () => ({ name: '', bonus: '', damage: '', note: '' }))
-  d.weapons.slice(0, 6).forEach(({ def: w, damageBonus, attackBonus, mastery, proficient }, i) => {
+  d.weapons.slice(0, 6).forEach(({ def: w, dice, damageBonus, attackBonus, mastery, proficient, heavyUnmet }, i) => {
     weapons[i] = {
       name: `${w.nameCn} ${w.nameEn}`.trim(),
       bonus: fmtMod(attackBonus),
-      damage: `${w.dice}${damageBonus !== 0 ? fmtMod(damageBonus) : ''} ${w.damageType}`,
+      damage: `${dice}${damageBonus !== 0 ? fmtMod(damageBonus) : ''} ${w.damageType}`,
       note: [
         w.ranged ? `射程${w.range}` : w.reach ? '触及10尺' : '近战',
         w.versatile ? `多用${w.versatile}` : '',
         w.thrown && !w.ranged ? `可投掷${w.range}` : '',
         mastery ? `精通：${mastery}` : '',
         proficient ? '' : '未熟练',
+        heavyUnmet ? '重型属性不足（劣势）' : '',
       ].filter(Boolean).join('，'),
     }
   })
@@ -140,8 +143,8 @@ export function toMianbuan(c: CharacterChoices, loaded: LoadedEntities): Mianbua
     classItems.push({ name: `${v.name}：${v.value}`, level: d.multiclassed ? v.className : '数值', detail: '' })
   }
 
-  // ---- 施法 / 法术位：面团只有一个施法属性栏，取第一个施法职业的 ----
-  const spellAb = d.casters[0]?.ability ?? null
+  // ---- 施法 / 法术位：面团只有一个施法属性栏，取第一个施法来源（含魔法学徒等） ----
+  const spellAb = d.casterSummaries[0]?.ability ?? null
   const spellMod = spellAb ? ab.mods[spellAb] : null
   const DIAMOND_COUNT: Record<string, number> = {
     '1': 4, '2': 3, '3': 3, '4': 3, '5': 3, '6': 2, '7': 2, '8': 1, '9': 1,
@@ -153,20 +156,25 @@ export function toMianbuan(c: CharacterChoices, loaded: LoadedEntities): Mianbua
       diamonds: Array.from({ length: DIAMOND_COUNT[ring] }, () => false),
     }
   }
-  // 魔契法术位并入对应环阶
+  // 魔契法术位并入对应环阶，同时写入资源项以保留短休回复标记
   if (d.slots.pact) {
     const key = String(d.slots.pact.level)
     if (spellSlots[key]) spellSlots[key].total += d.slots.pact.count
+    classItems.push({
+      name: `魔契法术位（${d.slots.pact.level}环） ×${d.slots.pact.count}`,
+      level: '契约',
+      detail: '短休与长休后全部恢复（已计入法术位总栏）',
+    })
   }
   const spells = {
     mode: d.spells.length > 0 ? 'structured' : 'free',
     freeText: '',
     freeTextFontSize: 9,
-    // 手动补充的法术查不到元数据，按 0 环导出，由使用者在面团里改
     structuredList: d.spells.map(({ name, entry, source }) => ({
       id: nextId(),
       level: entry?.ring ?? 0,
-      prepared: false,
+      // 环阶法术在车卡器中即为已准备法术，导出时标记 prepared: true
+      prepared: (entry?.ring ?? 0) > 0,
       name,
       school: entry?.school ?? '',
       castingTime: entry?.castingTime ?? '', range: '',
@@ -183,6 +191,9 @@ export function toMianbuan(c: CharacterChoices, loaded: LoadedEntities): Mianbua
   const equipment = [...d.equipment]
   if (d.armor.id !== 'none') equipment.push(`${d.armor.nameCn} ${d.armor.nameEn}`)
   if (c.shield) equipment.push('盾牌 Shield')
+  for (const extra of d.weapons.slice(6)) {
+    equipment.push(`武器：${extra.def.nameCn}（${fmtMod(extra.attackBonus)}，${extra.dice}${extra.damageBonus ? fmtMod(extra.damageBonus) : ''}）`)
+  }
 
   return {
     meta: {
@@ -208,7 +219,7 @@ export function toMianbuan(c: CharacterChoices, loaded: LoadedEntities): Mianbua
       size: d.sizeCn,
       deathSaves: { success: [false, false, false], fail: [false, false, false] },
       proficiencyBonus: pb,
-      heroicInspiration: false,
+      heroicInspiration: c.heroicInspiration || d.hasHumanResourceful,
       stats,
       savingThrows,
       modifiers,

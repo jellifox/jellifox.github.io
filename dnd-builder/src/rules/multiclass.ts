@@ -9,6 +9,7 @@ import type {
   AbilityKey, CharacterChoices, ClassData, LoadedEntities, SkillKey, SpellEntry, SubclassData,
 } from '../types'
 import { ABILITY_CN } from '../data/mappings'
+import { SPELL_CLASSES, subclassFeatureLevel } from '../data/parsers'
 
 /** 一个职业实例：起始职业或某个兼职 */
 export interface ClassInstance {
@@ -283,6 +284,45 @@ export function spellSlotsFor(instances: ClassInstance[]): SlotResult {
  * 规则：兼职时法术位可以合算，但「能准备什么环阶」仍按各职业自己的等级判断
  * （如游侠4/术士3 有三环法术位，却不能准备三环法术）。
  */
+/** 2024 三分之一施法者（奥法骑士/诡术师）戏法与准备法术进度表（索引 = 职业等级） */
+const THIRD_CASTER_CANTRIPS = [0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
+const THIRD_CASTER_PREPARED = [0, 0, 0, 3, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 11, 11, 12, 13]
+
+/** 2024 魔契师玄奥秘法解锁环阶（11级6环、13级7环、15级8环、17级9环） */
+export function mysticArcanumRings(inst: ClassInstance): number[] {
+  if (casterType(inst) !== 'pact') return []
+  const rings: number[] = []
+  if (inst.level >= 11) rings.push(6)
+  if (inst.level >= 13) rings.push(7)
+  if (inst.level >= 15) rings.push(8)
+  if (inst.level >= 17) rings.push(9)
+  return rings
+}
+
+/**
+ * 读取某职业实例的已准备法术列表：
+ * - 优先读按 classUrl 分存的 spellsByClass
+ * - 兼容旧存档：未分存时，若是单施法职业（或旧扁平列表中有属于该职业的法术）则平滑回退
+ */
+export function spellsForClass(
+  c: CharacterChoices,
+  inst: ClassInstance,
+  allCasters: ClassInstance[],
+  byName?: Map<string, SpellEntry>
+): string[] {
+  const byClass = c.spellsByClass?.[inst.cls.id]
+  if (byClass) return byClass
+  if (!c.spells.length) return []
+  if (allCasters.length <= 1) return c.spells
+  // 兼职旧存档迁移回退：按该职业法术列表与环阶归类
+  if (!byName) return inst.primary ? c.spells : []
+  return c.spells.filter(name => {
+    const sp = byName.get(name)
+    if (!sp) return inst.primary
+    const max = maxPreparableRing(inst)
+    return sp.ring <= max && onClassList(sp, inst, c.extraSpellLists ?? [])
+  })
+}
 export function maxPreparableRing(inst: ClassInstance): number {
   const t = casterType(inst)
   const row = inst.cls.levels.find(r => r.level === inst.level)
@@ -295,7 +335,6 @@ export function maxPreparableRing(inst: ClassInstance): number {
     return rings.length ? Math.max(...rings) : hasCantrips ? 0 : -1
   }
   if (t === 'third') {
-    // 奥法骑士/诡术师 3 级起施法；自身法术位表等价于施法者等级 ⌈等级/3⌉
     if (casterLevelContribution(t, inst.level) === 0) return -1
     return (MULTICLASS_SLOTS[Math.ceil(inst.level / 3)] ?? []).length
   }
@@ -303,19 +342,44 @@ export function maxPreparableRing(inst: ClassInstance): number {
 }
 
 /**
- * 该职业可用的法术列表名：三分之一施法者用法师列表；
- * 吟游诗人 10 级「魔法奥秘」起可从吟游诗人、牧师、德鲁伊、法师列表中准备法术。
+ * 该职业可用的法术列表名：
+ * - 三分之一施法者用法师列表；
+ * - 吟游诗人 10 级「魔法奥秘」起可从吟游诗人、牧师、德鲁伊、法师列表中准备法术；
+ * - 子职已解锁特性若明确提及他职法术列表（如神圣之魂引用牧师法术列表、秘法领域引用法师法术列表等），自动并入；
+ * - 支持用户按特性或房规手动勾选的跨职法术列表 extraLists。
  */
-export function spellListNames(inst: ClassInstance): string[] {
-  if (casterType(inst) === 'third') return ['法师']
-  const own = inst.cls.nameCn.replace(/[（(].*$/, '').trim()
-  const secrets = inst.cls.levels.some(r => r.level <= inst.level && r.features.includes('魔法奥秘'))
-  return secrets ? [own, '牧师', '德鲁伊', '法师'] : [own]
+export function spellListNames(inst: ClassInstance, extraLists: string[] = []): string[] {
+  const names = new Set<string>()
+  if (casterType(inst) === 'third') {
+    names.add('法师')
+  } else {
+    const own = inst.cls.nameCn.replace(/[（(].*$/, '').trim()
+    names.add(own)
+    const secrets = inst.cls.levels.some(r => r.level <= inst.level && r.features.includes('魔法奥秘'))
+    if (secrets) {
+      for (const n of ['牧师', '德鲁伊', '法师']) names.add(n)
+    }
+  }
+  if (inst.subclass) {
+    for (const f of inst.subclass.features) {
+      if (subclassFeatureLevel(f.name) > inst.level) continue
+      for (const sen of f.desc.split(/[。；;\n]/)) {
+        if (!/法术列表|法术表|列表/.test(sen)) continue
+        for (const clsName of SPELL_CLASSES) {
+          if (sen.includes(clsName)) names.add(clsName)
+        }
+      }
+    }
+  }
+  for (const extra of extraLists) {
+    if (extra) names.add(extra)
+  }
+  return [...names]
 }
 
 /** 法术是否在该职业可用的列表上（职业名按包含关系匹配，如「奇械师EFA」对「奇械师」） */
-export function onClassList(spell: SpellEntry, inst: ClassInstance): boolean {
-  return spellListNames(inst).some(n => spell.classes.some(c => n.includes(c) || c.includes(n)))
+export function onClassList(spell: SpellEntry, inst: ClassInstance, extraLists: string[] = []): boolean {
+  return spellListNames(inst, extraLists).some(n => spell.classes.some(c => n.includes(c) || c.includes(n)))
 }
 
 /**
@@ -378,6 +442,7 @@ export function proficiencySummary(instances: ClassInstance[]): ProficiencySumma
       out.heavy ||= /重甲/.test(a)
       out.shield ||= /盾牌/.test(a)
       for (const w of i.cls.weaponProf.split(/[、，,和及与]/).map(x => x.trim()).filter(Boolean)) weapons.add(w)
+      if (i.cls.toolProf) tools.add(i.cls.toolProf)
     } else {
       const p = multiclassProfs(i.cls)
       out.light ||= p.light
@@ -395,20 +460,76 @@ export function proficiencySummary(instances: ClassInstance[]): ProficiencySumma
   return out
 }
 
+export interface ClassSpellQuota {
+  inst: ClassInstance
+  cantrips: number | null
+  prepared: number | null
+  maxRing: number
+  arcanumRings: number[]
+}
+
 /**
- * 戏法/准备法术名额：各职业按自己的等级取职业表（规则：法术准备按职业分别决定），再求和。
- * 没有任何职业给该项时为 null（不限）。
+ * 分职业计算戏法与准备法术名额（2024 规则：兼职时各职业分别准备自己的法术）。
+ * 包含：牧师奇术师（+1 戏法）、德鲁伊魔术师（+1 戏法）、三分之一施法者（奥法骑士/诡术师）进度表。
  */
-export function spellQuotas(instances: ClassInstance[]) {
-  const rows = instances
-    .map(i => ({ i, row: i.cls.levels.find(r => r.level === i.level) }))
-    .filter(x => x.row && (x.row.cantrips != null || x.row.preparedSpells != null))
-  const sumOrNull = (vals: (number | undefined)[]) =>
+export function perClassSpellQuotas(
+  instances: ClassInstance[],
+  classOrders: Record<string, string> = {}
+): ClassSpellQuota[] {
+  const out: ClassSpellQuota[] = []
+  for (const inst of instances) {
+    const t = casterType(inst)
+    const row = inst.cls.levels.find(r => r.level === inst.level)
+    const maxRing = maxPreparableRing(inst)
+    if (t === 'third') {
+      if (inst.level < 3) continue
+      // 诡术师自带法师之手 + 2 戏法（3级共3道）；奥法骑士3级2道
+      const isTrickster = /诡术师|Arcane Trickster/i.test(inst.subclass?.nameCn + (inst.subclass?.nameEn ?? ''))
+      const baseC = THIRD_CASTER_CANTRIPS[inst.level] ?? 2
+      out.push({
+        inst,
+        cantrips: baseC + (isTrickster ? 1 : 0),
+        prepared: THIRD_CASTER_PREPARED[inst.level] ?? 3,
+        maxRing,
+        arcanumRings: [],
+      })
+      continue
+    }
+    if (!row || (row.cantrips == null && row.preparedSpells == null && maxRing < 0)) continue
+    let extraCantrip = 0
+    if (/牧师/.test(inst.cls.nameCn) && classOrders.divineOrder === 'thaumaturge') extraCantrip += 1
+    if (/德鲁伊/.test(inst.cls.nameCn) && classOrders.primalOrder === 'magician') extraCantrip += 1
+    out.push({
+      inst,
+      cantrips: row.cantrips != null ? row.cantrips + extraCantrip : (extraCantrip > 0 ? extraCantrip : null),
+      prepared: row.preparedSpells ?? null,
+      maxRing,
+      arcanumRings: mysticArcanumRings(inst),
+    })
+  }
+  return out
+}
+
+/**
+ * 戏法/准备法术名额汇总（兼容旧调用方）。
+ */
+export function spellQuotas(instances: ClassInstance[], classOrders: Record<string, string> = {}) {
+  const per = perClassSpellQuotas(instances, classOrders)
+  const rows = per.map(p => ({
+    i: p.inst,
+    row: {
+      ...(p.inst.cls.levels.find(r => r.level === p.inst.level) ?? { level: p.inst.level, pb: 2, features: [], extras: {} }),
+      cantrips: p.cantrips ?? undefined,
+      preparedSpells: p.prepared ?? undefined,
+    },
+  }))
+  const sumOrNull = (vals: (number | null)[]) =>
     vals.some(v => v != null) ? vals.reduce<number>((n, v) => n + (v ?? 0), 0) : null
   return {
+    per,
     rows,
-    cantrips: sumOrNull(rows.map(x => x.row!.cantrips)),
-    prepared: sumOrNull(rows.map(x => x.row!.preparedSpells)),
+    cantrips: sumOrNull(per.map(p => p.cantrips)),
+    prepared: sumOrNull(per.map(p => p.prepared)),
   }
 }
 

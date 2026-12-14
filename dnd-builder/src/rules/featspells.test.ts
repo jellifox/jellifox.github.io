@@ -8,9 +8,9 @@ import type { ClassData } from '../types'
 const magicInitiate = '起源专长\n你获得以下增益。\n两道戏法Two Cantrips。从牧师法术列表、德鲁伊法术列表、法师法术列表中选择一个列表，你从该法术列表中选择两道戏法并习得之。再从智力、感知、魅力中选择一项属性，你从这个专长中习得的法术使用该属性作为施法属性。\n一环法术Level 1 Spell。你从前面所选的法术列表中再选择一道一环法术，并始终准备着这道法术。'
 
 describe('featSpellChoiceIn', () => {
-  it('魔法学徒：三选一列表，2 戏法 + 1 一环', () => {
+  it('魔法学徒：三选一列表，2 戏法 + 1 一环 + 三选一施法属性', () => {
     expect(featSpellChoiceIn(magicInitiate, 2)).toEqual({
-      lists: ['牧师', '德鲁伊', '法师'], chooseList: true,
+      lists: ['牧师', '德鲁伊', '法师'], chooseList: true, chooseAbility: true,
       groups: [
         { ring: 0, count: 2, schools: [], ritual: false },
         { ring: 1, count: 1, schools: [], ritual: false },

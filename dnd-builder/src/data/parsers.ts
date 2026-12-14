@@ -154,10 +154,10 @@ export function parseSpecies(html: string, path: string): SpeciesData | null {
   const text = markedText(doc.body, { tables: true })
   const flat = plain(text)
 
-  // 2024 键值式：体型：中型(...)  速度：30尺
+  // 2024 键值式：体型：中型(...)  速度：30尺 / 30英尺
   const typeM = flat.match(/生物(?:类型|种类)[：:]\s*([^\n，。]+)/)
   const sizeM = flat.match(/体型[：:]\s*([^\n]+)/)
-  const speedM = flat.match(/速度[：:]\s*(\d+)\s*尺/)
+  const speedM = flat.match(/速度[：:]\s*(\d+)\s*英?尺/)
 
   let creatureType = typeM ? typeM[1].trim() : ''
   let sizeText = sizeM ? sizeM[1].trim() : ''
@@ -219,7 +219,7 @@ export function parseSpecies(html: string, path: string): SpeciesData | null {
         if (!sizeText) sizeText = seg.body.split('\n')[0]
       } else if (/^速度/.test(rawName)) {
         if (!speed) {
-          const m = seg.body.match(/(\d+)\s*尺/)
+          const m = seg.body.match(/(\d+)\s*英?尺/)
           if (m) speed = parseInt(m[1], 10)
         }
       } else if (/^语言/.test(rawName)) {
@@ -370,7 +370,7 @@ function parseCoreTable(doc: Document): Record<string, string> {
       const label = cellText(tds[0])
       const value = tds.slice(1).map(cellText).join(' ')
       kv[label] = value
-      if (/主要属性|生命值骰|豁免熟练|技能熟练|武器熟练|护甲受训|起始装备/.test(label)) hits++
+      if (/主要属性|生命值骰|豁免熟练|技能熟练|武器熟练|护甲受训|工具熟练|起始装备/.test(label)) hits++
     }
     if (hits >= 3) {
       for (const [k, v] of Object.entries(kv)) {
@@ -380,6 +380,7 @@ function parseCoreTable(doc: Document): Record<string, string> {
         else if (/技能熟练/.test(k)) out.skills = v
         else if (/武器熟练/.test(k)) out.weapons = v
         else if (/护甲受训|护甲熟练/.test(k)) out.armor = v
+        else if (/工具熟练/.test(k)) out.tools = v
         else if (/起始装备/.test(k)) out.equipment = v
       }
       return out
@@ -404,6 +405,9 @@ function parseLevelTable(doc: Document): ClassLevelRow[] {
         dataRows.push(tr)
       } else if (dataRows.length === 0) {
         for (const td of tds) {
+          // 跳过跨多列的分组父表头（如「每环法术位」colspan=9），避免把后续列整体右移
+          const colspan = parseInt(td.getAttribute('colspan') ?? '1', 10)
+          if (colspan > 1) continue
           const t = cellText(td)
           if (t && !/每环法术位|—+/.test(t)) headerTexts.push(t)
         }
@@ -478,6 +482,8 @@ function parseTextCore(flat: string): Record<string, string> {
   if (armorM) out.armor = armorM[1]
   const weapM = flat.match(/武器[：:]\s*([^\n]+)/)
   if (weapM) out.weapons = weapM[1]
+  const toolM = flat.match(/工具[：:]\s*([^\n]+)/)
+  if (toolM) out.tools = toolM[1]
   // 快速建卡建议里的主属性：“把力量或敏捷作为你最高的属性”
   const primM = flat.match(/[把将]\s*([^\n，。]{2,12})\s*作为你?的?最高/)
   if (primM) out.primary = primM[1]
@@ -553,6 +559,7 @@ export function parseClass(html: string, path: string): ClassData | null {
     skillChoicesRaw: skillsRaw,
     weaponProf: core.weapons ?? '',
     armorTraining: core.armor ?? '',
+    toolProf: core.tools && !/^(无|—|-)$/.test(core.tools.trim()) ? core.tools.trim() : '',
     equipmentOptions: parseEquipOptions(core.equipment ?? ''),
     spellAbility: spellAbilityM ? cnToAbilities(spellAbilityM[1])[0] ?? null : null,
     multiclassText,
@@ -572,7 +579,7 @@ interface RichSeg {
 /** 标题元素是否为主特性级（规则书用深红 #800000 / 大字号区分主特性与子项） */
 function isFeatureHeading(el: Element): boolean {
   const html = el.outerHTML
-  if (/color\s*=\s*["']?#?800000/i.test(html)) return true
+  if (/color\s*[:=]\s*["']?#?800000/i.test(html)) return true
   if (/size\s*=\s*["']?[4-9]/i.test(html)) return true
   let p: Element | null = el.parentElement
   for (let i = 0; p && i < 3; i++, p = p.parentElement) {
@@ -581,8 +588,8 @@ function isFeatureHeading(el: Element): boolean {
   return false
 }
 
-/** DOM 顺序遍历，产出 {加粗标题, 是否主特性红标, 其后正文} 段（表格整体跳过） */
-function richSegments(root: Node): RichSeg[] {
+/** DOM 顺序遍历，产出 {加粗标题, 是否主特性红标, 其后正文} 段；表格渲染为纯文本保留（如子职常备法术表） */
+function richSegments(root: Node, opts: { tables?: boolean } = {}): RichSeg[] {
   const segs: RichSeg[] = [{ head: '', red: false, body: '' }]
   const append = (t: string) => {
     segs[segs.length - 1].body += t
@@ -597,7 +604,9 @@ function richSegments(root: Node): RichSeg[] {
       const el = c as Element
       const tag = el.tagName.toLowerCase()
       if (tag === 'br') return append('\n')
-      if (tag === 'table') return append('\n') // 表格不参与特性切分
+      if (tag === 'table') {
+        return append(opts.tables ? '\n' + renderTablePlain(el) + '\n' : '\n')
+      }
       if (tag === 'strong' || tag === 'b') {
         const head = (el.textContent ?? '').replace(/\s+/g, ' ').trim()
         if (head) segs.push({ head, red: isFeatureHeading(el), body: '' })
@@ -638,7 +647,7 @@ export function parseSubclass(html: string, path: string): SubclassData | null {
   if (!cn) return null
   const titleCn = cn.replace(/[（(].*$/, '').trim()
 
-  const segs = richSegments(doc.body)
+  const segs = richSegments(doc.body, { tables: true })
   const features: TraitEntry[] = []
   let current: TraitEntry | null = null
 
@@ -692,7 +701,7 @@ export function parseSubclass(html: string, path: string): SubclassData | null {
 export function parseFeatPage(html: string): TraitEntry[] {
   const doc = parseDoc(html)
   const { cn: titleCn } = pageTitle(doc)
-  const segs = richSegments(doc.body)
+  const segs = richSegments(doc.body, { tables: true })
   const feats: TraitEntry[] = []
   let current: TraitEntry | null = null
 
@@ -789,4 +798,33 @@ export function parseSpellList(html: string): ParsedSpellEntry[] {
   }
   return out
 }
+
+/**
+ * 解析 速查/5E背景大全.htm 与 速查/合作背景大全.htm（新版《5E不全书》的 2024 背景聚合速查表）。
+ * 每行 <tr> 第 0 列为 <a href="路径#锚点">背景名</a>，末列为来源书缩写（如 PHB24 / EFA / FR / 歪月）。
+ */
+export function parseBackgroundTable(html: string): { group: string; entries: { title: string; url: string; source: string }[] }[] {
+  const doc = parseDoc(html)
+  const byGroup = new Map<string, { title: string; url: string; source: string }[]>()
+  for (const tr of Array.from(doc.querySelectorAll('tr'))) {
+    const tds = Array.from(tr.querySelectorAll('td, th'))
+    if (tds.length < 2) continue
+    const a = tds[0].querySelector('a')
+    if (!a) continue
+    const rawHref = (a.getAttribute('href') ?? '').trim()
+    const url = rawHref.split('#')[0].replace(/\\/g, '/').replace(/^\/+/, '')
+    if (!url) continue
+    const title = (a.textContent ?? '').replace(/\s+/g, ' ').trim()
+    if (!title) continue
+    const source = (tds[tds.length - 1].textContent ?? '').replace(/\s+/g, ' ').trim() || '其他'
+    const list = byGroup.get(source) ?? []
+    if (!list.some(e => e.url === url)) list.push({ title, url, source })
+    byGroup.set(source, list)
+  }
+  // PHB24 核心背景置顶，其余按出现顺序排列
+  const groups = [...byGroup.entries()].map(([group, entries]) => ({ group, entries }))
+  groups.sort((a, b) => (a.group === 'PHB24' ? -1 : b.group === 'PHB24' ? 1 : 0))
+  return groups
+}
+
 

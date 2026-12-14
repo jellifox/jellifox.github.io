@@ -115,10 +115,39 @@ function grantedIn(text: string, dict: SpellEntry[]): string[] {
   const out: string[] = []
   for (const name of spellsIn(text, dict)) {
     const cn = cnPart(name)
-    const hit = sentences.find(sen => sen.replace(/\s/g, '').includes(cn))
-    if (!hit) continue
-    const rest = hit.replace(/\s/g, '').replace(cn, '').replace(/[A-Za-z''\-.,()（）]/g, '')
-    if (GRANT_VERB.test(hit) || rest.length <= 4) out.push(name)
+    // 扫描所有提到该法术的句子，避免第一句仅做风味提及导致漏掉后续授予句
+    const matched = sentences.some(sen => {
+      if (!sen.replace(/\s/g, '').includes(cn)) return false
+      const rest = sen.replace(/\s/g, '').replace(cn, '').replace(/[A-Za-z''\-.,()（）]/g, '')
+      return GRANT_VERB.test(sen) || rest.length <= 4
+    })
+    if (matched) out.push(name)
+  }
+  return out
+}
+
+/**
+ * 解析子职常备法术表（如牧师领域法术、圣武士誓言法术、德鲁伊结社法术、术士子职法术、魔契师宗主法术）：
+ * 表头含「等级」与「法术」，每行第 0 列为数字等级（如 3 / 3级 / 5），后续列为常备法术名。
+ */
+export function parseSubclassSpellTable(trait: TraitEntry, dict: SpellEntry[]): { level: number; spells: string[] }[] {
+  const lines = trait.desc.split('\n').filter(l => l.includes(CELL))
+  if (lines.length < 2) return []
+  const header = lines[0].split(CELL).map(s => s.trim())
+  if (header.length < 2) return []
+  const lvCol = header.findIndex(h => /等级|Level/i.test(h))
+  const spCol = header.findIndex(h => /法术|Spell/i.test(h))
+  if (lvCol < 0 || spCol < 0 || lvCol === spCol) return []
+
+  const out: { level: number; spells: string[] }[] = []
+  for (const line of lines.slice(1)) {
+    const cells = line.split(CELL).map(s => s.trim())
+    const lvM = (cells[lvCol] ?? '').match(/^(\d+)\s*级?$/)
+    if (!lvM) continue
+    const level = parseInt(lvM[1], 10)
+    const spellText = cells.slice(spCol).join(' ')
+    const found = spellsIn(spellText, dict)
+    if (found.length) out.push({ level, spells: found })
   }
   return out
 }
@@ -134,11 +163,21 @@ export function grantedSpells(c: CharacterChoices, loaded: LoadedEntities): Gran
     else out.push({ name, source, level })
   }
 
-  const collect = (traits: TraitEntry[], prefix: string, baseLevel = 1) => {
+  const collect = (traits: TraitEntry[], prefix: string, baseLevel = 1, maxLevel = c.level) => {
     for (const t of traits) {
+      // 1) 子职按等级常备法术表（无需用户选择，按该职业等级自动解锁）
+      const subTable = parseSubclassSpellTable(t, dict)
+      if (subTable.length > 0) {
+        for (const row of subTable) {
+          if (row.level <= maxLevel) {
+            for (const n of row.spells) push(n, `${prefix}·${t.name.replace(/^\d+\s*级\s*[：:]/, '')}`, row.level)
+          }
+        }
+        continue
+      }
+      // 2) 选项表格（如精灵血系、邪魔遗赠）
       const table = parseTraitTable(t)
       if (table) {
-        // 仅所选行生效；每列按其等级解锁
         const chosen = effectiveTraitOption(table, c.traitOptions[t.name])
         const row = table.rows.find(r => r.name === chosen)
         if (!row) continue
@@ -150,7 +189,7 @@ export function grantedSpells(c: CharacterChoices, loaded: LoadedEntities): Gran
         })
       } else {
         for (const n of grantedIn(t.desc, dict)) {
-          if (cnPart(n) === cnPart(t.name)) continue // 与特质同名（如「黑暗视觉」），非法术授予
+          if (cnPart(n) === cnPart(t.name)) continue
           push(n, `${prefix}·${t.name}`, baseLevel)
         }
       }
@@ -164,8 +203,7 @@ export function grantedSpells(c: CharacterChoices, loaded: LoadedEntities): Gran
     for (const f of inst.subclass.features) {
       const lv = subclassFeatureLevel(f.name)
       if (lv > inst.level) continue
-      // 职业等级 ≤ 总等级，故以职业等级标注不会被末尾的总等级过滤误删
-      collect([f], `子职·${inst.subclass.nameCn}`, lv)
+      collect([f], `子职·${inst.subclass.nameCn}`, lv, inst.level)
     }
   }
   for (const f of Object.values(activeFeats(c, loaded))) collect([f], '专长')
@@ -194,6 +232,8 @@ export interface FeatSpellChoice {
   lists: string[]
   /** 需要先从 lists 中选定一个列表 */
   chooseList: boolean
+  /** 2024 规则：是否需要从智力/感知/魅力中指定施法属性（如魔法学徒、妖精之触） */
+  chooseAbility?: boolean
   groups: SpellPickGroup[]
 }
 
@@ -218,7 +258,8 @@ export function featSpellChoiceIn(desc: string, pb: number): Omit<FeatSpellChoic
       ritual: /仪式/.test(m[2]),
     })
   }
-  return groups.length ? { lists, chooseList: !!listSentence && lists.length > 1, groups } : null
+  const chooseAbility = /从智力[、，,]感知[、，,和或]*魅力中选择一?项属性|智力[、，,]感知或魅力作为.*施法属性/.test(desc)
+  return groups.length ? { lists, chooseList: !!listSentence && lists.length > 1, ...(chooseAbility ? { chooseAbility: true } : {}), groups } : null
 }
 
 export function featSpellChoices(c: CharacterChoices, loaded: LoadedEntities, pb: number): FeatSpellChoice[] {
@@ -229,6 +270,15 @@ export function featSpellChoices(c: CharacterChoices, loaded: LoadedEntities, pb
   }
   for (const t of speciesTraits(loaded.species, c.subraceChoice)) {
     if (!parseTraitTable(t)) push(`sp:${t.name}`, `种族·${t.name}`, t.desc)
+  }
+  for (const inst of classInstances(c, loaded)) {
+    if (!inst.subclass) continue
+    for (const f of inst.subclass.features) {
+      if (subclassFeatureLevel(f.name) > inst.level) continue
+      if (!parseTraitTable(f)) {
+        push(`sub:${inst.cls.id}:${f.name}`, `子职·${inst.subclass.nameCn}·${f.name}`, f.desc)
+      }
+    }
   }
   for (const [k, f] of Object.entries(activeFeats(c, loaded))) push(`feat:${k}`, `专长·${f.name}`, f.desc)
   return out

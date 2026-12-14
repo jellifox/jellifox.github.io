@@ -4,7 +4,7 @@
 import { subclassFeatureLevel } from '../data/parsers'
 import type {
   AbilityKey, BackgroundData, CharacterChoices, ClassData, LoadedEntities,
-  SpeciesData, TraitEntry,
+  SpeciesData, SubclassData, TraitEntry,
 } from '../types'
 import {
   ABILITY_KEYS, mergeAbilityBonus, parseAbilityBonus, type AbilityBonusSpec,
@@ -16,7 +16,7 @@ export interface DerivedAbilities {
   base: Record<AbilityKey, number>
   /** 种族 + 背景加值（角色创建时确定） */
   bonus: Record<AbilityKey, number>
-  /** 成长：专长与升级属性值提升带来的增长 */
+  /** 成长：专长、升级属性值提升与 20 级职业顶点带来的增长 */
   growth: Record<AbilityKey, number>
   total: Record<AbilityKey, number>
   mods: Record<AbilityKey, number>
@@ -42,16 +42,12 @@ export function effectiveBgChoice(
 
 /**
  * 种族的实际生效特质 = 共通特质 + 所选亚种的特质。
- * 谦卑林等扩展把「共通特质 + 若干亚种」放在同一页（如鸦族下的昏鸦族/煽鸦族），
- * 只取共通特质会漏掉亚种加成，因此所有消费方都应经由本函数取用。
  */
 export function speciesTraits(
   species: SpeciesData | null | undefined,
   subraceChoice: string
 ): TraitEntry[] {
   if (!species) return []
-  // 经 effectiveSubrace 解析：未选择时按界面显示的默认（第一个）生效，
-  // 避免「界面显示已选中某亚种、角色卡却没算它的特质」。
   const name = effectiveSubrace(species, subraceChoice)
   const sub = (species.subraces ?? []).find(s => s.name === name)
   return sub ? [...species.traits, ...sub.traits] : species.traits
@@ -64,11 +60,61 @@ export function effectiveSubrace(species: SpeciesData | null | undefined, choice
   return subs.some(s => s.name === choice) ? choice : subs[0].name
 }
 
+/** 2024 规则：使用 2024 背景（自带属性加值）时，忽略 2014/第三方旧种族的属性加值（除非用户主动勾选房规兼容） */
+export function isSpeciesBonusSuppressed(
+  c: CharacterChoices,
+  bg: BackgroundData | null | undefined,
+  species: SpeciesData | null | undefined
+): boolean {
+  if (!species || c.useLegacySpeciesBonus) return false
+  if (!bg || bg.abilities.length === 0) return false
+  const sp = speciesAbilityBonus(species, c.subraceChoice)
+  return Object.keys(sp.fixed).length > 0 || sp.schemes.length > 0
+}
+
 /**
- * 生命值上限的唯一计算入口（角色卡预览、面团导出、属性面板都经由此处，避免各算各的）。
- * 兼职规则：只有起始职业的 1 级取生命骰最大值，其余每一级（含兼职职业的第一级）
- * 都按该级所属职业的生命骰取平均或投骰。最后加上种族/专长的每级加成。
- * 手动模式直接采用用户填写的数值，不再叠加任何加成。
+ * 某职业实例对应每一级升级（不含起始职业 1 级）的投骰列表。
+ * 优先读按职业 url 分存的 hpRollsByClass（升级主职业不会导致兼职骰值错位）；
+ * 旧存档没有 hpRollsByClass 时按旧版扁平 hpRolls 切片兜底。
+ */
+export function hpRollEntries(
+  c: CharacterChoices,
+  loaded: LoadedEntities
+): { classUrl: string; className: string; classLevel: number; totalLevel: number; hitDie: number; indexInClass: number; roll: number }[] {
+  const instances = classInstances(c, loaded)
+  const out: { classUrl: string; className: string; classLevel: number; totalLevel: number; hitDie: number; indexInClass: number; roll: number }[] = []
+  let flatIdx = 0
+  let totalLv = 1
+  for (const inst of instances) {
+    const startLv = inst.primary ? 2 : 1
+    const byClass = c.hpRollsByClass?.[inst.cls.id]
+    for (let lv = startLv; lv <= inst.level; lv++) {
+      totalLv++
+      const idx = lv - startLv
+      const raw = byClass?.[idx] ?? (byClass ? undefined : c.hpRolls[flatIdx])
+      const clamped = raw != null ? Math.max(1, Math.min(inst.cls.hitDie, raw)) : hpPerLevelAverage(inst.cls.hitDie)
+      out.push({
+        classUrl: inst.cls.id,
+        className: inst.cls.nameCn,
+        classLevel: lv,
+        totalLevel: totalLv,
+        hitDie: inst.cls.hitDie,
+        indexInClass: idx,
+        roll: clamped,
+      })
+      flatIdx++
+    }
+  }
+  return out
+}
+
+/**
+ * 生命值上限的唯一计算入口。
+ * 规则：
+ * - 起始职业 1 级取生命骰最大值 + 体质调整值（至少 1）
+ * - 之后每一级（含兼职首级）按该级职业生命骰取平均值或逐级投骰 + 体质调整值，每级至少 +1（2024 PHB）
+ * - 矮人刚毅（+1/级）、强健身心 Tough（+2/级）、龙族体魄等子职加成叠加其上
+ * - 手动模式直接采用用户填写的数值
  */
 export function deriveHp(
   c: CharacterChoices,
@@ -79,16 +125,14 @@ export function deriveHp(
   const instances = classInstances(c, loaded)
   const seq = hitDieSequence(instances)
   const hitDie = seq[0] ?? 8
-  // 职业尚未加载时按 d8 占位，保证有结果
   const dice = seq.length ? seq : Array.from({ length: c.level }, () => 8)
 
-  // 每级额外生命值：矮人刚毅（生命值上限加1/级）、强健身心 Tough（+2/级）
+  // 每级额外生命值：矮人刚毅（+1/级）、健壮 Tough（+2/级；注意《5E不全书》中「强健身心」是 Resilient 而非 Tough！）
   let bonusPerLevel = 0
-  if (spTraits.some(t => /生命值上限加1/.test(t.desc))) bonusPerLevel += 1
-  if (Object.values(activeFeats(c, loaded)).some(f => /强健身心|Tough/i.test(f.name))) bonusPerLevel += 2
+  if (spTraits.some(t => /生命值(?:上限|最大值)(?:加|提升|增加)\s*1/.test(t.desc))) bonusPerLevel += 1
+  if (Object.values(activeFeats(c, loaded)).some(f => /(?:^|\s)健壮|\bTough\b/i.test(f.name))) bonusPerLevel += 2
 
-  // 子职的生命值上限加成。龙族体魄：「生命值上限提升3，此后每提升一个术士等级，都将再次提升1」
-  // = 3 + (职业等级 − 3)；2014 版「增加1，并且每当你获得一个术士等级时再增加1」同理
+  // 子职的生命值上限加成（如龙族体魄）
   let featureBonus = 0
   const featureNotes: string[] = []
   for (const i of instances) {
@@ -105,15 +149,25 @@ export function deriveHp(
   if (c.hpMethod === 'manual' && c.hpManual != null) {
     return { max: Math.max(1, c.hpManual), hitDie, dice, bonusPerLevel, featureNotes: [], source: '手动指定' }
   }
-  let base = dice[0] + conMod
-  for (let i = 1; i < dice.length; i++) {
-    const r = c.hpMethod === 'roll'
-      ? (c.hpRolls[i - 1] ?? hpPerLevelAverage(dice[i]))
-      : hpPerLevelAverage(dice[i])
-    base += r + conMod
+
+  // 每级独立下限 1 HP
+  let base = Math.max(1, dice[0] + conMod)
+  if (instances.length > 0) {
+    const entries = hpRollEntries(c, loaded)
+    for (const e of entries) {
+      const r = c.hpMethod === 'roll' ? e.roll : hpPerLevelAverage(e.hitDie)
+      base += Math.max(1, r + conMod)
+    }
+  } else {
+    for (let i = 1; i < dice.length; i++) {
+      const r = c.hpMethod === 'roll'
+        ? Math.max(1, Math.min(dice[i], c.hpRolls[i - 1] ?? hpPerLevelAverage(dice[i])))
+        : hpPerLevelAverage(dice[i])
+      base += Math.max(1, r + conMod)
+    }
   }
   return {
-    max: Math.max(dice.length, base) + bonusPerLevel * dice.length + featureBonus,
+    max: base + bonusPerLevel * dice.length + featureBonus,
     hitDie,
     dice,
     bonusPerLevel,
@@ -125,46 +179,67 @@ export function deriveHp(
 // ---------- 专长槽位（按 5R 升级规则从职业等级表推导） ----------
 
 export interface FeatSlot {
-  key: string // choices.feats 的键（兼职职业带 'mc:<classUrl>:' 前缀）
+  key: string
   label: string
   kind: 'general' | 'style' | 'epic' | 'origin'
-  level: number // 该槽位对应的职业等级
+  level: number
 }
 
-/**
- * 从职业等级表推导当前等级的专长槽位：
- * - 表中「属性值提升」的等级（4/8/12/16，战士额外 6/14）-> 通用专长槽（可选属性值提升）
- * - 「战斗风格」特性 -> 战斗风格专长槽
- * - 「传奇恩惠」（19级）-> 传奇恩惠专长槽
- * 起源专长来自背景，不在此列。
- */
+/** 判断某专长是否属于传奇恩惠（总等级 19+ 可在任意通用槽或传奇槽选择，属性上限 30） */
+export function isEpicBoonFeat(feat: TraitEntry | undefined): boolean {
+  if (!feat) return false
+  return /传奇恩惠|Epic Boon/i.test(feat.name + '\n' + feat.desc.slice(0, 100))
+}
+
+/** 判断某专长是否允许重复选取（2024 规则：仅带「复选」词条或「属性值提升」可复选） */
+export function isFeatRepeatable(feat: TraitEntry): boolean {
+  return /属性值提升|Ability Score Improvement/i.test(feat.name) ||
+    /复选|可重复|Repeatable/i.test(feat.desc)
+}
+
 export function featSlots(
   cls: ClassData | null,
   level: number,
   prefix = '',
-  classTag = ''
+  classTag = '',
+  subclass?: SubclassData | null
 ): FeatSlot[] {
   if (!cls) return []
   const out: FeatSlot[] = []
-  let hasStyle = false
+  let styleCount = 0
   for (const row of cls.levels) {
     if (row.level > level) break
     const fs = row.features.join(' ')
-    if (!hasStyle && /战斗风格/.test(fs)) {
-      hasStyle = true
-      out.push({ key: `${prefix}style`, label: `${classTag}战斗风格（${row.level}级职业特性）`, kind: 'style', level: row.level })
+    if (/战斗风格/.test(fs)) {
+      styleCount++
+      const suffix = styleCount === 1 ? 'style' : `style${styleCount}`
+      out.push({ key: `${prefix}${suffix}`, label: `${classTag}战斗风格（${row.level}级职业特性）`, kind: 'style', level: row.level })
     }
     if (/属性值提升/.test(fs)) {
-      out.push({ key: `${prefix}lv${row.level}`, label: `${classTag}${row.level}级 · 属性值提升或通用专长`, kind: 'general', level: row.level })
+      out.push({ key: `${prefix}lv${row.level}`, label: `${classTag}${row.level}级 · 属性值提升或专长`, kind: 'general', level: row.level })
     }
     if (/传奇恩惠/.test(fs)) {
       out.push({ key: `${prefix}lv${row.level}epic`, label: `${classTag}${row.level}级 · 传奇恩惠`, kind: 'epic', level: row.level })
     }
   }
-  // 等级表缺失/未解析出提升行时退回标准 4/8/12/16（19 传奇恩惠）
+  // 子职额外战斗风格（如 2024 勇士战士 7 级「追加战斗风格」）
+  if (subclass) {
+    for (const f of subclass.features) {
+      const lv = subclassFeatureLevel(f.name)
+      if (lv <= level && /(?:追加|额外)战斗风格|Additional Fighting Style/i.test(f.name)) {
+        styleCount++
+        out.push({
+          key: `${prefix}style_sub_${lv}`,
+          label: `${classTag}额外战斗风格（${subclass.nameCn} ${lv}级）`,
+          kind: 'style',
+          level: lv,
+        })
+      }
+    }
+  }
   if (!out.some(s => s.kind === 'general')) {
     for (const lv of [4, 8, 12, 16]) {
-      if (lv <= level) out.push({ key: `${prefix}lv${lv}`, label: `${classTag}${lv}级 · 属性值提升或通用专长`, kind: 'general', level: lv })
+      if (lv <= level) out.push({ key: `${prefix}lv${lv}`, label: `${classTag}${lv}级 · 属性值提升或专长`, kind: 'general', level: lv })
     }
   }
   if (level >= 19 && !out.some(s => s.kind === 'epic')) {
@@ -173,16 +248,11 @@ export function featSlots(
   return out
 }
 
-/**
- * 所有职业的专长槽位。兼职规则下属性值提升按「各职业自己的等级」给出
- * （如术士4/圣武士1 只在术士4级有一次），因此逐职业实例计算再合并。
- * 起始职业键不带前缀以兼容旧存档；仅兼职时才在标签前注明职业名。
- */
 export function allFeatSlots(c: CharacterChoices, loaded: LoadedEntities): FeatSlot[] {
   const inst = classInstances(c, loaded)
   const tag = inst.length > 1
-  const out = inst.flatMap(i => featSlots(i.cls, i.level, i.keyPrefix, tag ? `${i.cls.nameCn}` : ''))
-  // 种族给的额外起源专长（人类「多才多艺：你获得一项自选的起源专长」）
+  const out = inst.flatMap(i => featSlots(i.cls, i.level, i.keyPrefix, tag ? `${i.cls.nameCn}` : '', i.subclass))
+  // 人类「多才多艺」额外起源专长
   const versatile = speciesTraits(loaded.species ?? undefined, c.subraceChoice)
     .find(t => /获得一[项个](?:自选的?)?起源专长/.test(t.desc))
   if (versatile) {
@@ -191,11 +261,6 @@ export function allFeatSlots(c: CharacterChoices, loaded: LoadedEntities): FeatS
   return out
 }
 
-/**
- * 当前仍生效的专长：起源专长（有背景时）+ 仍存在的升级槽位里的专长。
- * choices.feats 会残留已消失槽位的专长（降级、换职业、移除兼职后），
- * 所有计算都必须经由本函数，否则这些专长仍会加属性、加生命值、给法术。
- */
 export function activeFeats(c: CharacterChoices, loaded: LoadedEntities): Record<string, TraitEntry> {
   const live = new Set(allFeatSlots(c, loaded).map(s => s.key))
   const out: Record<string, TraitEntry> = {}
@@ -205,25 +270,23 @@ export function activeFeats(c: CharacterChoices, loaded: LoadedEntities): Record
   return out
 }
 
-/**
- * 一个待用户分配的属性加值槽位（来自种族特质或已选专长）。
- * key 用于在 choices.abilityPicks 中定位，稳定不随渲染变化。
- */
 export interface PendingBonus {
   key: string
-  source: string // 显示用来源，如「种族·鸦族」「4级专长·运动精英」
+  /** 所属来源键（用于校验同来源多选不得重复，如 ASI +1/+1 必须选两项不同属性） */
+  sourceKey: string
+  source: string
   amount: number
-  options: AbilityKey[] // 空数组 = 任意属性
+  options: AbilityKey[]
+  /** 同来源是否要求选不同属性（两项或以上时默认 true） */
+  distinct?: boolean
 }
 
-/** 某来源可选的方案数（>1 表示原文用「或者」给了并列方案） */
 export interface BonusSource {
-  key: string // 方案选择键
+  key: string
   source: string
   spec: AbilityBonusSpec
 }
 
-/** 种族特质给出的属性加值（含被当作元信息的「属性值提升」原文） */
 export function speciesAbilityBonus(
   species: SpeciesData | null | undefined,
   subraceChoice: string
@@ -239,20 +302,17 @@ export function speciesAbilityBonus(
   return mergeAbilityBonus(texts.map(parseAbilityBonus))
 }
 
-/**
- * 所有会带来属性加值的来源：种族 + 每个已选专长。
- * 专长按槽位分别列出，因为同一个专长可能被选进多个槽位。
- */
 export function bonusSources(
   c: CharacterChoices,
   loaded: LoadedEntities
 ): BonusSource[] {
   const out: BonusSource[] = []
-  const sp = speciesAbilityBonus(loaded.species, c.subraceChoice)
-  if (Object.keys(sp.fixed).length || sp.schemes.length) {
-    out.push({ key: 'species', source: `种族·${loaded.species?.nameCn ?? ''}`, spec: sp })
+  if (!isSpeciesBonusSuppressed(c, loaded.background, loaded.species)) {
+    const sp = speciesAbilityBonus(loaded.species, c.subraceChoice)
+    if (Object.keys(sp.fixed).length || sp.schemes.length) {
+      out.push({ key: 'species', source: `种族·${loaded.species?.nameCn ?? ''}`, spec: sp })
+    }
   }
-  // 槽位标签取自 allFeatSlots，兼职职业的键带 'mc:<classUrl>:' 前缀，不能再靠解析键名
   const labels = new Map(allFeatSlots(c, loaded).map(sl => [sl.key, sl.label.replace(/ · .*$/, '')]))
   const slotLabel = (k: string) =>
     k === 'origin' ? '起源专长' : labels.get(k) ?? '专长'
@@ -264,21 +324,57 @@ export function bonusSources(
   return out
 }
 
-/** 某来源当前生效的方案索引（越界时回退到 0） */
 export function effectiveScheme(src: BonusSource, chosen: number | undefined): number {
   return chosen != null && chosen >= 0 && chosen < src.spec.schemes.length ? chosen : 0
 }
 
-/** 展开为待分配槽位列表（已按所选方案取舍） */
 export function pendingBonuses(c: CharacterChoices, loaded: LoadedEntities): PendingBonus[] {
   const out: PendingBonus[] = []
   for (const src of bonusSources(c, loaded)) {
     const scheme = src.spec.schemes[effectiveScheme(src, c.bonusSchemes[src.key])] ?? []
     scheme.forEach((ch, i) => {
-      out.push({ key: `${src.key}:${i}`, source: src.source, amount: ch.amount, options: ch.options })
+      out.push({
+        key: `${src.key}:${i}`,
+        sourceKey: src.key,
+        source: src.source,
+        amount: ch.amount,
+        options: ch.options,
+        distinct: scheme.length > 1,
+      })
     })
   }
   return out
+}
+
+/** 校验某条待分配属性加值是否有效（在 options 内，且未与同来源前序槽位撞车） */
+export function resolvePendingPicks(
+  pbs: PendingBonus[],
+  picks: Record<string, AbilityKey | null>
+): { valid: Record<string, AbilityKey>; invalid: PendingBonus[]; duplicates: PendingBonus[] } {
+  const valid: Record<string, AbilityKey> = {}
+  const invalid: PendingBonus[] = []
+  const duplicates: PendingBonus[] = []
+  const usedBySource = new Map<string, Set<AbilityKey>>()
+
+  for (const pb of pbs) {
+    const k = picks[pb.key]
+    if (!k) continue
+    if (pb.options.length > 0 && !pb.options.includes(k)) {
+      invalid.push(pb)
+      continue
+    }
+    if (pb.distinct) {
+      const used = usedBySource.get(pb.sourceKey) ?? new Set<AbilityKey>()
+      if (used.has(k)) {
+        duplicates.push(pb)
+        continue
+      }
+      used.add(k)
+      usedBySource.set(pb.sourceKey, used)
+    }
+    valid[pb.key] = k
+  }
+  return { valid, invalid, duplicates }
 }
 
 export function deriveAbilities(
@@ -294,14 +390,14 @@ export function deriveAbilities(
   const bonus = Object.fromEntries(ABILITY_KEYS.map(k => [k, 0])) as Record<AbilityKey, number>
   const growth = Object.fromEntries(ABILITY_KEYS.map(k => [k, 0])) as Record<AbilityKey, number>
 
-  // 种族固定加值（2014/第三方种族；2024 种族一般为空）
-  if (species) {
+  // 2024 规则：当使用自带属性加值的 2024 背景时，忽略旧版/第三方种族的固定加值（除非显式启用房规兼容）
+  if (species && !isSpeciesBonusSuppressed(c, bg, species)) {
     for (const [k, v] of Object.entries(speciesAbilityBonus(species, c.subraceChoice).fixed) as [AbilityKey, number][]) {
       bonus[k] += v
     }
   }
 
-  // 背景加值（2024 规则的主要来源）
+  // 背景加值（2024 规则主要来源）
   if (bg && bg.abilities.length > 0) {
     if (c.bgBonusMode === '1+1+1') {
       for (const k of bg.abilities) bonus[k] += 1
@@ -312,42 +408,65 @@ export function deriveAbilities(
     }
   }
 
-  // 专长固定加值 + 所有待分配槽位 -> 成长栏。传奇恩惠单独累计：它允许突破 20，上限 30
+  // 专长固定加值 + 校验通过的待分配槽位；传奇恩惠单独累计（上限 30）；20 级野蛮人/武僧顶点单独累计（上限 25）
   const epic = Object.fromEntries(ABILITY_KEYS.map(k => [k, 0])) as Record<AbilityKey, number>
+  const capstone25 = Object.fromEntries(ABILITY_KEYS.map(k => [k, 0])) as Record<AbilityKey, number>
+
   if (loaded) {
-    const epicSlots = new Set(allFeatSlots(c, loaded).filter(sl => sl.kind === 'epic').map(sl => sl.key))
-    for (const [slotKey, feat] of Object.entries(activeFeats(c, loaded))) {
-      const into = epicSlots.has(slotKey) ? epic : growth
+    const liveFeats = activeFeats(c, loaded)
+    const epicSlotKeys = new Set(
+      allFeatSlots(c, loaded)
+        .filter(sl => sl.kind === 'epic' || isEpicBoonFeat(liveFeats[sl.key]))
+        .map(sl => sl.key)
+    )
+    for (const [slotKey, feat] of Object.entries(liveFeats)) {
+      const into = epicSlotKeys.has(slotKey) ? epic : growth
       for (const [k, v] of Object.entries(parseAbilityBonus(feat.desc).fixed) as [AbilityKey, number][]) {
         into[k] += v
       }
     }
-    for (const pb of pendingBonuses(c, loaded)) {
-      const k = c.abilityPicks[pb.key]
+    const pbs = pendingBonuses(c, loaded)
+    const { valid } = resolvePendingPicks(pbs, c.abilityPicks)
+    for (const pb of pbs) {
+      const k = valid[pb.key]
       if (!k) continue
-      // 种族的自选加值属于创建时加值，专长的属于成长
       if (pb.key.startsWith('species')) bonus[k] += pb.amount
-      else if (epicSlots.has(pb.key.replace(/^feat:/, '').replace(/:\d+$/, ''))) epic[k] += pb.amount
+      else if (epicSlotKeys.has(pb.key.replace(/^feat:/, '').replace(/:\d+$/, ''))) epic[k] += pb.amount
       else growth[k] += pb.amount
+    }
+
+    // 2024 PHB 20 级职业顶点属性突破（上限 25）
+    for (const inst of classInstances(c, loaded)) {
+      if (inst.level < 20) continue
+      const feats20 = gainedFeatures(inst.cls, inst.level).map(f => f.name)
+      if (/野蛮人/.test(inst.cls.nameCn) || feats20.some(n => /原初勇士|Primal Champion/i.test(n))) {
+        capstone25.STR += 4
+        capstone25.CON += 4
+      }
+      if (/武僧/.test(inst.cls.nameCn) || feats20.some(n => /身心合一|Body and Mind/i.test(n))) {
+        capstone25.DEX += 4
+        capstone25.WIS += 4
+      }
     }
   }
 
-  // 2024 规则：种族/背景/专长的加值不能让属性超过 20（基础值本身不封顶，自定义模式可填更高），
-  // 传奇恩惠的加值上限为 30。
+  // 上限链路：普通加值 ≤20 → 20 级顶点 ≤25 → 传奇恩惠 ≤30（自定义基础值高于上限时保留原基础值）
   const total = Object.fromEntries(
     ABILITY_KEYS.map(k => {
-      const capped = Math.max(base[k], Math.min(20, base[k] + bonus[k] + growth[k]))
-      return [k, epic[k] > 0 ? Math.max(capped, Math.min(30, capped + epic[k])) : capped]
+      let val = Math.max(base[k], Math.min(20, base[k] + bonus[k] + growth[k]))
+      if (capstone25[k] > 0) val = Math.max(val, Math.min(25, val + capstone25[k]))
+      if (epic[k] > 0) val = Math.max(val, Math.min(30, val + epic[k]))
+      return [k, val]
     })
   ) as Record<AbilityKey, number>
-  for (const k of ABILITY_KEYS) growth[k] += epic[k]
+
+  for (const k of ABILITY_KEYS) growth[k] += capstone25[k] + epic[k]
   const mods = Object.fromEntries(
     ABILITY_KEYS.map(k => [k, abilityMod(total[k])])
   ) as Record<AbilityKey, number>
   return { base, bonus, growth, total, mods }
 }
 
-/** 已获得的职业特性（聚合 1..level 级） */
 export function gainedFeatures(cls: ClassData | undefined, level: number): { level: number; name: string }[] {
   if (!cls) return []
   const out: { level: number; name: string }[] = []

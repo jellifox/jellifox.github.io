@@ -33,6 +33,8 @@ export interface BookIndex {
   classes: ClassIndexEntry[]
   speciesGroups: GroupedIndex[]
   backgroundGroups: GroupedIndex[]
+  /** 新版《5E不全书》把 2024 背景聚合进 速查/5E背景大全.htm 与 合作背景大全.htm */
+  backgroundTables?: IndexEntry[]
   spellLists: IndexEntry[] // 每职业法术速查页
   featPages: GroupedIndex[] // 专长速查：每页含多个专长，按 L2 分类（核心/扩展/种族/战役…）分组
 }
@@ -114,7 +116,7 @@ export function parseBookIndex(wcpText: string): BookIndex {
   const entries = parseEntries(wcpText)
 
   const idx: BookIndex = {
-    classes: [], speciesGroups: [], backgroundGroups: [], spellLists: [], featPages: [],
+    classes: [], speciesGroups: [], backgroundGroups: [], backgroundTables: [], spellLists: [], featPages: [],
   }
 
   // ---- 职业速查 ----
@@ -155,11 +157,15 @@ export function parseBookIndex(wcpText: string): BookIndex {
   const originRootI = entries.findIndex(e => e.title === '起源速查' && e.level === 1)
   if (originRootI >= 0) {
     const sub = subtree(entries, originRootI)
-    // 其下 level-2 节点：2024背景 / 2014背景 / 种族
+    // 其下 level-2 节点：背景大全速查表 / 合作背景速查表 / 2024背景 / 2014背景 / 种族
     for (let i = 0; i < sub.length; i++) {
       const node = sub[i]
       if (node.level !== 2) continue
       const groupKind = node.title
+      if (node.url && /背景大全|背景速查/.test(node.url + node.title)) {
+        idx.backgroundTables!.push({ title: cleanTitle(node.title), url: node.url, source: '' })
+        continue
+      }
       if (groupKind !== '2024背景' && groupKind !== '种族') continue
       const target = groupKind === '种族' ? idx.speciesGroups : idx.backgroundGroups
 

@@ -1,27 +1,30 @@
 // 统一推导模型：把「用户选择 + 已加载的规则数据」一次性算成一个完整的角色。
 //
 // 角色卡预览（statblock.ts）与面团导出（mianbuan.ts）都只消费这里的结果、只负责序列化。
-// 以前两边各自重算技能、特性、法术位，改一处漏一处；现在任何规则修正只改这一个地方。
 
 import type {
   AbilityKey, CharacterChoices, LoadedEntities, SkillKey, SpellEntry, TraitEntry,
 } from '../types'
-import { ABILITY_CN, RARE_LANGUAGES, SKILL_ABILITY, SKILL_KEYS, STANDARD_LANGUAGES, cnToSkill } from '../data/mappings'
+import {
+  ABILITY_CN, ABILITY_KEYS, RARE_LANGUAGES, SKILL_ABILITY, SKILL_KEYS, STANDARD_LANGUAGES, cnToSkill,
+} from '../data/mappings'
 import { subclassFeatureLevel } from '../data/parsers'
 import {
   activeFeats, allFeatSlots, deriveAbilities, deriveHp, effectiveSubrace,
-  gainedFeatures, speciesTraits, type DerivedAbilities,
+  gainedFeatures, isSpeciesBonusSuppressed, pendingBonuses, resolvePendingPicks, speciesTraits,
+  type DerivedAbilities,
 } from './build'
 import {
-  classInstances, parsePrereq, proficiencySummary, spellAbilityOf, spellSlotsFor,
-  type ClassInstance, type ProficiencySummary, type SlotResult,
+  classInstances, parsePrereq, perClassSpellQuotas, proficiencySummary, spellAbilityOf,
+  spellsForClass, spellSlotsFor, type ClassInstance, type ClassSpellQuota, type ProficiencySummary, type SlotResult,
 } from './multiclass'
 import {
-  ARMORS, WEAPONS, armorClassValue, armorTrained, proficiencyBonus, weaponAttackAbility,
-  weaponProficient, type ArmorDef, type WeaponDef,
+  ARMORS, UNARMED_STRIKE, WEAPONS, armorClassValue, armorTrained, isMonkWeapon, martialArtsDie,
+  proficiencyBonus, singleDieMax, weaponAttackAbility, weaponProficient, type ArmorDef, type WeaponDef,
 } from './rules'
 import {
-  featSpellChoices, featSpellPicks, grantedSpells, type FeatSpellChoice, type GrantedSpell,
+  effectiveTraitOption, featSpellChoices, featSpellPicks, grantedSpells, parseTraitTable,
+  type FeatSpellChoice, type GrantedSpell,
 } from './spells'
 import {
   applySkillPicks, expertiseSources, grantedLanguages, languagePicks, skillChoices, toolOptions,
@@ -30,9 +33,8 @@ import {
 import { classResources, type ClassResources } from './resources'
 
 export interface FeatEntry {
-  /** 'origin' 或升级槽位的类别 */
+  slotKey: string
   kind: 'origin' | 'general' | 'style' | 'epic'
-  /** 简短的来源标签：「起源」「4级」「术士4级」「战斗风格」「传奇恩惠」 */
   tag: string
   name: string
   desc: string
@@ -40,31 +42,38 @@ export interface FeatEntry {
 
 export interface ClassFeatureGroup {
   inst: ClassInstance
-  /** 已获得的职业特性，按职业等级分组 */
   byLevel: [number, string[]][]
-  /** 已获得的子职特性（按该职业自己的等级判定） */
   subclassFeatures: { level: number; feature: TraitEntry }[]
 }
 
 export interface WeaponAttack {
   def: WeaponDef
+  /** 实际使用的伤害骰（武僧武艺可能提升低阶骰） */
+  dice: string
   ability: AbilityKey
   mod: number
   attackBonus: number
-  /** 伤害加值（属性 + 战斗风格） */
   damageBonus: number
   proficient: boolean
-  /** 已选用的精通词条 */
+  heavyUnmet?: boolean
   mastery: string | null
-  /** 战斗风格等附注 */
   notes: string[]
 }
 
 export interface SpellPick {
   name: string
   entry: SpellEntry | undefined
-  /** 特性赋予的法术写来源，自选的为空 */
+  /** 特性/专长/职业来源说明 */
   source: string
+  classUrl?: string
+}
+
+export interface CasterSummary {
+  label: string
+  ability: AbilityKey
+  dc: number
+  attack: number
+  inst?: ClassInstance
 }
 
 export interface DerivedCharacter {
@@ -75,64 +84,68 @@ export interface DerivedCharacter {
   level: number
   pb: number
   abilities: DerivedAbilities
+  speciesBonusSuppressed: boolean
   spTraits: TraitEntry[]
   subraceName: string
   hp: ReturnType<typeof deriveHp>
   armor: ArmorDef
   ac: number
-  /** 护甲相关提示：未受训、力量不足、隐匿劣势、所用的 AC 公式 */
+  acFormulaLabel: string
+  hasMageArmor: boolean
   armorNotes: string[]
   saves: AbilityKey[]
+  /** 守护灵光等对全部豁免的固定加值（圣武士 6 级+） */
+  saveBonus: number
+  saveBonusNote: string
+  saveTotals: Record<AbilityKey, number>
   profSkills: Set<SkillKey>
-  /** 种族/专长里的自选技能熟练 */
+  /** 背景与职业技能重复的条目（2024 规则应改选其他技能避免浪费） */
+  duplicateSkills: SkillKey[]
   skillChoices: SkillChoice[]
   expertiseSources: ExpertiseSource[]
   expertiseCount: number
-  /** 各来源里生效的专精选择 */
   expertiseBySource: Record<string, SkillKey[]>
-  /** 全部生效的专精技能（含轶闻知识等「已熟练则专精」） */
   expertise: SkillKey[]
-  /** 万事通：非熟练技能加一半熟练加值 */
   jack: boolean
   skillBonus: Record<SkillKey, number>
   initiative: number
-  /** 特性直接给的语言（不占自选名额） */
   grantedLanguages: string[]
-  /** 自选语言名额 */
   languagePicks: number
-  /** 最终语言：通用语 + 赋予 + 自选（超出名额的不计） */
   languages: string[]
-  /** 背景工具（已代入具体选择）+ 兼职工具 */
   tools: string
   passivePerception: number
+  passiveInvestigation: number
+  passiveInsight: number
+  darkvision: number
+  resistances: string[]
+  otherSpeeds: { fly?: number; swim?: number; climb?: number; burrow?: number }
+  hasHumanResourceful: boolean
   profs: ProficiencySummary
   slots: SlotResult
-  /** 施法职业及其施法属性（兼职时各用各的） */
+  classSpellQuotas: ClassSpellQuota[]
+  /** 各施法职业分别已选的法术 */
+  spellsByClass: Record<string, string[]>
   casters: { inst: ClassInstance; ability: AbilityKey }[]
+  /** 含职业施法与专长自选施法（如魔法学徒）的完整施法 DC/攻击列表 */
+  casterSummaries: CasterSummary[]
   feats: FeatEntry[]
   classFeatures: ClassFeatureGroup[]
   granted: GrantedSpell[]
-  /** 专长/种族里的自选法术项（魔法学徒、妖精之触、仪式施法者…） */
   featSpellChoices: FeatSpellChoice[]
-  /** 各自选项里生效的法术 */
   featSpellPicks: Record<string, string[]>
   spells: SpellPick[]
   weapons: WeaponAttack[]
-  /** 职业资源（写入 limits）与职业数值 */
   resources: ClassResources
-  /** 可选的武器精通数量 */
   masteryCount: number
   masteryIds: string[]
   equipment: string[]
   sizeCn: string
   speed: number
+  /** 当前角色是否拥有牧师神圣职阶 / 德鲁伊原初职阶选择 */
+  hasDivineOrder: boolean
+  hasPrimalOrder: boolean
 }
 
-/**
- * 专长先决：解析描述首行「（先决：等级4+，力量或敏捷13+）」，返回不满足的条目。
- * 认得等级、属性 13+（「或」为任选）、护甲/盾牌受训、施法特性；其他先决不判断。
- * ponytail: 用当前总值判断属性，不回溯到取得该专长时的数值。
- */
 export function featPrereqUnmet(
   desc: string,
   d: Pick<DerivedCharacter, 'level' | 'abilities' | 'profs' | 'casters' | 'slots'>
@@ -151,6 +164,8 @@ export function featPrereqUnmet(
       if (!d.profs[key]) out.push(part)
     } else if (/施法|契约魔法/.test(part)) {
       if (!d.casters.length && !d.slots.pact) out.push(part)
+    } else if (/战斗风格/.test(part)) {
+      // 战斗风格先决由槽位或职业特性检查
     } else if (score) {
       const groups = parsePrereq(part)
       if (groups.length && !groups.every(g => g.some(k => d.abilities.total[k] >= +score[1]))) out.push(part)
@@ -159,7 +174,6 @@ export function featPrereqUnmet(
   return out
 }
 
-/** 种族特质授予的技能熟练（如「小兔感官：你拥有察觉技能的熟练」） */
 function traitSkills(traits: TraitEntry[]): SkillKey[] {
   const out: SkillKey[] = []
   for (const t of traits) {
@@ -170,9 +184,6 @@ function traitSkills(traits: TraitEntry[]): SkillKey[] {
   return out
 }
 
-// 一次渲染里各面板、预览、面团导出都会用同一对 (choices, loaded) 调用本函数；
-// React 状态不可变，按引用记住上一次结果即可让每次编辑只推导一遍。
-// ponytail: 单条缓存，若出现交替推导两个角色的场景再换成 WeakMap
 let last: { c: CharacterChoices; loaded: LoadedEntities; d: DerivedCharacter } | null = null
 
 export function deriveCharacter(c: CharacterChoices, loaded: LoadedEntities): DerivedCharacter {
@@ -187,15 +198,38 @@ function computeCharacter(c: CharacterChoices, loaded: LoadedEntities): DerivedC
   const bg = loaded.background ?? undefined
   const instances = classInstances(c, loaded)
   const abilities = deriveAbilities(c, loaded.background, species, loaded)
+  const speciesBonusSuppressed = isSpeciesBonusSuppressed(c, loaded.background, species)
   const pb = proficiencyBonus(c.level)
   const spTraits = speciesTraits(species, c.subraceChoice)
+  const mods = abilities.mods
 
   const armor = ARMORS.find(a => a.id === c.armorId) ?? ARMORS[0]
+  const gained = instances.map(inst => ({ inst, names: gainedFeatures(inst.cls, inst.level).map(f => f.name) }))
+  const allClassFeatureNames = gained.flatMap(g => g.names)
+
+  const hasDivineOrder = instances.some(i => /牧师/.test(i.cls.nameCn)) || allClassFeatureNames.some(n => /神圣职阶/.test(n))
+  const hasPrimalOrder = instances.some(i => /德鲁伊/.test(i.cls.nameCn)) || allClassFeatureNames.some(n => /原初职阶/.test(n))
+  const divineOrder = hasDivineOrder ? (c.classOrders?.divineOrder ?? '') : ''
+  const primalOrder = hasPrimalOrder ? (c.classOrders?.primalOrder ?? '') : ''
+
+  // ---- 技能重复检测 + 熟练集合 ----
+  const bgSkillSet = new Set<SkillKey>(bg?.skills ?? [])
+  const duplicateSkills: SkillKey[] = []
+  const seenBaseSkills = new Set<SkillKey>(bg?.skills ?? [])
+  for (const s of c.classSkills) {
+    if (seenBaseSkills.has(s) && !duplicateSkills.includes(s)) duplicateSkills.push(s)
+    seenBaseSkills.add(s)
+  }
+  for (const m of c.multiclasses ?? []) {
+    if (m.skill) {
+      if (seenBaseSkills.has(m.skill) && !duplicateSkills.includes(m.skill)) duplicateSkills.push(m.skill)
+      seenBaseSkills.add(m.skill)
+    }
+  }
 
   const profSkills = new Set<SkillKey>([
-    ...(bg?.skills ?? []),
+    ...bgSkillSet,
     ...c.classSkills,
-    // 兼职职业给的那一项自选技能
     ...(c.multiclasses ?? []).map(m => m.skill).filter((x): x is SkillKey => !!x),
     ...traitSkills(spTraits),
   ])
@@ -209,8 +243,8 @@ function computeCharacter(c: CharacterChoices, loaded: LoadedEntities): DerivedC
   if (bg?.feat) {
     const origin = live.origin
     feats.push(origin
-      ? { kind: 'origin', tag: '起源', name: origin.name, desc: origin.desc }
-      : { kind: 'origin', tag: '起源', name: bg.feat, desc: `来自背景「${bg.nameCn}」。` })
+      ? { slotKey: 'origin', kind: 'origin', tag: '起源', name: origin.name, desc: origin.desc }
+      : { slotKey: 'origin', kind: 'origin', tag: '起源', name: bg.feat, desc: `来自背景「${bg.nameCn}」。` })
   }
   for (const slot of allFeatSlots(c, loaded)) {
     const f = live[slot.key]
@@ -219,10 +253,39 @@ function computeCharacter(c: CharacterChoices, loaded: LoadedEntities): DerivedC
       slot.kind === 'style' ? '战斗风格' :
       slot.kind === 'epic' ? '传奇恩惠' :
       slot.label.replace(/ · .*$/, '')
-    feats.push({ kind: slot.kind, tag, name: f.name, desc: f.desc })
+    feats.push({ slotKey: slot.key, kind: slot.kind, tag, name: f.name, desc: f.desc })
   }
+  const featNames = feats.map(f => f.name)
+  const hasFeat = (re: RegExp) => featNames.some(n => re.test(n))
 
-  // ---- 职业特性：按各职业自己的等级 ----
+  // ---- 熟练汇总（职业 + 兼职 + 神圣/原初职阶 + 子职 + 专长） ----
+  const baseProfs = proficiencySummary(instances)
+  const weaponProfParts = new Set(baseProfs.weapons.split(/[、，,]/).map(s => s.trim()).filter(Boolean))
+  const profs: ProficiencySummary = { ...baseProfs }
+  if (divineOrder === 'protector') {
+    profs.heavy = true
+    weaponProfParts.add('军用武器')
+  }
+  if (primalOrder === 'warden') {
+    profs.medium = true
+    weaponProfParts.add('军用武器')
+  }
+  // 勇气学院吟游诗人（3级）：中甲、盾牌、军用武器
+  for (const inst of instances) {
+    if (inst.subclass && inst.level >= 3 && /勇气学院|College of Valor/i.test(inst.subclass.nameCn + inst.subclass.nameEn)) {
+      profs.medium = true
+      profs.shield = true
+      weaponProfParts.add('军用武器')
+    }
+  }
+  // 2024 护甲专长
+  if (hasFeat(/轻甲受训|Lightly Armored/i)) { profs.light = true; profs.shield = true }
+  if (hasFeat(/中甲受训|Moderately Armored/i)) { profs.medium = true }
+  if (hasFeat(/重甲受训|Heavily Armored/i)) { profs.heavy = true }
+  if (weaponProfParts.has('军用武器')) weaponProfParts.delete('军用远程武器')
+  profs.weapons = [...weaponProfParts].join('、')
+
+  // ---- 职业特性 ----
   const classFeatures: ClassFeatureGroup[] = instances.map(inst => {
     const map = new Map<number, string[]>()
     for (const f of gainedFeatures(inst.cls, inst.level)) {
@@ -237,76 +300,174 @@ function computeCharacter(c: CharacterChoices, loaded: LoadedEntities): DerivedC
     }
   })
 
-  // ---- 法术：自选 + 特性赋予 + 手动补充；元数据从未过滤的全表回查 ----
-  const granted = grantedSpells(c, loaded)
+  // ---- 豁免熟练与加成（起始职业 + 强韧专长 + 游荡者15级圆滑心智 + 武僧14级自律求存 + 圣武士6级守护灵光） ----
+  const saveSet = new Set<AbilityKey>(loaded.cls?.saves ?? [])
+  const pbs = pendingBonuses(c, loaded)
+  const { valid: validPicks } = resolvePendingPicks(pbs, c.abilityPicks)
+  for (const f of feats) {
+    if (/强健身心|强韧|Resilient/i.test(f.name)) {
+      const k = validPicks[`feat:${f.slotKey}:0`]
+      if (k) saveSet.add(k)
+    }
+  }
+  for (const { inst, names } of gained) {
+    if (inst.level >= 15 && (/游荡者/.test(inst.cls.nameCn) || names.some(n => /圆滑心智/.test(n)))) {
+      saveSet.add('WIS')
+      saveSet.add('CHA')
+    }
+    if (inst.level >= 14 && (/武僧/.test(inst.cls.nameCn) || names.some(n => /自律求存/.test(n)))) {
+      for (const k of ABILITY_KEYS) saveSet.add(k)
+    }
+  }
+  const saves = ABILITY_KEYS.filter(k => saveSet.has(k))
+  const paladinInst = instances.find(i => /圣武士/.test(i.cls.nameCn) && i.level >= 6)
+  const saveBonus = paladinInst ? Math.max(1, mods.CHA) : 0
+  const saveBonusNote = paladinInst ? `守护灵光 +${saveBonus}` : ''
+  const saveTotals = Object.fromEntries(
+    ABILITY_KEYS.map(k => [k, mods[k] + (saveSet.has(k) ? pb : 0) + saveBonus])
+  ) as Record<AbilityKey, number>
+
+  // ---- 法术（分职业准备 + 玄奥秘法 + 特性赋予 + 专长自选 + 手动补充） ----
   const byName = new Map(
     (loaded.spellList?.all ?? loaded.spellList?.spells ?? []).map(s => [s.name, s])
   )
+  const casters = instances
+    .map(inst => ({ inst, ability: spellAbilityOf(inst) }))
+    .filter((x): x is { inst: ClassInstance; ability: AbilityKey } => !!x.ability)
+  const classSpellQuotas = perClassSpellQuotas(instances, c.classOrders)
+  const casterInsts = casters.map(x => x.inst)
+  const spellsByClass: Record<string, string[]> = {}
+  for (const q of classSpellQuotas) {
+    spellsByClass[q.inst.cls.id] = spellsForClass(c, q.inst, casterInsts, byName)
+  }
+
+  const granted = grantedSpells(c, loaded)
   const fsChoices = featSpellChoices(c, loaded, pb)
   const fsPicks = featSpellPicks(fsChoices, c.featSpells, loaded.spellList?.all ?? [])
-  const seenSpell = new Set(c.spells)
-  const once = (name: string) => (seenSpell.has(name) ? false : (seenSpell.add(name), true))
-  const spells: SpellPick[] = [
-    ...c.spells.map(name => ({ name, entry: byName.get(name), source: '' })),
-    ...granted
-      .filter(g => once(g.name))
-      .map(g => ({ name: g.name, entry: byName.get(g.name), source: g.source })),
-    // 专长/种族自选法术：不占职业名额
-    ...fsChoices.flatMap(ch => fsPicks[ch.key].filter(once)
-      .map(name => ({ name, entry: byName.get(name), source: ch.source }))),
-    ...c.spellsText.split('\n').map(s => s.trim()).filter(Boolean)
-      .map(name => ({ name, entry: undefined, source: '' })),
-  ]
+  const seenSpell = new Set<string>()
+  const spells: SpellPick[] = []
+  const addSpell = (name: string, source: string, classUrl?: string) => {
+    const key = classUrl ? `${classUrl}:${name}` : name
+    if (seenSpell.has(key) || seenSpell.has(name)) return
+    seenSpell.add(name)
+    seenSpell.add(key)
+    spells.push({ name, entry: byName.get(name), source, classUrl })
+  }
 
-  const profs = proficiencySummary(instances)
-  const mods = abilities.mods
-  const featNames = feats.map(f => f.name)
-  const hasFeat = (re: RegExp) => featNames.some(n => re.test(n))
-  const gained = instances.map(inst => ({ inst, names: gainedFeatures(inst.cls, inst.level).map(f => f.name) }))
+  // 分职业准备的法术
+  if (classSpellQuotas.length > 0) {
+    for (const q of classSpellQuotas) {
+      const src = classSpellQuotas.length > 1 ? q.inst.cls.nameCn : ''
+      for (const name of spellsByClass[q.inst.cls.id] ?? []) addSpell(name, src, q.inst.cls.id)
+      // 魔契师玄奥秘法（6-9环）
+      for (const ring of q.arcanumRings) {
+        const pickedName = c.mysticArcanum?.[ring]
+        if (pickedName) addSpell(pickedName, `玄奥秘法（${ring}环）`, q.inst.cls.id)
+      }
+    }
+  } else {
+    for (const name of c.spells) addSpell(name, '')
+  }
+  for (const g of granted) addSpell(g.name, g.source)
+  for (const ch of fsChoices) {
+    for (const name of fsPicks[ch.key] ?? []) addSpell(name, ch.source)
+  }
+  for (const name of c.spellsText.split('\n').map(s => s.trim()).filter(Boolean)) {
+    // 尝试从法术速查表回查完整元数据（修复导入法术变为 0 环的问题）
+    const exact = byName.get(name) ?? [...byName.values()].find(s => s.name.startsWith(name))
+    addSpell(exact?.name ?? name, '')
+  }
 
-  // ---- 武器：熟练、战斗风格、精通 ----
-  // 精通数量：职业表「武器精通」列；没有该列的职业（圣武士、游侠）为 2；武器大师专长 +1
+  // 施法 DC/攻击汇总（含职业施法 + 专长自选施法属性）
+  const casterSummaries: CasterSummary[] = casters.map(({ inst, ability }) => ({
+    label: inst.cls.nameCn,
+    ability,
+    dc: 8 + pb + mods[ability],
+    attack: pb + mods[ability],
+    inst,
+  }))
+  for (const ch of fsChoices) {
+    const ab = c.featSpells?.[ch.key]?.ability
+    if (ab && !casterSummaries.some(s => s.label === ch.source)) {
+      casterSummaries.push({
+        label: ch.source,
+        ability: ab,
+        dc: 8 + pb + mods[ab],
+        attack: pb + mods[ab],
+      })
+    }
+  }
+
+  // ---- 武器：熟练、战斗风格、精通、2024 重型 13+、武僧武艺 ----
   const masteryCount =
     gained.reduce((n, { inst, names }) => {
       const col = inst.cls.levels.find(r => r.level === inst.level)?.extras['武器精通']
       return n + (col && /^\d+$/.test(col) ? parseInt(col, 10) : names.includes('武器精通') ? 2 : 0)
     }, 0) + featNames.filter(n => /武器大师/.test(n)).length
-  // 只认仍熟练的武器；超出名额的保留在草稿里但不生效
   const masteryIds = (c.masteryIds ?? []).filter(id => {
     const w = WEAPONS.find(x => x.id === id)
     return !!w && weaponProficient(w, profs.weapons)
   }).slice(0, masteryCount)
-  const archery = hasFeat(/箭术|Archery/)
-  const dueling = hasFeat(/对决|Dueling/)
-  const thrownStyle = hasFeat(/投掷武器战斗/)
-  const gwf = hasFeat(/巨武器战斗/)
+
+  const archery = hasFeat(/箭术|Archery/i)
+  const dueling = hasFeat(/对决|Dueling/i)
+  const thrownStyle = hasFeat(/投掷武器战斗|Thrown Weapon/i)
+  const gwf = hasFeat(/巨武器战斗|Great Weapon/i)
+  const monkInst = instances.find(i => /武僧/.test(i.cls.nameCn))
+  const maActive = !!monkInst && armor.id === 'none' && !c.shield
+  const maDie = monkInst ? martialArtsDie(monkInst.level) : null
+
+  const buildWeapon = (def: WeaponDef, isUnarmed = false): WeaponAttack => {
+    const monkCanUseDex = maActive && (isUnarmed || isMonkWeapon(def))
+    const ability: AbilityKey = monkCanUseDex
+      ? (mods.DEX > mods.STR ? 'DEX' : 'STR')
+      : weaponAttackAbility(def, mods.STR, mods.DEX)
+    const mod = mods[ability]
+    const proficient = isUnarmed ? true : weaponProficient(def, profs.weapons)
+    const notes: string[] = []
+    let damageBonus = mod
+    let dice = def.dice
+    if (monkCanUseDex && maDie && (isUnarmed || singleDieMax(def.dice) < singleDieMax(maDie))) {
+      dice = maDie
+      notes.push(`武艺骰 ${maDie}`)
+    }
+    if (!proficient) notes.push('未熟练：攻击不加熟练加值')
+    // 2024 箭术适用于所有远程武器（包含飞镖）
+    const applyArchery = archery && !!def.ranged
+    if (applyArchery) notes.push('箭术 +2 命中')
+    if (dueling && !isUnarmed && !def.ranged && !def.twoHanded) {
+      damageBonus += 2
+      notes.push('对决 +2 伤害（单手持用、未持其他武器时）')
+    }
+    if (thrownStyle && def.thrown) notes.push('投掷武器战斗：投掷命中 +2 伤害')
+    if (gwf && !def.ranged && (def.twoHanded || def.versatile)) notes.push('巨武器战斗：双手持握时伤害骰 1、2 视为 3')
+    // 2024 重型武器属性要求：近战力量 ≥13，远程敏捷 ≥13
+    let heavyUnmet = false
+    if (def.heavy) {
+      if (def.ranged && abilities.total.DEX < 13) {
+        heavyUnmet = true
+        notes.push('重型远程武器需敏捷 ≥13，否则攻击检定劣势')
+      } else if (!def.ranged && abilities.total.STR < 13) {
+        heavyUnmet = true
+        notes.push('重型近战武器需力量 ≥13，否则攻击检定劣势')
+      }
+    }
+    return {
+      def, dice, ability, mod, damageBonus, proficient, heavyUnmet, notes,
+      attackBonus: mod + (proficient ? pb : 0) + (applyArchery ? 2 : 0),
+      mastery: !isUnarmed && masteryIds.includes(def.id) ? def.mastery : null,
+    }
+  }
 
   const weapons: WeaponAttack[] = c.weaponIds
     .map(id => WEAPONS.find(w => w.id === id))
     .filter((w): w is WeaponDef => !!w)
-    .map(def => {
-      const ability = weaponAttackAbility(def, mods.STR, mods.DEX)
-      const mod = mods[ability]
-      const proficient = weaponProficient(def, profs.weapons)
-      const notes: string[] = []
-      let damageBonus = mod
-      if (!proficient) notes.push('未熟练：攻击不加熟练加值')
-      if (archery && def.ranged && !def.thrown) notes.push('箭术 +2 命中')
-      if (dueling && !def.ranged && !def.twoHanded) {
-        damageBonus += 2
-        notes.push('对决 +2 伤害（单手持用、未持其他武器时）')
-      }
-      if (thrownStyle && def.thrown) notes.push('投掷武器战斗：投掷命中 +2 伤害')
-      if (gwf && !def.ranged && (def.twoHanded || def.versatile)) notes.push('巨武器战斗：双手持握时伤害骰 1、2 视为 3')
-      return {
-        def, ability, mod, damageBonus, proficient, notes,
-        attackBonus: mod + (proficient ? pb : 0) + (archery && def.ranged && !def.thrown ? 2 : 0),
-        mastery: masteryIds.includes(def.id) ? def.mastery : null,
-      }
-    })
+    .map(w => buildWeapon(w))
+  if (monkInst && !weapons.some(w => w.def.id === 'unarmed')) {
+    weapons.unshift(buildWeapon(UNARMED_STRIKE, true))
+  }
 
-  // ---- 技能：专精、万事通、先攻 ----
-  // 专精按来源分别选：须已熟练、在该来源的选项内、且不与已有专精重复
+  // ---- 技能：专精、万事通、神圣/原初职阶加成、先攻、被动检定 ----
   const expSources = expertiseSources(instances, live)
   const expertiseCount = expSources.reduce((n, s) => n + s.count, 0)
   const expertise: SkillKey[] = [...picked.expertise]
@@ -319,24 +480,28 @@ function computeCharacter(c: CharacterChoices, loaded: LoadedEntities): DerivedC
     expertise.push(...ok)
   }
   const jack = gained.some(g => g.names.includes('万事通'))
+  const wisOrderBonus = Math.max(1, mods.WIS)
   const skillBonus = Object.fromEntries(SKILL_KEYS.map(s => {
     const prof = expertise.includes(s) ? 2 * pb : profSkills.has(s) ? pb : jack ? Math.floor(pb / 2) : 0
-    return [s, mods[SKILL_ABILITY[s]] + prof]
+    let orderExtra = 0
+    if (divineOrder === 'thaumaturge' && (s === 'arcana' || s === 'religion')) orderExtra += wisOrderBonus
+    if (primalOrder === 'magician' && (s === 'arcana' || s === 'nature')) orderExtra += wisOrderBonus
+    return [s, mods[SKILL_ABILITY[s]] + prof + orderExtra]
   })) as Record<SkillKey, number>
-  const initiative = mods.DEX + (hasFeat(/^警戒|Alert/) ? pb : 0)
+  const initiative = mods.DEX + (hasFeat(/^警戒|Alert/i) ? pb : 0)
 
   // ---- 语言与工具 ----
   const langsGranted = grantedLanguages(
-    species?.languageText ?? '', gained.flatMap(g => g.names), [...STANDARD_LANGUAGES, ...RARE_LANGUAGES.map(r => r.name)]
-  )
-  const langPicks = languagePicks(gained.flatMap(g => g.names))
+    species?.languageText ?? '', allClassFeatureNames, [...STANDARD_LANGUAGES, ...RARE_LANGUAGES.map(r => r.name)]
+  ).filter(l => l !== '通用语')
+  const langPicks = languagePicks(allClassFeatureNames)
   const freeLangs = c.languages.filter(l => l !== '通用语' && !langsGranted.includes(l)).slice(0, langPicks)
   const languages = [...new Set(['通用语', ...langsGranted, ...freeLangs])]
   const toolOpts = bg ? toolOptions(bg.tool) : null
   const bgTool = toolOpts?.includes(c.toolChoice) ? c.toolChoice : bg?.tool ?? ''
-  const tools = [bgTool, profs.tools].filter(Boolean).join('、')
+  const tools = [...new Set([bgTool, ...profs.tools.split(/[、，,]/).map(s => s.trim())].filter(Boolean))].join('、')
 
-  // ---- 护甲等级：可用公式取最高（兼职时多个无甲防御也只能取其一） ----
+  // ---- 护甲等级（2024 RAW：兼职不重复获得无甲防御；防御风格修正；法师护甲启用开关） ----
   const armorNotes: string[] = []
   const trained = armorTrained(armor, profs)
   const shieldOk = c.shield && profs.shield
@@ -345,40 +510,82 @@ function computeCharacter(c: CharacterChoices, loaded: LoadedEntities): DerivedC
   if (armor.stealthDisadv) armorNotes.push('隐匿检定劣势')
   const slowed = !!armor.strReq && abilities.total.STR < armor.strReq
   if (slowed) armorNotes.push(`力量低于 ${armor.strReq}：速度 −10 尺`)
+
   const formulas: { label: string; ac: number }[] = [
     { label: armor.id === 'none' ? '10+敏捷' : armor.nameCn, ac: armorClassValue(armor, mods.DEX, false) },
   ]
+  const hasMageArmor = spells.some(s => /^法师护甲|Mage Armor/i.test(s.name))
   if (armor.id === 'none') {
-    for (const { inst, names } of gained) {
-      if (!names.some(n => /无甲防御/.test(n))) continue
-      // 武僧的无甲防御不能持盾
-      if (/武僧/.test(inst.cls.nameCn)) {
+    // 2024 兼职规则：若你已拥有「无甲防御」特性，则无法从另一职业再次获得它（只取最先获得的那个职业）
+    const firstUnarmored = gained.find(({ names }) => names.some(n => /无甲防御/.test(n)))
+    if (firstUnarmored) {
+      if (/武僧/.test(firstUnarmored.inst.cls.nameCn)) {
         if (!c.shield) formulas.push({ label: '无甲防御（感知）', ac: 10 + mods.DEX + mods.WIS })
       } else {
         formulas.push({ label: '无甲防御（体质）', ac: 10 + mods.DEX + mods.CON })
       }
     }
-    // 子职的无甲 AC 公式，如龙族体魄「未着装护甲时，你的基础AC等于10+你的敏捷调整值＋你的魅力调整值」
+    // 子职无甲 AC 公式（如龙族体魄 10+敏捷+魅力、舞蹈学院 10+敏捷+魅力）
     for (const { inst } of gained) {
+      if (inst.subclass && inst.level >= 3 && /舞蹈学院|College of Dance/i.test(inst.subclass.nameCn + inst.subclass.nameEn) && !c.shield) {
+        formulas.push({ label: '炫目舞步（魅力）', ac: 10 + mods.DEX + mods.CHA })
+      }
       for (const f of inst.subclass?.features ?? []) {
         if (subclassFeatureLevel(f.name) > inst.level) continue
-        const m = f.desc.match(/基础\s*AC\s*等于\s*10\s*[+＋]\s*你的敏捷调整值\s*[+＋]\s*你的(\S{2})调整值/)
+        const m = f.desc.match(/(?:基础\s*)?AC\s*等于\s*10\s*[+＋]\s*你的敏捷调整值\s*[+＋]\s*你的(\S{2})调整值/)
         const ab = m && (Object.entries(ABILITY_CN).find(([, cn]) => cn === m[1])?.[0] as AbilityKey | undefined)
         if (ab) formulas.push({ label: `${f.name.replace(/^\d+\s*级\s*[：:]/, '').replace(/\s*[A-Za-z].*$/, '')}（${m![1]}）`, ac: 10 + mods.DEX + mods[ab] })
       }
     }
+    if (hasMageArmor && c.mageArmorActive) {
+      formulas.push({ label: '法师护甲', ac: 13 + mods.DEX })
+    }
   }
   const best = formulas.reduce((a, b) => (b.ac > a.ac ? b : a))
   if (best !== formulas[0]) armorNotes.push(best.label)
-  const defense = hasFeat(/^防御(\s|$)/) && armor.id !== 'none'
+  const defense = hasFeat(/防御|Defense/i) && armor.id !== 'none'
   if (defense) armorNotes.push('防御战斗风格 +1')
   const ac = best.ac + (shieldOk ? 2 : 0) + (defense ? 1 : 0)
-  if (armor.id === 'none' && c.spells.includes('法师护甲')) {
+  if (armor.id === 'none' && hasMageArmor && !c.mageArmorActive) {
     armorNotes.push(`法师护甲生效时 AC ${Math.max(ac, 13 + mods.DEX + (shieldOk ? 2 : 0))}`)
   }
 
-  // ---- 速度：种族基础 + 职业加速 − 重甲力量不足 ----
+  // ---- 种族特质表带来的速度/黑暗视觉修正 + 其他移动速度 + 抗性 ----
   let speed = species?.speed || 30
+  let darkvision = 0
+  const resistances: string[] = []
+  const otherSpeeds: DerivedCharacter['otherSpeeds'] = {}
+
+  for (const t of spTraits) {
+    const dvM = (t.name + t.desc).match(/(\d+)\s*英?尺.{0,6}黑暗视觉|黑暗视觉.{0,10}?(\d+)\s*英?尺/)
+    if (/黑暗视觉/.test(t.name + t.desc) && dvM) {
+      darkvision = Math.max(darkvision, parseInt(dvM[1] ?? dvM[2], 10))
+    }
+    // 选项表当前选中行（如木精灵速度提升至 35 尺、卓尔黑暗视觉提升至 120 尺）
+    const tb = parseTraitTable(t)
+    if (tb) {
+      const chosen = effectiveTraitOption(tb, c.traitOptions[t.name])
+      const row = tb.rows.find(r => r.name === chosen)
+      if (row) {
+        const rowText = row.cells.join(' ')
+        const spM = rowText.match(/速度(?:提升|增加|变为|改为)至?\s*(\d+)\s*英?尺/)
+        if (spM) speed = Math.max(speed, parseInt(spM[1], 10))
+        const rDvM = rowText.match(/黑暗视觉[^。；]*?(\d+)\s*英?尺/)
+        if (rDvM) darkvision = Math.max(darkvision, parseInt(rDvM[1], 10))
+      }
+    }
+    // 飞行 / 游泳 / 攀爬速度
+    const flyM = t.desc.match(/飞行速度[：:为]?\s*(\d+)\s*英?尺|等于你的(?:步行)?速度的飞行速度/)
+    if (flyM) otherSpeeds.fly = flyM[1] ? parseInt(flyM[1], 10) : speed
+    const swimM = t.desc.match(/游泳速度[：:为]?\s*(\d+)\s*英?尺|等于你的(?:步行)?速度的游泳速度/)
+    if (swimM) otherSpeeds.swim = swimM[1] ? parseInt(swimM[1], 10) : speed
+    const climbM = t.desc.match(/攀爬速度[：:为]?\s*(\d+)\s*英?尺|等于你的(?:步行)?速度的攀爬速度/)
+    if (climbM) otherSpeeds.climb = climbM[1] ? parseInt(climbM[1], 10) : speed
+    // 伤害抗性
+    const resM = t.desc.match(/(?:对)?([\u4e00-\u9fa5、和与]{1,12})伤害(?:具有|拥有)?抗性/)
+    if (resM && !resistances.includes(resM[1])) resistances.push(resM[1])
+  }
+
   for (const { inst, names } of gained) {
     const row = inst.cls.levels.find(r => r.level === inst.level)
     const unarmored = row?.extras['无甲移动']?.match(/\d+/)
@@ -386,6 +593,8 @@ function computeCharacter(c: CharacterChoices, loaded: LoadedEntities): DerivedC
     if (names.some(n => /快速移动/.test(n)) && armor.category !== '重甲') speed += 10
   }
   if (slowed) speed -= 10
+
+  const hasHumanResourceful = spTraits.some(t => /足智多谋|Resourceful/i.test(t.name))
 
   const cls = loaded.cls
   const equipment: string[] = []
@@ -404,15 +613,21 @@ function computeCharacter(c: CharacterChoices, loaded: LoadedEntities): DerivedC
     level: c.level,
     pb,
     abilities,
+    speciesBonusSuppressed,
     spTraits,
     subraceName: effectiveSubrace(species, c.subraceChoice),
     hp: deriveHp(c, loaded, spTraits, abilities.mods.CON),
     armor,
     ac,
+    acFormulaLabel: best.label + (shieldOk ? ' + 盾牌' : '') + (defense ? ' + 防御' : ''),
+    hasMageArmor,
     armorNotes,
-    // 豁免熟练只来自起始职业（兼职规则）
-    saves: cls?.saves ?? [],
+    saves,
+    saveBonus,
+    saveBonusNote,
+    saveTotals,
     profSkills,
+    duplicateSkills,
     skillChoices: choicesOfSkills,
     expertiseSources: expSources,
     expertiseCount,
@@ -426,11 +641,18 @@ function computeCharacter(c: CharacterChoices, loaded: LoadedEntities): DerivedC
     languages,
     tools,
     passivePerception: 10 + skillBonus.perception,
+    passiveInvestigation: 10 + skillBonus.investigation,
+    passiveInsight: 10 + skillBonus.insight,
+    darkvision,
+    resistances,
+    otherSpeeds,
+    hasHumanResourceful,
     profs,
     slots: spellSlotsFor(instances),
-    casters: instances
-      .map(inst => ({ inst, ability: spellAbilityOf(inst) }))
-      .filter((x): x is { inst: ClassInstance; ability: AbilityKey } => !!x.ability),
+    classSpellQuotas,
+    spellsByClass,
+    casters,
+    casterSummaries,
     feats,
     classFeatures,
     granted,
@@ -444,5 +666,7 @@ function computeCharacter(c: CharacterChoices, loaded: LoadedEntities): DerivedC
     equipment,
     sizeCn: c.sizeChoice || species?.sizeOptions[0] || '中型',
     speed,
+    hasDivineOrder,
+    hasPrimalOrder,
   }
 }

@@ -3,7 +3,7 @@
 import type {
   Action, CharacterChoices, E5Statblock, LoadedEntities, RepoMeta, Skills, SpellSlots,
 } from '../types'
-import { ABILITY_CN, ABILITY_FULL_EN, SIZE_CN_TO_EN, SKILL_CN, SKILL_KEYS } from '../data/mappings'
+import { ABILITY_CN, ABILITY_FULL_EN, SIZE_CN_TO_EN, SKILL_CN, SKILL_KEYS, creatureTypeToEn } from '../data/mappings'
 import { deriveCharacter } from './character'
 import { classSummary, hitDiceLabel } from './multiclass'
 import { fmtMod } from './rules'
@@ -14,13 +14,13 @@ export function buildStatblock(
   loaded: LoadedEntities
 ): E5Statblock {
   const d = deriveCharacter(c, loaded)
-  const { abilities: ab, pb, instances: inst } = d
+  const { abilities: ab, instances: inst } = d
   const species = loaded.species
   const bg = loaded.background
 
   const savingThrows: E5Statblock['saving_throws'] = {}
   for (const k of d.saves) {
-    savingThrows[`${ABILITY_FULL_EN[k]}_save` as keyof typeof savingThrows] = ab.mods[k] + pb
+    savingThrows[`${ABILITY_FULL_EN[k]}_save` as keyof typeof savingThrows] = d.saveTotals[k]
   }
 
   // 熟练/专精技能；有万事通时非熟练技能也列出（加一半熟练加值）
@@ -29,13 +29,12 @@ export function buildStatblock(
     if (d.profSkills.has(s) || d.jack) skills[s] = d.skillBonus[s]
   }
 
-  // 感官：种族特质里的黑暗视觉
+  // 感官：黑暗视觉 + 被动察觉/调查/洞悉
   const senses: string[] = []
-  for (const t of d.spTraits) {
-    const m = (t.name + t.desc).match(/(\d+)\s*尺.{0,4}黑暗视觉|黑暗视觉.{0,8}?(\d+)\s*尺/)
-    if (/黑暗视觉/.test(t.name) && m) senses.push(`黑暗视觉 ${m[1] ?? m[2]}尺`)
-  }
+  if (d.darkvision > 0) senses.push(`黑暗视觉 ${d.darkvision}尺`)
   senses.push(`被动察觉 ${d.passivePerception}`)
+  senses.push(`被动调查 ${d.passiveInvestigation}`)
+  senses.push(`被动洞悉 ${d.passiveInsight}`)
 
   // 特殊能力：种族特质 + 专长 + 职业特性 + 子职特性
   const specials: Action[] = d.spTraits.map(t => ({ name: `【种族】${t.name}`, desc: t.desc }))
@@ -70,8 +69,13 @@ export function buildStatblock(
       specials.push({ name: `【子职·${g.inst.subclass!.nameCn}】${feature.name}`, desc: feature.desc })
     }
   }
+  for (const list of Object.values(c.featurePicks ?? {})) {
+    for (const item of list) {
+      specials.push({ name: `【特性选项】${item.name}`, desc: item.desc })
+    }
+  }
 
-  const actions: Action[] = d.weapons.map(({ def: w, ability, damageBonus, attackBonus, mastery, notes }) => {
+  const actions: Action[] = d.weapons.map(({ def: w, dice, ability, damageBonus, attackBonus, mastery, notes }) => {
     const parts = [w.ranged ? `远程攻击：射程${w.range}` : `近战攻击：触及${w.reach ? 10 : 5}尺`]
     if (w.thrown && !w.ranged) parts.push(`可投掷(${w.range})`)
     if (w.versatile) parts.push(`双手持用时伤害为${w.versatile}`)
@@ -83,7 +87,7 @@ export function buildStatblock(
       desc: parts.join('，') + '。',
       attack_bonus: attackBonus,
       stat_bonus: [ability],
-      damage_dice: `${w.dice}${damageBonus !== 0 ? fmtMod(damageBonus) : ''}`,
+      damage_dice: `${dice}${damageBonus !== 0 ? fmtMod(damageBonus) : ''}`,
     }
   })
 
@@ -97,15 +101,15 @@ export function buildStatblock(
       limit: { name: '魔契法术位', uses: d.slots.pact.count, resets: ['短休', '长休'] },
     })
   }
-  // 法术 DC / 攻击：每个施法职业用各自的施法属性，相同的合并显示
+  // 法术 DC / 攻击：每个施法来源（含职业施法与魔法学徒等专长施法）
   const uniq = (xs: string[]) => xs.filter((v, i, a) => a.indexOf(v) === i)
-  const hasMagic = d.casters.length > 0 && spellSlots.length > 0
+  const hasMagic = d.casterSummaries.length > 0 && (spellSlots.length > 0 || d.spells.length > 0)
   const spellDc = hasMagic
-    ? uniq(d.casters.map(({ inst: i, ability }) =>
-        `${8 + pb + ab.mods[ability]}（${ABILITY_CN[ability]}${d.casters.length > 1 ? '·' + i.cls.nameCn : ''}）`)).join(' / ')
+    ? uniq(d.casterSummaries.map(s =>
+        `${s.dc}（${ABILITY_CN[s.ability]}${d.casterSummaries.length > 1 ? '·' + s.label : ''}）`)).join(' / ')
     : null
   const spellAttack = hasMagic
-    ? uniq(d.casters.map(({ ability }) => fmtMod(pb + ab.mods[ability]))).join(' / ')
+    ? uniq(d.casterSummaries.map(s => fmtMod(s.attack))).join(' / ')
     : null
 
   const items = [...d.equipment]
@@ -132,13 +136,13 @@ export function buildStatblock(
     name: c.name || '未命名冒险者',
     about: aboutParts.join('；') || null,
     size: SIZE_CN_TO_EN[d.sizeCn] ?? 'Medium',
-    type: 'humanoid',
+    type: species ? creatureTypeToEn(species.creatureType) : 'humanoid',
     subtype: species ? `${species.nameCn} ${species.nameEn}`.trim() : null,
     group: inst.length ? classSummary(inst) : null,
     alignment: c.alignment,
     armor_class: { value: d.ac, special: acSpecial },
     hp: { value: d.hp.max, hit_dice: inst.length ? hitDiceLabel(inst) : null },
-    speed: { walk: d.speed },
+    speed: { walk: d.speed, ...d.otherSpeeds },
     stats: {
       strength: ab.total.STR,
       dexterity: ab.total.DEX,
@@ -150,6 +154,7 @@ export function buildStatblock(
     saving_throws: savingThrows,
     perception: d.passivePerception,
     skills: Object.keys(skills).length ? skills : null,
+    damage_resistances: d.resistances.length ? d.resistances.join('、') : null,
     senses,
     languages: d.languages,
     items,

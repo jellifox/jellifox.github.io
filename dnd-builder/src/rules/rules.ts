@@ -110,6 +110,38 @@ export interface WeaponDef {
   light?: boolean
   thrown?: boolean
   reach?: boolean
+  /** 2024 重型词条：近战要求力量 ≥13，远程要求敏捷 ≥13，否则攻击检定劣势 */
+  heavy?: boolean
+}
+
+export const UNARMED_STRIKE: WeaponDef = {
+  id: 'unarmed',
+  nameCn: '徒手打击',
+  nameEn: 'Unarmed Strike',
+  dice: '1',
+  damageType: '钝击',
+  mastery: '—',
+}
+
+/** 2024 武僧武艺骰随武僧等级成长：1-4级 1d6，5-10级 1d8，11-16级 1d10，17-20级 1d12 */
+export function martialArtsDie(monkLevel: number): string {
+  if (monkLevel >= 17) return '1d12'
+  if (monkLevel >= 11) return '1d10'
+  if (monkLevel >= 5) return '1d8'
+  return '1d6'
+}
+
+/** 2024 武僧武器：所有简易近战武器 + 具有轻型词条的军用近战武器 */
+export function isMonkWeapon(w: WeaponDef): boolean {
+  if (w.ranged) return false
+  return !w.martial || !!w.light
+}
+
+/** 取单一伤害骰（如 '1d6'）的骰面；'2d6' 等复合骰返回 12 避免被武艺骰误降级 */
+export function singleDieMax(dice: string): number {
+  const m = dice.match(/^(\d+)d(\d+)$/)
+  if (!m) return parseInt(dice, 10) || 1
+  return parseInt(m[1], 10) * parseInt(m[2], 10)
 }
 
 const W = (
@@ -137,15 +169,15 @@ export const WEAPONS: WeaponDef[] = [
   // 军用近战
   W('battleaxe', '战斧', 'Battleaxe', '1d8', '挥砍', '失衡', { martial: true, versatile: '1d10' }),
   W('flail', '链枷', 'Flail', '1d8', '钝击', '削弱', { martial: true }),
-  W('glaive', '长柄刀', 'Glaive', '1d10', '挥砍', '擦掠', { martial: true, twoHanded: true, reach: true }),
-  W('greataxe', '巨斧', 'Greataxe', '1d12', '挥砍', '横扫', { martial: true, twoHanded: true }),
-  W('greatsword', '巨剑', 'Greatsword', '2d6', '挥砍', '擦掠', { martial: true, twoHanded: true }),
-  W('halberd', '戟', 'Halberd', '1d10', '挥砍', '横扫', { martial: true, twoHanded: true, reach: true }),
-  W('lance', '骑枪', 'Lance', '1d10', '穿刺', '失衡', { martial: true, twoHanded: true, reach: true }),
+  W('glaive', '长柄刀', 'Glaive', '1d10', '挥砍', '擦掠', { martial: true, twoHanded: true, reach: true, heavy: true }),
+  W('greataxe', '巨斧', 'Greataxe', '1d12', '挥砍', '横扫', { martial: true, twoHanded: true, heavy: true }),
+  W('greatsword', '巨剑', 'Greatsword', '2d6', '挥砍', '擦掠', { martial: true, twoHanded: true, heavy: true }),
+  W('halberd', '戟', 'Halberd', '1d10', '挥砍', '横扫', { martial: true, twoHanded: true, reach: true, heavy: true }),
+  W('lance', '骑枪', 'Lance', '1d10', '穿刺', '失衡', { martial: true, twoHanded: true, reach: true, heavy: true }),
   W('longsword', '长剑', 'Longsword', '1d8', '挥砍', '削弱', { martial: true, versatile: '1d10' }),
-  W('maul', '巨锤', 'Maul', '2d6', '钝击', '失衡', { martial: true, twoHanded: true }),
+  W('maul', '巨锤', 'Maul', '2d6', '钝击', '失衡', { martial: true, twoHanded: true, heavy: true }),
   W('morningstar', '钉头锤', 'Morningstar', '1d8', '穿刺', '削弱', { martial: true }),
-  W('pike', '长矛', 'Pike', '1d10', '穿刺', '推离', { martial: true, twoHanded: true, reach: true }),
+  W('pike', '长矛', 'Pike', '1d10', '穿刺', '推离', { martial: true, twoHanded: true, reach: true, heavy: true }),
   W('rapier', '刺剑', 'Rapier', '1d8', '穿刺', '侵扰', { martial: true, finesse: true }),
   W('scimitar', '弯刀', 'Scimitar', '1d6', '挥砍', '迅击', { martial: true, finesse: true, light: true }),
   W('shortsword', '短剑', 'Shortsword', '1d6', '穿刺', '侵扰', { martial: true, finesse: true, light: true }),
@@ -156,8 +188,8 @@ export const WEAPONS: WeaponDef[] = [
   // 军用远程
   W('blowgun', '吹箭筒', 'Blowgun', '1', '穿刺', '侵扰', { martial: true, ranged: true, range: '25/100' }),
   W('hand-crossbow', '手弩', 'Hand Crossbow', '1d6', '穿刺', '侵扰', { martial: true, ranged: true, range: '30/120', light: true }),
-  W('heavy-crossbow', '重弩', 'Heavy Crossbow', '1d10', '穿刺', '推离', { martial: true, ranged: true, range: '100/400', twoHanded: true }),
-  W('longbow', '长弓', 'Longbow', '1d8', '穿刺', '缓速', { martial: true, ranged: true, range: '150/600', twoHanded: true }),
+  W('heavy-crossbow', '重弩', 'Heavy Crossbow', '1d10', '穿刺', '推离', { martial: true, ranged: true, range: '100/400', twoHanded: true, heavy: true }),
+  W('longbow', '长弓', 'Longbow', '1d8', '穿刺', '缓速', { martial: true, ranged: true, range: '150/600', twoHanded: true, heavy: true }),
   W('musket', '火铳', 'Musket', '1d12', '穿刺', '缓速', { martial: true, ranged: true, range: '40/120', twoHanded: true }),
   W('pistol', '手铳', 'Pistol', '1d10', '穿刺', '侵扰', { martial: true, ranged: true, range: '30/90' }),
 ]

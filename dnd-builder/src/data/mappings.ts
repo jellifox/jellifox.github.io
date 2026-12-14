@@ -133,6 +133,34 @@ export const SIZE_CN_TO_EN: Record<string, string> = {
 export const CREATURE_TYPE_CN_TO_EN: Record<string, string> = {
   类人: 'humanoid',
   类人生物: 'humanoid',
+  精类: 'fey',
+  妖精: 'fey',
+  构装: 'construct',
+  构装体: 'construct',
+  构装生物: 'construct',
+  不死: 'undead',
+  亡灵: 'undead',
+  不死生物: 'undead',
+  巨人: 'giant',
+  怪兽: 'monstrosity',
+  龙类: 'dragon',
+  元素: 'elemental',
+  天界: 'celestial',
+  天界生物: 'celestial',
+  邪魔: 'fiend',
+  魔鬼: 'fiend',
+  异怪: 'aberration',
+  泥怪: 'ooze',
+  植物: 'plant',
+  野兽: 'beast',
+}
+
+export function creatureTypeToEn(cn: string): string {
+  const t = cn.trim()
+  for (const [k, v] of Object.entries(CREATURE_TYPE_CN_TO_EN)) {
+    if (t.includes(k)) return v
+  }
+  return 'humanoid'
 }
 
 export const ALIGNMENTS = [
@@ -230,8 +258,8 @@ function parseScheme(text: string): { fixed: Partial<Record<AbilityKey, number>>
     while ((m = re.exec(t))) fixed[key] = (fixed[key] ?? 0) + parseInt(m[1], 10)
   }
 
-  // 3) 任意属性槽位：「一项属性提升2」+「另一项属性提升1」
-  const seq = new RegExp(`(?:另(?:外)?)?一项(?:不同的)?属性(?:值)?${RAISE}\\s*(\\d+)`, 'g')
+  // 3) 任意属性槽位：「一项属性提升2」「另一项属性提升1」「选择…一项属性，该属性提升1」（如强健身心 Resilient）
+  const seq = new RegExp(`(?:另(?:外)?)?一项(?:不同的)?属性(?:值)?(?:[，,][^。；]{0,12}?(?:该|其)属性(?:值)?)?${RAISE}\\s*(\\d+)`, 'g')
   while ((m = seq.exec(t))) choices.push({ amount: parseInt(m[1], 10), options: [] })
 
   // 4) 任意属性并列：「两项属性各提升1」「三项不同的属性各自加1」

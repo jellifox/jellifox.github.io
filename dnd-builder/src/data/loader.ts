@@ -10,7 +10,7 @@ import {
 } from './github'
 import { parseBookIndex, type BookIndex } from './toc'
 import {
-  parseBackground, parseClass, parseFeatPage, parseSpecies, parseSpellList, parseSubclass,
+  parseBackground, parseBackgroundTable, parseClass, parseFeatPage, parseSpecies, parseSpellList, parseSubclass,
 } from './parsers'
 
 export interface BookData {
@@ -36,6 +36,27 @@ export async function loadIndex(
   const wcp = await fetchWcp(info.sha)
   onProgress('解析全书索引…')
   const index = parseBookIndex(wcp)
+
+  // 新版《5E不全书》把 2024 背景聚合进 速查/5E背景大全.htm 与 合作背景大全.htm
+  if (index.backgroundGroups.length === 0 && (index.backgroundTables?.length ?? 0) > 0) {
+    onProgress('拉取 2024 背景速查表…')
+    const tables = await Promise.all(
+      (index.backgroundTables ?? []).map(t => fetchPage(info.sha, t.url).then(parseBackgroundTable).catch(() => []))
+    )
+    const merged = new Map<string, { title: string; url: string; source: string }[]>()
+    for (const groups of tables) {
+      for (const g of groups) {
+        const list = merged.get(g.group) ?? []
+        for (const e of g.entries) {
+          if (!list.some(x => x.url === e.url)) list.push(e)
+        }
+        merged.set(g.group, list)
+      }
+    }
+    index.backgroundGroups = [...merged.entries()]
+      .map(([group, entries]) => ({ group, entries }))
+      .sort((a, b) => (a.group === 'PHB24' ? -1 : b.group === 'PHB24' ? 1 : 0))
+  }
 
   const data: BookData = {
     meta: {

@@ -5,7 +5,7 @@
 import type { CharacterChoices, LoadedEntities, SkillKey, TraitEntry } from '../types'
 import { SKILL_ALIASES, SKILL_KEYS } from '../data/mappings'
 import { activeFeats, allFeatSlots, gainedFeatures, speciesTraits } from './build'
-import type { ClassInstance } from './multiclass'
+import { classInstances, type ClassInstance } from './multiclass'
 
 export interface SkillChoice {
   /** choices.skillPicks 的键 */
@@ -62,6 +62,19 @@ export function skillChoices(c: CharacterChoices, loaded: LoadedEntities): Skill
   const label = featLabels(c, loaded)
   for (const [k, f] of Object.entries(activeFeats(c, loaded))) {
     push(`feat:${k}`, `${label(k)}·${f.name}`, f.desc)
+  }
+  // 2024 野蛮人 3 级「原初学识」：额外从野蛮人技能表中选择 1 项技能熟练
+  for (const inst of classInstances(c, loaded)) {
+    const gained = gainedFeatures(inst.cls, inst.level).map(f => f.name)
+    if (gained.some(n => /原初学识|Primal Knowledge/i.test(n))) {
+      out.push({
+        key: `${inst.keyPrefix}primal-knowledge`,
+        source: `${inst.cls.nameCn}3级·原初学识`,
+        count: 1,
+        options: inst.cls.skillChoices === 'any' ? null : (inst.cls.skillChoices.length ? inst.cls.skillChoices : null),
+        upgrade: false,
+      })
+    }
   }
   return out
 }
@@ -154,9 +167,11 @@ export function toolOptions(text: string): string[] | null {
 /** 2024：通用语 + 自选 2 种 */
 export const LANGUAGE_PICKS = 2
 
-/** 自选语言名额：基础 2 种 + 游侠「熟练探险家」2 种 */
+/** 自选语言名额：基础 2 种 + 游侠「熟练探险家」2 种 + 游荡者「盗贼黑话」额外 1 种（2024 PHB） */
 export function languagePicks(featureNames: string[]): number {
-  return LANGUAGE_PICKS + (featureNames.includes('熟练探险家') ? 2 : 0)
+  return LANGUAGE_PICKS
+    + (featureNames.includes('熟练探险家') ? 2 : 0)
+    + (featureNames.includes('盗贼黑话') ? 1 : 0)
 }
 
 const LANG_TOKEN = /(?:^|[、，,和写及与：:\s解])([\u4e00-\u9fa5]{1,4}?语)(?=[（(、，,。和及与\s]|$)/g

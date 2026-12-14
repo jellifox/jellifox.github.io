@@ -1,26 +1,32 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import type { AbilityKey, CharacterChoices } from '../../types'
 import { ABILITY_CN, ABILITY_KEYS, cnToAbilities } from '../../data/mappings'
 import {
-  POINT_BUY_BUDGET, STANDARD_ARRAY, abilityMod, fmtMod, hpPerLevelAverage, pointBuyCost,
-  proficiencyBonus, roll4d6DropLowest, rollDie,
+  POINT_BUY_BUDGET, STANDARD_ARRAY, abilityMod, fmtMod, pointBuyCost, proficiencyBonus,
+  roll4d6DropLowest, rollDie,
 } from '../../rules/rules'
 import {
-  bonusSources, deriveAbilities, deriveHp, effectiveScheme, effectiveSubrace, pendingBonuses,
-  speciesTraits,
+  bonusSources, deriveHp, effectiveScheme, effectiveSubrace, hpRollEntries, pendingBonuses,
+  resolvePendingPicks, speciesTraits,
 } from '../../rules/build'
+import { deriveCharacter } from '../../rules/character'
+import { D20Icon, IconBolt, IconHeart, IconStar } from '../icons'
 import { NumberField, Section, type PanelProps } from '../ui'
-
-// ---------- 第三步：属性值 ----------
 
 export function AbilityPanel({
   choices,
   update,
   loaded,
-}: Pick<PanelProps, 'choices' | 'update' | 'loaded'>) {
-  const ab = deriveAbilities(choices, loaded.background, loaded.species, loaded)
-  const pending = pendingBonuses(choices, loaded)
-  const sources = bonusSources(choices, loaded)
+  activeFlash,
+}: Pick<PanelProps, 'choices' | 'update' | 'loaded' | 'activeFlash'>) {
+  const d = useMemo(() => deriveCharacter(choices, loaded), [choices, loaded])
+  const ab = d.abilities
+  const pending = useMemo(() => pendingBonuses(choices, loaded), [choices, loaded])
+  const { valid: validPicks, invalid: invalidPicks, duplicates: dupPicks } = useMemo(
+    () => resolvePendingPicks(pending, choices.abilityPicks),
+    [pending, choices.abilityPicks]
+  )
+  const sources = useMemo(() => bonusSources(choices, loaded), [choices, loaded])
   const cls = loaded.cls
   const bg = loaded.background
 
@@ -33,15 +39,6 @@ export function AbilityPanel({
         ? selectedRoll
         : []
 
-  // 多重集合语义：某数值剩余可用次数
-  function remainingOf(value: number, except: AbilityKey): number {
-    let total = pool.filter(v => v === value).length
-    for (const k of ABILITY_KEYS) {
-      if (k !== except && choices.baseScores[k] === value) total--
-    }
-    return total
-  }
-
   const pointsUsed = ABILITY_KEYS.reduce(
     (sum, k) => sum + pointBuyCost(choices.baseScores[k] ?? 8),
     0
@@ -51,8 +48,26 @@ export function AbilityPanel({
     update({ baseScores: { ...choices.baseScores, [k]: v } })
   }
 
+  function assignOrSwap(k: AbilityKey, nextVal: number | null) {
+    if (nextVal == null) return setScore(k, null)
+    const prevVal = choices.baseScores[k]
+    const totalAvail = pool.filter(x => x === nextVal).length
+    const usedByOthers = ABILITY_KEYS.filter(other => other !== k && choices.baseScores[other] === nextVal)
+    if (usedByOthers.length >= totalAvail && usedByOthers.length > 0) {
+      const swapKey = usedByOthers[0]
+      update({
+        baseScores: {
+          ...choices.baseScores,
+          [k]: nextVal,
+          [swapKey]: prevVal,
+        },
+      })
+      return
+    }
+    setScore(k, nextVal)
+  }
+
   function switchMethod(m: CharacterChoices['abilityMethod']) {
-    // 切到自定义时保留当前数值（便于在任一模式基础上微调），其余模式重置
     if (m === 'custom') return update({ abilityMethod: m })
     update({
       abilityMethod: m,
@@ -74,9 +89,7 @@ export function AbilityPanel({
     })
   }
 
-  /** 按职业主属性自动分配：主属性最高，体质次之 */
   function autoAssign() {
-    // 投骰模式下必须先选定一组
     if (choices.abilityMethod === 'roll' && selectedRoll.length !== 6) return
     const primary = cls ? cnToAbilities(cls.primaryAbility) : []
     const priority: AbilityKey[] = []
@@ -94,8 +107,6 @@ export function AbilityPanel({
       scores[k] = source[i]
     })
     const patch: Partial<CharacterChoices> = { baseScores: scores }
-    if (choices.abilityMethod === 'pointbuy') patch.abilityMethod = 'array'
-    // 背景加值也顺手指给主属性
     if (bg && bg.abilities.length > 0) {
       const p2 = priority.find(k => bg.abilities.includes(k)) ?? bg.abilities[0]
       const p1 =
@@ -109,43 +120,46 @@ export function AbilityPanel({
     update(patch)
   }
 
+  const allAssigned = !Object.values(choices.baseScores).some(v => v == null)
+  const pbUnspent = choices.abilityMethod === 'pointbuy' && pointsUsed < POINT_BUY_BUDGET
+  const pbOver = choices.abilityMethod === 'pointbuy' && pointsUsed > POINT_BUY_BUDGET
+  const unassignedBonus = pending.filter(p => !validPicks[p.key]).length
+
+  const status = pbOver || invalidPicks.length > 0 || dupPicks.length > 0
+    ? { kind: 'warn' as const, label: '属性配置异常' }
+    : !allAssigned || pbUnspent || unassignedBonus > 0
+      ? { kind: 'todo' as const, label: !allAssigned ? '待分配基础值' : pbUnspent ? `余 ${POINT_BUY_BUDGET - pointsUsed} 点` : `加值待配 ${unassignedBonus}` }
+      : { kind: 'ok' as const, label: `HP ${d.hp.max} / PB ${fmtMod(d.pb)}` }
+
   return (
-    <Section step="三" title="确定属性值" hint="背景加值自动计入总值">
-      <div className="bonus-row">
-        <label className="inline-radio">
-          <input
-            type="radio"
-            checked={choices.abilityMethod === 'array'}
-            onChange={() => switchMethod('array')}
-          />
-          标准数组（15/14/13/12/10/8）
-        </label>
-        <label className="inline-radio">
-          <input
-            type="radio"
-            checked={choices.abilityMethod === 'pointbuy'}
-            onChange={() => switchMethod('pointbuy')}
-          />
-          购点（27 点）
-        </label>
-        <label className="inline-radio">
-          <input
-            type="radio"
-            checked={choices.abilityMethod === 'roll'}
-            onChange={() => switchMethod('roll')}
-          />
-          投骰（4d6 取 3）
-        </label>
-        <label className="inline-radio">
-          <input
-            type="radio"
-            checked={choices.abilityMethod === 'custom'}
-            onChange={() => switchMethod('custom')}
-          />
-          自定义（直接填写）
-        </label>
+    <Section
+      id="abilities"
+      title="六维属性锻造与生命值"
+      hint="每张属性卡实时汇总基础值、起源加成、成长与豁免"
+      status={status}
+      flash={activeFlash === 'abilities'}
+    >
+      <div className="bonus-row first-row">
+        {(
+          [
+            ['array', '标准数组'],
+            ['pointbuy', '27 购点'],
+            ['roll', '投骰 4d6 取 3'],
+            ['custom', '自定义'],
+          ] as const
+        ).map(([m, label]) => (
+          <button
+            key={m}
+            type="button"
+            className={`chip small ${choices.abilityMethod === m ? 'active' : ''}`}
+            onClick={() => switchMethod(m)}
+          >
+            {label}
+          </button>
+        ))}
         <button
-          className="btn small"
+          type="button"
+          className="btn small primary"
           onClick={autoAssign}
           disabled={
             choices.abilityMethod === 'custom' ||
@@ -153,20 +167,24 @@ export function AbilityPanel({
           }
           title="主属性最高、体质次之，背景加值同步指向主属性"
         >
-          ⚡ 按职业自动分配
+          <IconBolt size={13} />
+          <span>按职业自动分配</span>
         </button>
       </div>
 
       {choices.abilityMethod === 'roll' && (
         <div className="roll-area">
-          <div className="bonus-row">
-            <button className="btn small" onClick={rollSets}>🎲 投 5 组（4d6 取高 3）</button>
+          <div className="bonus-row first-row">
+            <button type="button" className="btn small wax" onClick={rollSets}>
+              <D20Icon size={14} />
+              <span>投出 5 组候选</span>
+            </button>
             <span className="meta">
               {choices.rolledSets.length === 0
-                ? '点击投出 5 组候选数组，选定一组后再自动分配'
+                ? '点击生成 5 组 4d6 取高 3 数组，选定一组后可一键分配'
                 : choices.rollSetIndex >= 0
                   ? `已选用第 ${choices.rollSetIndex + 1} 组`
-                  : '请选择要使用的一组 ↓'}
+                  : '请在下方选择要使用的一组'}
             </span>
           </div>
           {choices.rolledSets.map((set, i) => {
@@ -180,41 +198,37 @@ export function AbilityPanel({
                   onChange={() =>
                     update({
                       rollSetIndex: i,
-                      baseScores: {
-                        STR: null, DEX: null, CON: null, INT: null, WIS: null, CHA: null,
-                      },
+                      baseScores: { STR: null, DEX: null, CON: null, INT: null, WIS: null, CHA: null },
                     })
                   }
                 />
-                <span className="roll-values">
-                  {set.map((v, j) => (
-                    <b key={j}>{v}</b>
-                  ))}
+                <span className="roll-values mono">
+                  {set.map((v, j) => <b key={j}>{v}</b>)}
                 </span>
-                <span className="meta">合计 {total}</span>
+                <span className="meta mono">合计 {total}</span>
               </label>
             )
           })}
         </div>
       )}
+
       {choices.abilityMethod === 'pointbuy' && (
-        <div className="meta">
-          已用 {pointsUsed} / {POINT_BUY_BUDGET} 点
-          {pointsUsed > POINT_BUY_BUDGET && <span className="warn">（超出预算！）</span>}
-        </div>
-      )}
-      {choices.abilityMethod === 'custom' && (
-        <div className="meta">
-          自定义模式：不受标准数组/购点限制，可填 1–30（背景加值仍会计入总值）。
+        <div className={pbOver ? 'warn-banner' : 'info-banner'}>
+          <span>
+            购点预算：已用 <b className="mono">{pointsUsed} / {POINT_BUY_BUDGET}</b> 点
+            {pbUnspent && `（剩余 ${POINT_BUY_BUDGET - pointsUsed} 点）`}
+            {pbOver && '（超出 27 点上限）'}
+          </span>
+          <span className="meta">8 至 13 每点 1 分，14 需 7 分，15 需 9 分</span>
         </div>
       )}
 
       {(sources.some(x => x.spec.schemes.length > 1) || pending.length > 0) && (
-        <div className="bonus-alloc">
-          <div className="field-label">属性加值分配（来自种族与专长）</div>
+        <div className="sub-well">
+          <div className="field-label first-row">专长与种族待分配属性加值</div>
           {sources.filter(x => x.spec.schemes.length > 1).map(src => (
             <div className="feat-slot" key={src.key}>
-              <span className="feat-slot-label">{src.source} · 方案</span>
+              <span className="feat-slot-label">{src.source}方案</span>
               <select
                 value={effectiveScheme(src, choices.bonusSchemes[src.key])}
                 onChange={e =>
@@ -231,46 +245,73 @@ export function AbilityPanel({
               </select>
             </div>
           ))}
-          {pending.map(pb => (
-            <div className="feat-slot" key={pb.key}>
-              <span className="feat-slot-label">{pb.source} · +{pb.amount} 给</span>
-              <select
-                value={choices.abilityPicks[pb.key] ?? ''}
-                onChange={e =>
-                  update(prev => ({
-                    abilityPicks: {
-                      ...prev.abilityPicks,
-                      [pb.key]: (e.target.value || null) as AbilityKey | null,
-                    },
-                  }))
-                }
-              >
-                <option value="">— 未指定 —</option>
-                {(pb.options.length ? pb.options : ABILITY_KEYS).map(k => (
-                  <option key={k} value={k}>{ABILITY_CN[k]}</option>
-                ))}
-              </select>
-            </div>
-          ))}
+          {pending.map(pb => {
+            const cur = choices.abilityPicks[pb.key] ?? ''
+            const siblingTaken = new Set(
+              pb.distinct
+                ? pending
+                    .filter(other => other.sourceKey === pb.sourceKey && other.key !== pb.key)
+                    .map(other => choices.abilityPicks[other.key])
+                    .filter((x): x is AbilityKey => !!x)
+                : []
+            )
+            const allowed = pb.options.length ? pb.options : ABILITY_KEYS
+            const isBad = !!cur && (!allowed.includes(cur) || siblingTaken.has(cur))
+            return (
+              <div className="feat-slot" key={pb.key}>
+                <span className="feat-slot-label">{pb.source}（+{pb.amount}）</span>
+                <select
+                  value={allowed.includes(cur as AbilityKey) ? cur : ''}
+                  onChange={e =>
+                    update(prev => ({
+                      abilityPicks: {
+                        ...prev.abilityPicks,
+                        [pb.key]: (e.target.value || null) as AbilityKey | null,
+                      },
+                    }))
+                  }
+                >
+                  <option value="">请选择属性</option>
+                  {allowed.map(k => (
+                    <option key={k} value={k} disabled={siblingTaken.has(k) && cur !== k}>
+                      {ABILITY_CN[k]}{siblingTaken.has(k) && cur !== k ? '（同方案已选）' : ''}
+                    </option>
+                  ))}
+                </select>
+                {isBad && <span className="meta warn">请重新选择有效且不重复的属性</span>}
+              </div>
+            )
+          })}
         </div>
       )}
 
-      <table className="ability-table">
-        <thead>
-          <tr>
-            <th>属性</th>
-            <th>基础值</th>
-            <th>种族/背景</th>
-            <th>成长</th>
-            <th>总值</th>
-            <th>调整值</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ABILITY_KEYS.map(k => (
-            <tr key={k}>
-              <td>{ABILITY_CN[k]} {k}</td>
-              <td>
+      <div className="ability-cards-grid">
+        {ABILITY_KEYS.map(k => {
+          const saveProf = d.saves.includes(k)
+          const total = ab.total[k]
+          const mod = abilityMod(total)
+          return (
+            <div key={k} className="ab-forge-card">
+              <div className="ab-card-top">
+                <span className="ab-card-name">
+                  <b>{ABILITY_CN[k]}</b>
+                  <span className="ab-code">{k}</span>
+                </span>
+                <span className={`ab-save-pill ${saveProf ? 'prof' : ''}`} title={saveProf ? '豁免熟练' : '非熟练豁免'}>
+                  <span>{saveProf ? '●' : '○'} 豁</span>
+                  <span className="mono">{fmtMod(d.saveTotals[k])}</span>
+                </span>
+              </div>
+
+              <div className="ab-card-hero">
+                <span className="ab-mod-big mono">{fmtMod(mod)}</span>
+                <span className="ab-total-badge">
+                  <span>总值</span>
+                  <b className="mono">{total}</b>
+                </span>
+              </div>
+
+              <div className="ab-card-control">
                 {choices.abilityMethod === 'custom' ? (
                   <NumberField
                     className="score-input"
@@ -282,14 +323,15 @@ export function AbilityPanel({
                     onCommit={v => setScore(k, v)}
                   />
                 ) : choices.abilityMethod === 'pointbuy' ? (
-                  <span className="stepper">
+                  <span className="stepper full-stepper">
                     <button
+                      type="button"
+                      disabled={(choices.baseScores[k] ?? 8) <= 8}
                       onClick={() => setScore(k, Math.max(8, (choices.baseScores[k] ?? 8) - 1))}
-                    >
-                      −
-                    </button>
-                    <b>{choices.baseScores[k] ?? 8}</b>
+                    >-</button>
+                    <b className="mono">{choices.baseScores[k] ?? 8}</b>
                     <button
+                      type="button"
                       disabled={
                         (choices.baseScores[k] ?? 8) >= 15 ||
                         pointsUsed +
@@ -298,149 +340,175 @@ export function AbilityPanel({
                           POINT_BUY_BUDGET
                       }
                       onClick={() => setScore(k, Math.min(15, (choices.baseScores[k] ?? 8) + 1))}
-                    >
-                      ＋
-                    </button>
+                    >+</button>
                   </span>
                 ) : (
                   <select
+                    aria-label={`${ABILITY_CN[k]}基础值`}
                     value={choices.baseScores[k] ?? ''}
                     onChange={e =>
-                      setScore(k, e.target.value ? parseInt(e.target.value, 10) : null)
+                      assignOrSwap(k, e.target.value ? parseInt(e.target.value, 10) : null)
                     }
                   >
-                    <option value="">—</option>
-                    {[...new Set(pool)].map(v => (
-                      <option
-                        key={v}
-                        value={v}
-                        disabled={remainingOf(v, k) <= 0 && choices.baseScores[k] !== v}
-                      >
-                        {v}
-                      </option>
-                    ))}
+                    <option value="">待选基础值</option>
+                    {[...new Set(pool)].sort((a, b) => b - a).map(v => {
+                      const holder = ABILITY_KEYS.find(other => other !== k && choices.baseScores[other] === v)
+                      const avail = pool.filter(x => x === v).length
+                      const used = ABILITY_KEYS.filter(other => other !== k && choices.baseScores[other] === v).length
+                      const willSwap = used >= avail && !!holder
+                      return (
+                        <option key={v} value={v}>
+                          基础 {v}{willSwap ? `（换${ABILITY_CN[holder!]}）` : ''}
+                        </option>
+                      )
+                    })}
                   </select>
                 )}
-              </td>
-              <td className="bonus-cell">{ab.bonus[k] > 0 ? `+${ab.bonus[k]}` : '—'}</td>
-              <td className="bonus-cell">{ab.growth[k] > 0 ? `+${ab.growth[k]}` : '—'}</td>
-              <td><b>{ab.total[k]}</b></td>
-              <td>{fmtMod(abilityMod(ab.total[k]))}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="meta">
-        熟练加值：{fmtMod(proficiencyBonus(choices.level))}（{choices.level} 级）
+              </div>
+
+              <div className="ab-card-foot">
+                {ab.bonus[k] > 0 && <span className="ab-delta">起源 +{ab.bonus[k]}</span>}
+                {ab.growth[k] > 0 && <span className="ab-delta">成长 +{ab.growth[k]}</span>}
+                {ab.bonus[k] === 0 && ab.growth[k] === 0 && (
+                  <span className="ab-delta muted">无额外加值</span>
+                )}
+              </div>
+            </div>
+          )
+        })}
       </div>
 
-      <HpBlock choices={choices} update={update} loaded={loaded} ab={ab} />
+      <div className="meta status-inline">
+        <span>熟练加值</span>
+        <b className="mono gold-text">{fmtMod(proficiencyBonus(choices.level))}</b>
+        <span>（总等级 {choices.level}）</span>
+        {d.saveBonusNote && (
+          <span className="ok-text status-inline">
+            <IconStar size={12} filled />
+            <span>{d.saveBonusNote}</span>
+          </span>
+        )}
+      </div>
+
+      <HpBlock choices={choices} update={update} loaded={loaded} conMod={ab.mods.CON} />
     </Section>
   )
 }
 
-// ---------- 生命值 ----------
-
 function HpBlock({
-  choices, update, loaded, ab,
-}: Pick<PanelProps, 'choices' | 'update' | 'loaded'> & { ab: ReturnType<typeof deriveAbilities> }) {
+  choices, update, loaded, conMod,
+}: Pick<PanelProps, 'choices' | 'update' | 'loaded'> & { conMod: number }) {
   const cls = loaded.cls
   const spTraits = speciesTraits(loaded.species, effectiveSubrace(loaded.species, choices.subraceChoice))
-  const conMod = ab.mods.CON
   const hp = deriveHp(choices, loaded, spTraits, conMod)
-  // 每一级各自的生命骰（兼职时不同职业的级用不同骰子）；hpRolls[i] 对应 dice[i+1]
-  const dice = hp.dice
-  const need = Math.max(0, dice.length - 1)
-  const dieOf = (i: number) => dice[i + 1] ?? hp.hitDie
-  const multiDie = new Set(dice).size > 1
+  const entries = useMemo(() => hpRollEntries(choices, loaded), [choices, loaded])
+  const multiDie = new Set(hp.dice).size > 1
 
-  // 投骰模式下升级后补投新增等级（已投出的结果保持不变，不会因升级被重置）
+  const missingKey = entries
+    .filter(e => choices.hpRollsByClass?.[e.classUrl]?.[e.indexInClass] == null)
+    .map(e => `${e.classUrl}:${e.indexInClass}`)
+    .join(',')
+
   useEffect(() => {
-    if (choices.hpMethod !== 'roll' || choices.hpRolls.length >= need) return
-    update(prev => ({
-      hpRolls: [
-        ...prev.hpRolls,
-        ...Array.from({ length: need - prev.hpRolls.length }, (_, k) => rollDie(dieOf(prev.hpRolls.length + k))),
-      ],
-    }))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [choices.hpMethod, need, dice.join(',')])
-
-  /** 为 2..level 各投一次生命骰，每级用该级所属职业的骰子 */
-  function rollAll() {
-    update({
-      hpMethod: 'roll',
-      hpRolls: Array.from({ length: need }, (_, i) => rollDie(dieOf(i))),
-    })
-  }
-  function rerollOne(i: number) {
+    if (choices.hpMethod !== 'roll' || !missingKey) return
     update(prev => {
-      const rolls = [...prev.hpRolls]
-      rolls[i] = rollDie(dieOf(i))
-      return { hpRolls: rolls }
+      const next: Record<string, number[]> = { ...(prev.hpRollsByClass ?? {}) }
+      for (const e of entries) {
+        const arr = [...(next[e.classUrl] ?? [])]
+        if (arr[e.indexInClass] == null) {
+          arr[e.indexInClass] = rollDie(e.hitDie)
+          next[e.classUrl] = arr
+        }
+      }
+      return { hpRollsByClass: next }
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [choices.hpMethod, missingKey])
+
+  function rollAll() {
+    const next: Record<string, number[]> = {}
+    for (const e of entries) {
+      const arr = next[e.classUrl] ?? []
+      arr[e.indexInClass] = rollDie(e.hitDie)
+      next[e.classUrl] = arr
+    }
+    update({ hpMethod: 'roll', hpRollsByClass: next })
+  }
+
+  function rerollOne(classUrl: string, idx: number, hitDie: number) {
+    update(prev => {
+      const arr = [...(prev.hpRollsByClass?.[classUrl] ?? [])]
+      arr[idx] = rollDie(hitDie)
+      return { hpRollsByClass: { ...(prev.hpRollsByClass ?? {}), [classUrl]: arr } }
     })
   }
 
   if (!cls) {
-    return <div className="meta">生命值：选择职业后按生命骰自动计算。</div>
+    return (
+      <div className="hp-hearth meta status-inline">
+        <IconHeart size={14} />
+        <span>生命值：选择职业后按生命骰与体质调整值自动计算。</span>
+      </div>
+    )
   }
 
   return (
-    <div className="hp-block">
-      <div className="bonus-row">
-        <b className="hp-total">生命值上限 {hp.max}</b>
-        <label className="inline-radio">
-          <input
-            type="radio"
-            checked={choices.hpMethod === 'average'}
-            onChange={() => update({ hpMethod: 'average' })}
-          />
-          固定平均值
-        </label>
-        <label className="inline-radio">
-          <input
-            type="radio"
-            checked={choices.hpMethod === 'roll'}
-            onChange={() => (choices.hpRolls.length ? update({ hpMethod: 'roll' }) : rollAll())}
-          />
-          逐级投骰
-        </label>
-        <label className="inline-radio">
-          <input
-            type="radio"
-            checked={choices.hpMethod === 'manual'}
-            onChange={() => update({ hpMethod: 'manual', hpManual: choices.hpManual ?? hp.max })}
-          />
-          手动指定
-        </label>
+    <div className="hp-hearth">
+      <div className="bonus-row first-row">
+        <span className="hp-total">
+          <IconHeart size={15} />
+          <span>生命值上限</span>
+          <b className="mono">{hp.max}</b>
+        </span>
+        {(
+          [
+            ['average', '固定平均值'],
+            ['roll', '逐级投骰'],
+            ['manual', '手动指定'],
+          ] as const
+        ).map(([m, label]) => (
+          <button
+            key={m}
+            type="button"
+            className={`chip small ${choices.hpMethod === m ? 'active' : ''}`}
+            onClick={() => {
+              if (m === 'roll' && !Object.keys(choices.hpRollsByClass ?? {}).length) rollAll()
+              else if (m === 'manual') update({ hpMethod: 'manual', hpManual: choices.hpManual ?? hp.max })
+              else update({ hpMethod: m })
+            }}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       <div className="meta">
-        1级取起始职业生命骰最大值 D{hp.hitDie} = {hp.hitDie}，之后每级
-        {choices.hpMethod === 'roll' ? ' 投该级职业的生命骰' : ' 取该级职业生命骰的平均值'}
-        {multiDie && '（兼职职业从其第一级起就按升级计算，不取最大值）'}
-        ，每级再加体质调整值 {fmtMod(conMod)}
-        {hp.bonusPerLevel > 0 && `，另有每级 +${hp.bonusPerLevel}（种族/专长）`}
+        1 级取起始职业满骰 D{hp.hitDie} = {hp.hitDie}，之后每级按所属职业骰
+        {choices.hpMethod === 'roll' ? '投骰' : '取平均值'} + 体质 {fmtMod(conMod)}（每级保底 +1 HP）
+        {hp.bonusPerLevel > 0 && `，每级额外 +${hp.bonusPerLevel}`}
         {hp.featureNotes.length > 0 && `，子职加成：${hp.featureNotes.join('、')}`}
-        {choices.hpMethod === 'manual' && '（手动模式下不叠加任何加成）'}
       </div>
 
       {choices.hpMethod === 'roll' && (
         <>
           <div className="bonus-row">
-            <button className="btn small" onClick={rollAll}>🎲 全部重投</button>
-            <span className="meta">点单个骰值可单独重投</span>
+            <button type="button" className="btn small wax" onClick={rollAll}>
+              <D20Icon size={14} />
+              <span>全部重投</span>
+            </button>
+            <span className="meta">点击任一等级骰芯片可单独重投</span>
           </div>
-          {need > 0 && (
+          {entries.length > 0 && (
             <div className="chip-row">
-              {Array.from({ length: need }, (_, i) => (
+              {entries.map(e => (
                 <button
-                  key={i}
-                  className="chip small"
-                  title={`第 ${i + 2} 级，d${dieOf(i)}，点击重投`}
-                  onClick={() => rerollOne(i)}
+                  key={`${e.classUrl}:${e.indexInClass}`}
+                  type="button"
+                  className="chip small mono"
+                  title={`${e.className} 第 ${e.classLevel} 级（d${e.hitDie}），点击重投`}
+                  onClick={() => rerollOne(e.classUrl, e.indexInClass, e.hitDie)}
                 >
-                  {i + 2}级{multiDie ? `·d${dieOf(i)}` : ''} {choices.hpRolls[i] ?? hpPerLevelAverage(dieOf(i))}
+                  {multiDie ? `${e.className}${e.classLevel}级 d${e.hitDie}` : `${e.totalLevel}级`} = {e.roll}
                 </button>
               ))}
             </div>
@@ -449,8 +517,8 @@ function HpBlock({
       )}
 
       {choices.hpMethod === 'manual' && (
-        <label>
-          生命值上限
+        <label className="field-tight">
+          手动生命值上限
           <NumberField
             className="score-input"
             value={choices.hpManual}
