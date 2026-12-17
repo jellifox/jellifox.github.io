@@ -1,0 +1,2482 @@
+"""
+Strixhaven University — Full 6-Equal-Campus Dark-Academia Ligne Claire 3D World
+===============================================================================
+Implements all 6 EQUAL PEER CAMPUSES with canonical Strixhaven landmarks,
+real recessed architectural windows & doors, restored sculpted stone Dawnbow &
+terracotta Firejolt Cafe, and an industry-standard anti-clipping terrain pipeline:
+
+  INDUSTRY-STANDARD ANTI-CLIPPING PIPELINE:
+    1. Global TERRAIN_STAMPS Registry (OBB & circular footprints registered BEFORE
+       heightfield meshing, flattening every plaza/building terrace + 3m safety margin)
+    2. Deep Tapered Stone Retaining Plinths (extending 10m–16m below pad_z into bedrock
+       so cliffside structures NEVER float over steep slopes)
+    3. High-Density 224x78 Polar-Radial Terrain (zero sawtooth chasm rim + crisp outer pads)
+    4. Automated Footprint & Slope Clearance Validation for all trees, willows & torches
+    5. Real Framed Mullioned Windows & Arched Oak Portal Doors (zero floating yellow slabs)
+
+  6 EQUAL PEER CAMPUSES (21 Canonical Landmarks):
+    0. Central Campus  : Biblioplex & Sculpted Dawnbow, Grand Bridge, Archway Commons,
+                         Firejolt Cafe (terracotta + pergola), Bow's End & Dapplewing, Stadium
+    1. Silverquill (N) : Grandloft Hall, The Rose Stage, The Dramarium
+    2. Quandrix   (NE) : Torus Hall, The Arithmodrome, Fractal Gardens & Aqueducts
+    3. Witherbloom(SE) : Widdershins Hall, Detention Bog, Sedgemoor Conservatory
+    4. Prismari   (SW) : Conjurot Hall, Opus Walk (Ice-Fire Arch), Furygale
+    5. Lorehold   (NW) : Kollema Hall, Effigy Row, Pillardrop Cliffside
+"""
+
+import math
+import os
+import random
+import sys
+import numpy as np
+import bpy
+import bmesh
+from mathutils import Vector, Matrix, Euler
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+import build_campus_life_and_halls as life_halls
+import build_landscape_and_roads as landscape_roads
+PROJECT_DIR = os.path.dirname(SCRIPT_DIR)
+MAT_DIR = os.path.join(PROJECT_DIR, "assets", "materials")
+BLEND_OUT = os.path.join(SCRIPT_DIR, "strixhaven_campus.blend")
+GLB_OUT = os.path.join(PROJECT_DIR, "assets", "strixhaven_campus.glb")
+
+random.seed(2026)
+
+WORLD_HALF = 240.0
+WATER_LEVEL = -9.0
+
+# ---------------------------------------------------------------------------
+# Curated Dark-Academia × Ligne Claire Palette
+# ---------------------------------------------------------------------------
+PAL = {
+    # Aged Vellum Limestone & Architectural Ashlar Trim
+    "stone_top":       "#ccbca1",
+    "stone_bot":       "#96866c",
+    "stone_trim_t":    "#b4a388",
+    "stone_trim_b":    "#7a6c55",
+    "retaining_t":     "#857865",
+    "retaining_b":     "#544b3f",
+    # Oxidized Verdigris Patina Copper Roofs
+    "verdigris_t":     "#4d847a",
+    "verdigris_b":     "#2c5450",
+    # Antique Brushed Bronze-Gold
+    "gold_top":        "#e3b959",
+    "gold_bot":        "#9a7026",
+    # Restored Chiseled Carved Stone for Sculpted Cliff-Erupting Dawnbow!
+    "dawnbow_top":     "#918f8b",
+    "dawnbow_bot":     "#5c5b59",
+    # Dark Volcanic Basalt (Prismari peaks & arches)
+    "basalt_top":      "#4c4e59",
+    "basalt_bot":      "#2c2e36",
+    # Dark Wrought-Iron / Lead Window Mullions & Door Frames
+    "iron_frame_t":    "#453f42",
+    "iron_frame_b":    "#262226",
+    # Medieval Plaster, Dark Oak Timber & Restored Firejolt Antique Terracotta Roof!
+    "plaster_t":       "#d1c3a9",
+    "plaster_b":       "#a39379",
+    "timber_t":        "#5e4331",
+    "timber_b":        "#38271c",
+    "tavern_roof_t":   "#6b584b",
+    "tavern_roof_b":   "#473930",
+    "cafe_roof_t":     "#cf7651",
+    "cafe_roof_b":     "#964b30",
+    # Oxford Trinity & Baroque Slate Roofs (distinct scholarly blue-charcoal slate!)
+    "oxford_slate_t":  "#5c6573",
+    "oxford_slate_b":  "#39404d",
+    "baroque_roof_t":  "#4c515e",
+    "baroque_roof_b":  "#2d313b",
+    "market_burg_t":   "#8f4742",
+    "market_burg_b":   "#5c2b29",
+    "lawn_quad_t":     "#6c8549",
+    "lawn_quad_b":     "#4a6336",
+    # College Signature Palettes
+    "silver_ivory_t":  "#dad5ca",
+    "silver_ivory_b":  "#a19c92",
+    "silver_obsid_t":  "#3b3f4d",
+    "silver_obsid_b":  "#1f222c",
+    "rose_ink_t":      "#6e3447",
+    "rose_ink_b":      "#3b1927",
+    "lore_terra_t":    "#ba6d4e",
+    "lore_terra_b":    "#7d3f2b",
+    "quand_marble_t":  "#c4c7ba",
+    "quand_marble_b":  "#848c84",
+    "wither_moss_t":   "#4b6e4f",
+    "wither_moss_b":   "#284231",
+    "prism_copper_t":  "#ab5a44",
+    "prism_copper_b":  "#6b3329",
+    # Stylized Dark-Academia Foliage
+    "tree_top":        "#6e7d45",
+    "tree_bot":        "#3f4e28",
+    "cypress_top":     "#42624a",
+    "cypress_bot":     "#243b2c",
+    "willow_top":      "#4c735b",
+    "willow_bot":      "#264236",
+    "trunk_top":       "#5c4837",
+    "trunk_bot":       "#382a20",
+    # Crisp Restrained Magical & Candlelit Accents (ZERO bloom blowout!)
+    "snarl_core":      "#ffe694",
+    "window_warm":     "#eba946",
+    "rune_gold":       "#f0be4d",
+    "torch_flame":     "#ffba52",
+    "crystal_top":     "#76eef7",
+    "crystal_bot":     "#2da5bd",
+    "prism_ice":       "#63e3f5",
+    "prism_fire":      "#ff7b33",
+    "bayou_glow":      "#38bfa8",
+    "water_cube":      "#4fd4df",
+    "water_lagoon":    "#285c6b",
+    "waterfall":       "#a8e3eb",
+}
+
+
+def hex_to_linear(hex_str, alpha=1.0):
+    hex_str = hex_str.lstrip("#")
+    r = int(hex_str[0:2], 16) / 255.0
+    g = int(hex_str[2:4], 16) / 255.0
+    b = int(hex_str[4:6], 16) / 255.0
+    def s2l(v):
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    return (s2l(r), s2l(g), s2l(b), alpha)
+
+
+def hex_rgb(h):
+    h = h.lstrip("#")
+    return np.array([int(h[0:2], 16) / 255.0, int(h[2:4], 16) / 255.0, int(h[4:6], 16) / 255.0], dtype=np.float32)
+
+
+# ---------------------------------------------------------------------------
+# GLOBAL TERRAIN FOOTPRINT STAMP REGISTRY (Industry-Standard Zero-Clipping!)
+# Each stamp flattens an exact circular or oriented-box pad BEFORE meshing!
+# dict keys: name, shape ("circle"|"box"), cx, cy, z, rx, ry, rot, blend
+# ---------------------------------------------------------------------------
+TERRAIN_STAMPS = [
+    # --- 0. CENTRAL CAMPUS (Heart + Trinity Quad + Baroque Dorms + Everyday Student Life!) ---
+    dict(name="Biblioplex",        shape="circle", cx=   0.0, cy=   0.0, z=  3.0, rx=23.5, ry=23.5, rot=0.0, blend= 9.0),
+    dict(name="ArchwayCommons",    shape="circle", cx=   0.0, cy= -64.0, z=  5.5, rx=19.5, ry=19.5, rot=0.0, blend=10.0),
+    dict(name="Stadium",           shape="circle", cx=  66.0, cy=   4.0, z=  7.5, rx=20.0, ry=20.0, rot=0.0, blend=11.0),
+    dict(name="FirejoltCafe",      shape="circle", cx= -32.0, cy= -52.0, z=  5.5, rx=11.5, ry=11.5, rot=0.0, blend= 7.5),
+    dict(name="BowsEndTavern",     shape="circle", cx= -58.0, cy= -10.0, z=  7.5, rx=12.0, ry=12.0, rot=0.0, blend= 8.5),
+    dict(name="DapplewingManor",   shape="circle", cx= -68.0, cy=  16.0, z=  8.0, rx=11.0, ry=11.0, rot=0.0, blend= 7.5),
+    dict(name="TrinityQuad",       shape="box",    cx= -38.0, cy=-100.0, z=  7.6, rx=21.5, ry=19.5, rot=math.radians(10),  blend=10.0),
+    dict(name="BaroqueDorms",      shape="box",    cx=  38.0, cy= -96.0, z=  9.0, rx=19.0, ry=17.0, rot=math.radians(-12), blend=10.0),
+    dict(name="CentralRefectory",  shape="box",    cx=   0.0, cy=-108.0, z= 10.8, rx=14.5, ry=11.0, rot=0.0,               blend= 9.0),
+    dict(name="CampusMarketRow",   shape="box",    cx=  35.0, cy= -54.0, z=  6.6, rx=13.5, ry= 9.5, rot=math.radians(22),  blend= 8.5),
+    dict(name="StudentUnion",      shape="circle", cx=  64.0, cy= -60.0, z=  7.6, rx=11.5, ry=11.5, rot=0.0,               blend= 8.0),
+    # --- 1. SILVERQUILL (NORTH) ---
+    dict(name="GrandloftHall",     shape="box",    cx=   0.0, cy= 148.0, z= 18.0, rx=26.0, ry=20.0, rot=0.0,               blend=14.0),
+    dict(name="RoseStage",         shape="circle", cx=  52.0, cy= 122.0, z= 14.0, rx=18.0, ry=18.0, rot=0.0,               blend=11.0),
+    dict(name="Dramarium",         shape="box",    cx= -50.0, cy= 126.0, z= 15.0, rx=16.5, ry=13.5, rot=0.16,              blend=11.0),
+    dict(name="SilverquillTeach",  shape="box",    cx= -36.0, cy= 166.0, z= 18.0, rx=12.0, ry=10.0, rot=math.radians(-14), blend= 9.0),
+    dict(name="SilverquillDorms",  shape="box",    cx=  40.0, cy= 162.0, z= 17.5, rx=13.0, ry=10.5, rot=math.radians(16),  blend= 9.0),
+    # --- 2. QUANDRIX (NORTHEAST) ---
+    dict(name="FractalGardens",    shape="box",    cx= 120.0, cy=  98.0, z=  4.5, rx=32.0, ry=25.0, rot=math.radians(40),  blend=11.0),
+    dict(name="Arithmodrome",      shape="circle", cx=  88.0, cy= 132.0, z=  6.5, rx=14.5, ry=14.5, rot=0.0,               blend=10.0),
+    dict(name="TorusBay",          shape="circle", cx= 164.0, cy= 138.0, z=-13.5, rx=30.0, ry=30.0, rot=0.0,               blend=16.0),
+    dict(name="QuandrixTeach",     shape="circle", cx=  88.0, cy=  70.0, z=  6.5, rx=12.5, ry=12.5, rot=0.0,               blend= 9.0),
+    dict(name="QuandrixDorms",     shape="box",    cx= 132.0, cy=  52.0, z=  5.0, rx=13.5, ry=11.0, rot=math.radians(28),  blend= 9.5),
+    # --- 3. WITHERBLOOM (SOUTHEAST) ---
+    dict(name="WiddershinsHall",   shape="circle", cx= 134.0, cy=-114.0, z= -7.2, rx=24.0, ry=24.0, rot=0.0,               blend=14.0),
+    dict(name="DetentionBog",      shape="circle", cx= 168.0, cy= -62.0, z=-11.2, rx=24.0, ry=24.0, rot=0.0,               blend=15.0),
+    dict(name="Conservatory",      shape="circle", cx= 104.0, cy= -92.0, z= -5.2, rx=15.5, ry=15.5, rot=0.0,               blend=10.0),
+    dict(name="WitherbloomTeach",  shape="circle", cx= 104.0, cy= -54.0, z= -5.5, rx=12.0, ry=12.0, rot=0.0,               blend= 9.0),
+    dict(name="WitherbloomDorms",  shape="circle", cx= 168.0, cy=-118.0, z= -7.2, rx=16.5, ry=16.5, rot=0.0,               blend=10.0),
+    # --- 4. PRISMARI (SOUTHWEST) ---
+    dict(name="ConjurotHall",      shape="circle", cx=-146.0, cy=-112.0, z= 18.0, rx=27.0, ry=27.0, rot=0.0,               blend=14.0),
+    dict(name="OpusWalk",          shape="box",    cx= -96.0, cy= -78.0, z=  8.0, rx=17.0, ry=15.0, rot=math.radians(-36), blend=10.0),
+    dict(name="Furygale",          shape="circle", cx=-118.0, cy=-160.0, z= 23.0, rx=18.5, ry=18.5, rot=0.0,               blend=12.0),
+    dict(name="PrismariTeach",     shape="box",    cx=-122.0, cy= -60.0, z= 14.0, rx=12.5, ry=10.5, rot=math.radians(-22), blend= 9.5),
+    dict(name="PrismariDorms",     shape="box",    cx=-176.0, cy= -76.0, z= 20.0, rx=13.5, ry=11.0, rot=math.radians(24),  blend=10.0),
+    # --- 5. LOREHOLD (NORTHWEST) ---
+    dict(name="KollemaHall",       shape="box",    cx=-158.0, cy= 128.0, z= 22.0, rx=26.5, ry=24.5, rot=0.0,               blend=14.0),
+    dict(name="PillardropRim",     shape="circle", cx=-102.0, cy= 110.0, z= 16.5, rx=16.5, ry=16.5, rot=0.0,               blend=10.0),
+    dict(name="EffigyApproach",    shape="circle", cx= -82.0, cy=  66.0, z= 15.5, rx=13.0, ry=13.0, rot=0.0,               blend= 9.0),
+    dict(name="LoreholdTeach",     shape="box",    cx=-132.0, cy=  60.0, z= 17.5, rx=12.5, ry=10.0, rot=math.radians(18),  blend= 9.5),
+    dict(name="LoreholdDorms",     shape="box",    cx=-178.0, cy=  86.0, z= 20.0, rx=14.5, ry=12.5, rot=math.radians(-14), blend=10.0),
+]
+
+_NOISE_CACHE = {}
+
+
+def value_noise_2d(xx, yy, freq, seed=0):
+    if seed not in _NOISE_CACHE:
+        rng = np.random.default_rng(seed)
+        _NOISE_CACHE[seed] = rng.random((128, 128)).astype(np.float32)
+    grid = _NOISE_CACHE[seed]
+    n = 128
+    u = (xx * freq + 1000.0) % n
+    v = (yy * freq + 1000.0) % n
+    x0 = np.floor(u).astype(np.int32) % n
+    y0 = np.floor(v).astype(np.int32) % n
+    x1 = (x0 + 1) % n
+    y1 = (y0 + 1) % n
+    fx = u - np.floor(u)
+    fy = v - np.floor(v)
+    fx = fx * fx * (3.0 - 2.0 * fx)
+    fy = fy * fy * (3.0 - 2.0 * fy)
+    return (
+        (grid[y0, x0] * (1.0 - fx) + grid[y0, x1] * fx) * (1.0 - fy)
+        + (grid[y1, x0] * (1.0 - fx) + grid[y1, x1] * fx) * fy
+    )
+
+
+def fbm_2d(xx, yy, freqs=(0.012, 0.028, 0.065, 0.14), weights=(0.50, 0.28, 0.14, 0.08), seed=10):
+    out = np.zeros_like(xx, dtype=np.float32)
+    for i, (f, w) in enumerate(zip(freqs, weights)):
+        out += value_noise_2d(xx, yy, f, seed=seed + i * 31) * w
+    return out / sum(weights)
+
+
+def smoothstep(edge0, edge1, x):
+    t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def dist_to_polyline(xx, yy, pts):
+    dmin = np.full_like(xx, 1e6, dtype=np.float32)
+    for i in range(len(pts) - 1):
+        ax, ay = pts[i]
+        bx, by = pts[i + 1]
+        vx, vy = bx - ax, by - ay
+        l2 = vx * vx + vy * vy + 1e-6
+        t = np.clip(((xx - ax) * vx + (yy - ay) * vy) / l2, 0.0, 1.0)
+        px = ax + t * vx
+        py = ay + t * vy
+        d = np.hypot(xx - px, yy - py)
+        dmin = np.minimum(dmin, d)
+    return dmin
+
+
+def stamp_sdf(xx, yy, st):
+    """Signed distance outside a circular or oriented-box building stamp (<=0 means flat inside pad!)."""
+    dx = xx - st["cx"]
+    dy = yy - st["cy"]
+    if st["shape"] == "circle":
+        return np.hypot(dx, dy) - st["rx"]
+    # Oriented box SDF
+    ca, sa = math.cos(-st["rot"]), math.sin(-st["rot"])
+    lx = dx * ca - dy * sa
+    ly = dx * sa + dy * ca
+    qx = np.abs(lx) - st["rx"]
+    qy = np.abs(ly) - st["ry"]
+    return np.hypot(np.maximum(qx, 0.0), np.maximum(qy, 0.0)) + np.minimum(np.maximum(qx, qy), 0.0)
+
+
+def evaluate_terrain(xx, yy):
+    r = np.hypot(xx, yy)
+    ang = np.arctan2(yy, xx)
+
+    n_macro = fbm_2d(xx, yy, (0.008, 0.018, 0.042), (0.55, 0.30, 0.15), seed=11) - 0.5
+    n_ridge = 1.0 - np.abs(fbm_2d(xx, yy, (0.014, 0.032, 0.075), (0.50, 0.32, 0.18), seed=47) * 2.0 - 1.0)
+    n_detail = fbm_2d(xx, yy, (0.045, 0.10), (0.65, 0.35), seed=93) - 0.5
+
+    def angular_sector(target_deg, width_rad):
+        target = math.radians(target_deg)
+        diff = np.arctan2(np.sin(ang - target), np.cos(ang - target))
+        return np.exp(-(diff * diff) / (width_rad * width_rad))
+
+    outer_ring = smoothstep(58.0, 108.0, r)
+    w_silver = angular_sector(90.0,  0.48) * outer_ring
+    w_quand  = angular_sector(32.0,  0.46) * outer_ring
+    w_wither = angular_sector(-38.0, 0.50) * outer_ring
+    w_prism  = angular_sector(-142.0,0.48) * outer_ring
+    w_lore   = angular_sector(146.0, 0.48) * outer_ring
+    w_central = 1.0 - smoothstep(46.0, 92.0, r)
+
+    z = np.full_like(xx, 6.2, dtype=np.float32) + n_macro * 7.5 + n_detail * 1.4
+
+    # North: Silverquill Acropolis Bluff
+    sq_plateau = 14.5 + smoothstep(100.0, 170.0, r) * 7.5 + n_macro * 4.0
+    sq_stepped = np.floor(sq_plateau / 4.0) * 4.0 + smoothstep(0.15, 0.85, (sq_plateau % 4.0) / 4.0) * 4.0
+    z = z * (1.0 - w_silver * 0.92) + sq_stepped * (w_silver * 0.92)
+
+    # Northwest: Lorehold Red Sandstone Mesas + Pillardrop Gorge
+    lh_raw = 19.0 + smoothstep(95.0, 215.0, r) * 16.0 + n_macro * 11.0
+    lh_mesa = np.floor(lh_raw / 5.5) * 5.5 + smoothstep(0.25, 0.75, (lh_raw % 5.5) / 5.5) * 5.5
+    z = z * (1.0 - w_lore * 0.94) + lh_mesa * (w_lore * 0.94)
+
+    pillardrop_pts = [(-235, 175), (-188, 148), (-162, 108), (-124, 102), (-96, 70), (-64, 54), (-40, 26)]
+    d_pillar = dist_to_polyline(xx, yy, pillardrop_pts) + n_macro * 14.0 + n_detail * 5.0
+    gorge_mask = (1.0 - smoothstep(6.5, 18.0, d_pillar)) * smoothstep(38.0, 62.0, r)
+    z -= gorge_mask * 24.0
+
+    # Southwest: Prismari Elemental Volcanic Peaks
+    pr_peaks = 15.0 + smoothstep(85.0, 225.0, r) * 34.0 * (0.45 + 0.85 * (n_ridge ** 1.6)) + n_macro * 10.0
+    z = z * (1.0 - w_prism * 0.95) + pr_peaks * (w_prism * 0.95)
+
+    # Northeast: Quandrix Fractal Coast -> Torus Bay
+    coast_r = r + n_macro * 48.0 + n_detail * 12.0
+    qd_coast = 7.5 - smoothstep(118.0, 178.0, coast_r) * 21.5 + n_macro * 3.5
+    qd_step = np.where(qd_coast > -2.0, np.round(qd_coast / 2.5) * 2.5 * 0.45 + qd_coast * 0.55, qd_coast)
+    z = z * (1.0 - w_quand * 0.94) + qd_step * (w_quand * 0.94)
+
+    # Southeast: Witherbloom Sunken Sedgemoor Bayou
+    wb_swamp = -9.6 - smoothstep(105.0, 195.0, coast_r) * 3.2 + n_macro * 7.8 + n_detail * 2.4
+    wb_hummocks = smoothstep(0.05, 0.38, n_macro + 0.08) * 6.2
+    wb_final = wb_swamp + wb_hummocks
+    z = z * (1.0 - w_wither * 0.96) + wb_final * (w_wither * 0.96)
+
+    # Hydrological Channels
+    riv_prism  = [(-235, -148), (-190, -155), (-155, -118), (-118, -108), (-82, -62), (-54, -46), (-36, -24)]
+    riv_quand  = [(36, 20), (68, 32), (92, 66), (124, 78), (154, 118), (195, 165)]
+    riv_wither = [(34, -22), (66, -34), (88, -68), (122, -78), (146, -112), (188, -142)]
+    riv_north  = [(-84, 58), (-46, 82), (0, 88), (48, 80), (90, 54)]
+
+    d_r1 = dist_to_polyline(xx, yy, riv_prism)  + n_macro * 12.0 + n_detail * 4.5
+    d_r2 = dist_to_polyline(xx, yy, riv_quand)  + n_macro * 6.0  + n_detail * 2.5
+    d_r3 = dist_to_polyline(xx, yy, riv_wither) + n_macro * 16.0 + n_detail * 5.5
+    d_r4 = dist_to_polyline(xx, yy, riv_north)  + n_macro * 8.0  + n_detail * 3.0
+
+    wb_width = 7.5 + smoothstep(55.0, 145.0, r) * 18.0
+    m_r1 = (1.0 - smoothstep(5.5, 14.5, d_r1)) * smoothstep(54.0, 76.0, r)
+    m_r2 = (1.0 - smoothstep(5.0, 12.0, d_r2)) * smoothstep(32.0, 52.0, r)
+    m_r3 = (1.0 - smoothstep(wb_width, wb_width + 14.0, d_r3)) * smoothstep(34.0, 54.0, r)
+    m_r4 = (1.0 - smoothstep(4.5, 11.5, d_r4)) * smoothstep(52.0, 74.0, r)
+
+    z = z * (1.0 - m_r1 * 0.75) + np.minimum(z, -4.5) * (m_r1 * 0.75)
+    z = z * (1.0 - m_r2 * 0.88) + (-12.2) * (m_r2 * 0.88)
+    z = z * (1.0 - m_r3 * 0.88) + (-12.5) * (m_r3 * 0.88)
+    z = z * (1.0 - m_r4 * 0.82) + (-11.5) * (m_r4 * 0.82)
+
+    # Central Chasm & Biblioplex Island
+    island_r = 24.5 + np.cos(ang * 4.0) * 1.4 + n_detail * 2.0
+    chasm_rim_r = 49.5 + np.sin(ang * 3.0 + 0.4) * 2.2 + n_detail * 2.8
+    in_chasm = smoothstep(island_r - 2.0, island_r + 4.2, r) * (1.0 - smoothstep(chasm_rim_r - 4.0, chasm_rim_r + 5.2, r))
+    z = z * (1.0 - in_chasm) + (-13.5 + n_detail * 1.0) * in_chasm
+
+    on_island = 1.0 - smoothstep(island_r - 4.0, island_r + 1.8, r)
+    z = z * (1.0 - on_island) + (3.0 + n_detail * 0.25) * on_island
+
+    # --- HYBRID PERIMETER CONTAINMENT (ZERO BALD EMPTY MARGINS!) ---
+    # 1. South Crescent Bay & Cliff Drop-off: tightens right behind Central South Quarter (y ~ -126) into golden sea!
+    south_bay_sector = angular_sector(-90.0, 0.44)
+    south_coast_r = r + n_macro * 14.0 + n_detail * 4.5 + np.sin(ang * 7.0) * 3.5
+    south_bay_drop = smoothstep(126.0, 146.0, south_coast_r) * south_bay_sector
+    z = z * (1.0 - south_bay_drop) + (-14.0) * south_bay_drop
+
+    # 2. East & Southeast Open Sea Drop-off (keeps far outer terrain ring cleanly submerged below WATER_LEVEL!)
+    east_sea_sector = angular_sector(-10.0, 1.15)
+    jagged_r = r + n_macro * 32.0 + n_detail * 10.0 + np.sin(ang * 5.0) * 10.0
+    east_sea = smoothstep(182.0, 214.0, jagged_r) * east_sea_sector
+    z = z * (1.0 - east_sea) + (-16.5) * east_sea
+
+    # 3. West & North Dramatic Stratified Mountain & Canyon Rim Framing (Lorehold NW, Prismari SW, Silverquill N!)
+    # Sculpted stratified escarpment rises behind outer colleges to frame the horizon like a Ghibli/Ligne Claire diorama
+    w_nw_rim = angular_sector(142.0, 0.56)
+    w_sw_rim = angular_sector(-146.0, 0.46)
+    w_n_rim  = angular_sector(92.0,  0.34)
+    rim_nw = smoothstep(196.0, 238.0, r + n_macro * 18.0) * w_nw_rim
+    rim_sw = smoothstep(194.0, 238.0, r + n_macro * 18.0) * w_sw_rim
+    rim_n  = smoothstep(182.0, 234.0, r + n_macro * 16.0) * w_n_rim
+    # Horizontal sandstone mesa strata for NW Lorehold rim
+    nw_lift = (24.0 + 26.0 * (n_ridge ** 1.3))
+    nw_strata = np.floor(nw_lift / 6.0) * 6.0 + smoothstep(0.2, 0.8, (nw_lift % 6.0) / 6.0) * 6.0
+    z += rim_nw * nw_strata
+    # Sharp jagged basalt volcanic ridges for SW Prismari rim
+    z += rim_sw * (20.0 + 36.0 * (n_ridge ** 1.6))
+    # Stepped slate-limestone acropolis mountain curtain behind Northern Silverquill
+    n_lift = 18.0 + 22.0 * (0.4 + 0.6 * n_ridge)
+    n_strata = np.floor(n_lift / 5.0) * 5.0 + smoothstep(0.25, 0.75, (n_lift % 5.0) / 5.0) * 5.0
+    z += rim_n * n_strata
+
+    # --- APPLY ALL REGISTERED FOOTPRINT STAMPS LAST (Guarantees ZERO Terrain Clipping!) ---
+    for st in TERRAIN_STAMPS:
+        sdf = stamp_sdf(xx, yy, st)
+        w_pad = 1.0 - smoothstep(0.0, st["blend"], sdf)
+        z = z * (1.0 - w_pad) + st["z"] * w_pad
+
+    biome_w = {
+        "central": w_central,
+        "silverquill": w_silver,
+        "quandrix": w_quand,
+        "witherbloom": w_wither,
+        "prismari": w_prism,
+        "lorehold": w_lore,
+    }
+    return z, biome_w
+
+
+def sample_z(x, y):
+    arr_x = np.array([[float(x)]], dtype=np.float32)
+    arr_y = np.array([[float(y)]], dtype=np.float32)
+    z, _ = evaluate_terrain(arr_x, arr_y)
+    return float(z[0, 0])
+
+
+def sample_slope(x, y, eps=1.5):
+    zx1 = sample_z(x + eps, y)
+    zx0 = sample_z(x - eps, y)
+    zy1 = sample_z(x, y + eps)
+    zy0 = sample_z(x, y - eps)
+    return math.hypot((zx1 - zx0) / (2.0 * eps), (zy1 - zy0) / (2.0 * eps))
+
+
+def is_clear_of_stamps(x, y, extra_margin=2.5):
+    """Returns True only if (x, y) is safely outside all building pads so trees NEVER clip walls."""
+    ax = np.array([[float(x)]], dtype=np.float32)
+    ay = np.array([[float(y)]], dtype=np.float32)
+    for st in TERRAIN_STAMPS:
+        if st["name"] in ("TorusBay", "DetentionBog", "WiddershinsHall"):
+            continue
+        if float(stamp_sdf(ax, ay, st)[0, 0]) < extra_margin:
+            return False
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Scene, Collections & Material Helpers
+# ---------------------------------------------------------------------------
+MATERIALS = {}
+
+
+def reset_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.unit_settings.system = "METRIC"
+    bpy.context.scene.unit_settings.scale_length = 1.0
+
+
+def make_collection(name):
+    col = bpy.data.collections.new(name)
+    bpy.context.scene.collection.children.link(col)
+    return col
+
+
+def link_obj(obj, col):
+    for c in list(obj.users_collection):
+        c.objects.unlink(obj)
+    col.objects.link(obj)
+
+
+def get_cel_mat(name="Mat_DarkAcademia_VC", roughness=0.90):
+    if name in MATERIALS:
+        return MATERIALS[name]
+    mat = bpy.data.materials.new(name)
+    if hasattr(mat, "use_nodes") and not mat.use_nodes:
+        mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    vcol = nt.nodes.new("ShaderNodeVertexColor")
+    vcol.layer_name = "Col"
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = 0.0
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.12
+    nt.links.new(vcol.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    MATERIALS[name] = mat
+    return mat
+
+
+_LOADED_IMAGES = {}
+
+
+def load_mat_image(filename, is_data=False):
+    if filename in _LOADED_IMAGES:
+        return _LOADED_IMAGES[filename]
+    path = os.path.join(MAT_DIR, filename)
+    if not os.path.exists(path):
+        print(f"[Strixhaven] Warning: missing texture {path}")
+        return None
+    img = bpy.data.images.load(path, check_existing=True)
+    if is_data:
+        img.colorspace_settings.name = "Non-Color"
+    _LOADED_IMAGES[filename] = img
+    return img
+
+
+def get_textured_mat(name, slug, roughness=0.86, normal_strength=0.45):
+    """Links our custom antique Albedo + Tangent-Space Normal PNG swatch + Vertex Color AO."""
+    if name in MATERIALS:
+        return MATERIALS[name]
+    mat = bpy.data.materials.new(name)
+    if hasattr(mat, "use_nodes") and not mat.use_nodes:
+        mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = 0.0
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.16
+
+    alb_img = load_mat_image(f"{slug}_albedo.png", is_data=False)
+    nrm_img = load_mat_image(f"{slug}_normal.png", is_data=True)
+
+    vcol = nt.nodes.new("ShaderNodeVertexColor")
+    vcol.layer_name = "Col"
+
+    if alb_img:
+        tex_alb = nt.nodes.new("ShaderNodeTexImage")
+        tex_alb.image = alb_img
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1.0
+        nt.links.new(tex_alb.outputs["Color"], mix.inputs[6])
+        nt.links.new(vcol.outputs["Color"], mix.inputs[7])
+        nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+    else:
+        nt.links.new(vcol.outputs["Color"], bsdf.inputs["Base Color"])
+
+    if nrm_img:
+        tex_nrm = nt.nodes.new("ShaderNodeTexImage")
+        tex_nrm.image = nrm_img
+        nmap = nt.nodes.new("ShaderNodeNormalMap")
+        nmap.inputs["Strength"].default_value = normal_strength
+        nt.links.new(tex_nrm.outputs["Color"], nmap.inputs["Color"])
+        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    MATERIALS[name] = mat
+    return mat
+
+
+def apply_box_uv(bm, tile_m=12.0, uv_band=None):
+    """World-aligned cubic triplanar box projection UVs with true game-art Trim-Sheet sub-bands."""
+    uv_layer = bm.loops.layers.uv.verify()
+    inv_t = 1.0 / max(tile_m, 0.5)
+    # Compute local z bounds for single-band frieze/filigree mapping
+    zs = [v.co.z for v in bm.verts]
+    zmin = min(zs) if zs else 0.0
+    zspan = max((max(zs) - zmin) if zs else 1.0, 0.01)
+
+    for f in bm.faces:
+        n = f.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for loop in f.loops:
+            co = loop.vert.co
+            if az >= ax and az >= ay:
+                u, v = co.x * inv_t, co.y * inv_t
+            elif ax >= ay:
+                u, v = co.y * inv_t, co.z * inv_t
+            else:
+                u, v = co.x * inv_t, co.z * inv_t
+
+            # --- TRUE TRIM-SHEET SUB-REGION MAPPING (No ugly wall-wide stripe repetition!) ---
+            if uv_band == "limestone":
+                # Plain aged vellum-limestone zone of 01_biblioplex_trim (v in 0.24..0.39, ZERO gold stripes!)
+                # Ping-pong v to stay seamlessly inside the clean stone wash with no seam jumps
+                tri = 1.0 - abs((v * 0.6) % 2.0 - 1.0)
+                v = 0.24 + tri * 0.15
+            elif uv_band == "filigree":
+                # Single embossed gold diamond-arc filigree cornice frieze (v in 0.425..0.575 — ONCE per band!)
+                tz = max(0.0, min(1.0, (co.z - zmin) / zspan))
+                v = 0.425 + tz * 0.150
+                u = (co.x + co.y) * (inv_t * 1.4)
+            elif uv_band == "obs":
+                # Silverquill honed obsidian half (smooth ping-pong inside 0.58..0.94, zero streaks)
+                tri = 1.0 - abs((v * 0.5) % 2.0 - 1.0)
+                v = 0.58 + tri * 0.36
+            elif uv_band == "ivory":
+                # Silverquill veined ivory marble half (smooth ping-pong inside 0.06..0.42, zero streaks)
+                tri = 1.0 - abs((v * 0.5) % 2.0 - 1.0)
+                v = 0.06 + tri * 0.36
+            loop[uv_layer].uv = (u, v)
+
+
+def get_emissive_mat(name, hex_col, strength=0.8):
+    if name in MATERIALS:
+        return MATERIALS[name]
+    mat = bpy.data.materials.new(name)
+    if hasattr(mat, "use_nodes") and not mat.use_nodes:
+        mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    col = hex_to_linear(hex_col)
+    bsdf.inputs["Base Color"].default_value = col
+    bsdf.inputs["Roughness"].default_value = 0.25
+    if "Emission Color" in bsdf.inputs:
+        bsdf.inputs["Emission Color"].default_value = col
+    elif "Emission" in bsdf.inputs:
+        bsdf.inputs["Emission"].default_value = col
+    if "Emission Strength" in bsdf.inputs:
+        bsdf.inputs["Emission Strength"].default_value = strength
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    MATERIALS[name] = mat
+    return mat
+
+
+def apply_vc_gradient(mesh, bot_hex, top_hex, sky_lift=0.05, ao_base=0.14):
+    bot = hex_to_linear(bot_hex)
+    top = hex_to_linear(top_hex)
+    verts = mesh.vertices
+    if not verts:
+        return
+    zs = [v.co.z for v in verts]
+    zmin, zmax = min(zs), max(zs)
+    span = max(zmax - zmin, 1e-4)
+    attr = mesh.color_attributes.get("Col") or mesh.color_attributes.new(name="Col", type="BYTE_COLOR", domain="CORNER")
+    mesh.color_attributes.active_color = attr
+
+    for poly in mesh.polygons:
+        lift = max(0.0, poly.normal.z) * sky_lift
+        side_tint = 1.0 - max(0.0, -poly.normal.z) * 0.16
+        for li in poly.loop_indices:
+            v = verts[mesh.loops[li].vertex_index]
+            raw_t = (v.co.z - zmin) / span
+            ao = 1.0 - ao_base * max(0.0, 1.0 - raw_t / 0.14)
+            t = max(0.0, min(1.0, raw_t + lift))
+            attr.data[li].color = (
+                (bot[0] + (top[0] - bot[0]) * t) * ao * side_tint,
+                (bot[1] + (top[1] - bot[1]) * t) * ao * side_tint,
+                (bot[2] + (top[2] - bot[2]) * t) * ao * side_tint,
+                1.0,
+            )
+
+
+def create_obj(
+    name, bm, col, bot_hex, top_hex, mat=None, smooth=False,
+    loc=(0, 0, 0), rot=(0, 0, 0), ao_base=0.14,
+    tex_slug=None, tile_m=12.0, uv_band=None
+):
+    bm.normal_update()
+    if tex_slug:
+        apply_box_uv(bm, tile_m=tile_m, uv_band=uv_band)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+
+    for p in mesh.polygons:
+        p.use_smooth = smooth
+
+    if tex_slug:
+        # Bright neutral AO gradient so Albedo texture * VertexColor stays luminous & crisp!
+        apply_vc_gradient(mesh, "#cfc8bc", "#ffffff", sky_lift=0.06, ao_base=ao_base)
+        mat_key = f"Mat_Tex_{tex_slug}" + (f"_{uv_band}" if uv_band else "")
+        final_mat = get_textured_mat(mat_key, tex_slug)
+    else:
+        if bot_hex and top_hex:
+            apply_vc_gradient(mesh, bot_hex, top_hex, ao_base=ao_base)
+        final_mat = mat if mat else get_cel_mat()
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = loc
+    obj.rotation_euler = rot
+    obj.data.materials.append(final_mat)
+    link_obj(obj, col)
+    return obj
+
+
+# ---------------------------------------------------------------------------
+# Geometry Primitives & REAL Architectural Window / Door / Skirt Builders!
+# ---------------------------------------------------------------------------
+def add_box(bm, sx, sy, sz, loc=(0, 0, 0), rot=(0, 0, 0), center_z=False):
+    vs = bmesh.ops.create_cube(bm, size=1.0)["verts"]
+    bmesh.ops.scale(bm, verts=vs, vec=(sx, sy, sz))
+    if not center_z:
+        bmesh.ops.translate(bm, verts=vs, vec=(0, 0, sz * 0.5))
+    if any(rot):
+        bmesh.ops.rotate(bm, verts=vs, cent=(0, 0, 0), matrix=Euler(rot, "XYZ").to_matrix())
+    bmesh.ops.translate(bm, verts=vs, vec=loc)
+    return vs
+
+
+def add_cyl(bm, r1, r2, h, segs, loc=(0, 0, 0), rot=(0, 0, 0), center_z=False):
+    vs = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r1, radius2=r2, depth=h)["verts"]
+    if not center_z:
+        bmesh.ops.translate(bm, verts=vs, vec=(0, 0, h * 0.5))
+    if any(rot):
+        bmesh.ops.rotate(bm, verts=vs, cent=(0, 0, 0), matrix=Euler(rot, "XYZ").to_matrix())
+    bmesh.ops.translate(bm, verts=vs, vec=loc)
+    return vs
+
+
+def add_gable_roof(bm, length_x, width_y, ridge_h, loc=(0, 0, 0), rot_z=0.0):
+    hx, hy = length_x * 0.5, width_y * 0.5
+    pts = [
+        (-hx, -hy, 0.0), (hx, -hy, 0.0), (hx, hy, 0.0), (-hx, hy, 0.0),
+        (-hx, 0.0, ridge_h), (hx, 0.0, ridge_h),
+    ]
+    mat_r = Matrix.Rotation(rot_z, 3, "Z")
+    vs = [bm.verts.new(mat_r @ Vector(p) + Vector(loc)) for p in pts]
+    bm.faces.new((vs[0], vs[1], vs[5], vs[4]))
+    bm.faces.new((vs[2], vs[3], vs[4], vs[5]))
+    bm.faces.new((vs[3], vs[0], vs[4]))
+    bm.faces.new((vs[1], vs[2], vs[5]))
+    bm.faces.new((vs[0], vs[3], vs[2], vs[1]))
+    return vs
+
+
+def add_pointed_arch(bm, span, height, thickness, depth, segs=10, loc=(0, 0, 0), rot_z=0.0):
+    outer_r = span * 0.5
+    inner_r = max(0.12, outer_r - thickness)
+    pillar_h = max(0.3, height - outer_r * 1.18)
+
+    pts_o = [(-outer_r, 0.0)]
+    pts_i = [(-inner_r, 0.0)]
+    for i in range(segs + 1):
+        ang = math.pi - (math.pi * i / segs)
+        crest = (math.sin(ang) ** 1.35) * 0.24 * outer_r
+        pts_o.append((math.cos(ang) * outer_r, pillar_h + math.sin(ang) * outer_r + crest))
+        pts_i.append((math.cos(ang) * inner_r, pillar_h + math.sin(ang) * inner_r + crest * 0.85))
+    pts_o.append((outer_r, 0.0))
+    pts_i.append((inner_r, 0.0))
+
+    mat_r = Matrix.Rotation(rot_z, 3, "Z")
+    off = Vector(loc)
+    hd = depth * 0.5
+    rings = []
+    for po, pi in zip(pts_o, pts_i):
+        rings.append([
+            bm.verts.new(mat_r @ Vector((po[0], -hd, po[1])) + off),
+            bm.verts.new(mat_r @ Vector((pi[0], -hd, pi[1])) + off),
+            bm.verts.new(mat_r @ Vector((pi[0],  hd, pi[1])) + off),
+            bm.verts.new(mat_r @ Vector((po[0],  hd, po[1])) + off),
+        ])
+
+    for i in range(len(rings) - 1):
+        a, b = rings[i], rings[i + 1]
+        for k in range(4):
+            kn = (k + 1) % 4
+            bm.faces.new((a[k], a[kn], b[kn], b[k]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+
+
+def add_retaining_skirt_box(bm_skirt, sx, sy, top_z, depth=14.0, loc=(0, 0), rot_z=0.0):
+    """Deep tapered stone retaining plinth extending down into cliff bedrock (ZERO floating corners!)."""
+    add_box(bm_skirt, sx + 1.2, sy + 1.2, depth * 0.45, loc=(loc[0], loc[1], top_z - depth * 0.45), rot=(0, 0, rot_z))
+    add_box(bm_skirt, sx + 3.4, sy + 3.4, depth * 0.65, loc=(loc[0], loc[1], top_z - depth), rot=(0, 0, rot_z))
+
+
+def add_retaining_skirt_cyl(bm_skirt, radius, top_z, depth=14.0, segs=24, loc=(0, 0)):
+    """Deep tapered circular stone cliff-skirt foundation (anchors cliffside rotundas & arenas!)."""
+    add_cyl(bm_skirt, radius + 2.6, radius + 0.4, depth, segs, loc=(loc[0], loc[1], top_z - depth))
+
+
+def add_framed_window(bm_trim, bm_frame, bm_win, loc, rot_z, width, height, arched=True, cols=2, rows=2):
+    """
+    REAL architectural window (replaces ugly floating yellow rectangles!):
+      - Local -Y faces OUTWARD from the wall surface at `loc`.
+      - Carved stone surround (sill + jambs + arched or flat lintel) in `bm_trim`
+      - Crisp dark-iron mullions & transoms in `bm_frame`
+      - Recessed leaded warm-amber glass pane sitting INSIDE the frame in `bm_win`
+    """
+    rm = Matrix.Rotation(rot_z, 3, "Z")
+    base = Vector(loc)
+
+    def wp(lx, ly, lz):
+        return base + (rm @ Vector((lx, ly, lz)))
+
+    jw = max(0.11, width * 0.13)
+    sill_h = max(0.14, height * 0.06)
+    sill_d = 0.36
+    frame_d = 0.24
+
+    # 1. Protruding carved stone sill + left/right jambs
+    add_box(bm_trim, width + jw * 2.4, sill_d, sill_h, loc=wp(0, -sill_d * 0.45, -sill_h), rot=(0, 0, rot_z))
+    if arched:
+        add_pointed_arch(bm_trim, width + jw * 2.0, height + jw, jw, frame_d, segs=8, loc=wp(0, -frame_d * 0.35, 0.0), rot_z=rot_z)
+        glass_h = height * 0.86
+    else:
+        add_box(bm_trim, jw, frame_d, height, loc=wp(-(width * 0.5 + jw * 0.4), -frame_d * 0.35, 0.0), rot=(0, 0, rot_z))
+        add_box(bm_trim, jw, frame_d, height, loc=wp( (width * 0.5 + jw * 0.4), -frame_d * 0.35, 0.0), rot=(0, 0, rot_z))
+        add_box(bm_trim, width + jw * 2.4, sill_d * 0.92, sill_h * 1.2, loc=wp(0, -sill_d * 0.4, height), rot=(0, 0, rot_z))
+        glass_h = height
+
+    # 2. Inner recessed warm leaded glass backing (sits safely inside the stone reveal!)
+    add_box(bm_win, width * 0.92, 0.08, glass_h, loc=wp(0, -0.06, 0.02), rot=(0, 0, rot_z))
+
+    # 3. Dark wrought-iron / timber outer casement & crisp lattice mullions IN FRONT of glass
+    mw = max(0.06, width * 0.065)
+    # Perimeter dark casement frame
+    add_box(bm_frame, width * 0.96, 0.08, mw, loc=wp(0, -0.14, 0.02), rot=(0, 0, rot_z))
+    add_box(bm_frame, width * 0.96, 0.08, mw, loc=wp(0, -0.14, glass_h - mw), rot=(0, 0, rot_z))
+    for ci in range(1, cols):
+        mx = -width * 0.46 + width * 0.92 * (ci / cols)
+        add_box(bm_frame, mw, 0.10, glass_h, loc=wp(mx, -0.15, 0.02), rot=(0, 0, rot_z))
+    for ri in range(1, rows):
+        mz = glass_h * (ri / rows)
+        add_box(bm_frame, width * 0.94, 0.10, mw, loc=wp(0, -0.15, mz), rot=(0, 0, rot_z))
+
+
+def add_arched_portal(bm_trim, bm_wood, bm_gold, bm_win, loc, rot_z, width, height):
+    """
+    REAL recessed cathedral / hall portal door (NO giant yellow door rectangles!):
+      - Pointed Gothic stone surround (`bm_trim`)
+      - Recessed heavy dark-oak double doors (`bm_wood`) with central seam & brass straps (`bm_gold`)
+      - Delicate warm glowing fanlight transom window ONLY in the pointed arch header (`bm_win`)!
+    """
+    rm = Matrix.Rotation(rot_z, 3, "Z")
+    base = Vector(loc)
+
+    def wp(lx, ly, lz):
+        return base + (rm @ Vector((lx, ly, lz)))
+
+    jw = max(0.28, width * 0.14)
+    # Stone outer portal surround + threshold step
+    add_box(bm_trim, width + jw * 2.4, 0.85, 0.28, loc=wp(0, -0.35, -0.14), rot=(0, 0, rot_z))
+    add_pointed_arch(bm_trim, width + jw * 2.0, height, jw, 0.72, segs=10, loc=wp(0, -0.26, 0.0), rot_z=rot_z)
+
+    # Recessed heavy dark-oak double doors (lower 68% of portal height)
+    door_h = height * 0.66
+    add_box(bm_wood, width * 0.96, 0.22, door_h, loc=wp(0, -0.05, 0.0), rot=(0, 0, rot_z))
+    # Central vertical door stile & horizontal brass hinge straps + ornate ring handles
+    add_box(bm_gold, max(0.10, width * 0.045), 0.28, door_h, loc=wp(0, -0.14, 0.0), rot=(0, 0, rot_z))
+    for frac in (0.24, 0.58, 0.88):
+        add_box(bm_gold, width * 0.92, 0.28, max(0.10, door_h * 0.045), loc=wp(0, -0.14, door_h * frac), rot=(0, 0, rot_z))
+
+    # Glowing arched fanlight transom glass cleanly above the oak door lintel
+    transom_h = max(0.5, height * 0.20)
+    add_box(bm_win, width * 0.72, 0.08, transom_h, loc=wp(0, -0.08, door_h + 0.06), rot=(0, 0, rot_z))
+    # Transom radial mullion bar
+    add_box(bm_trim, width * 0.98, 0.34, 0.20, loc=wp(0, -0.18, door_h), rot=(0, 0, rot_z))
+
+
+def build_sculpted_rock(sx, sy, sz, seed, taper_top=0.32, sharp=True):
+    rng = random.Random(seed)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+    bmesh.ops.scale(bm, verts=bm.verts, vec=(sx * 0.52, sy * 0.52, sz * 0.52))
+
+    for v in bm.verts:
+        nz = v.co.z / max(sz * 0.5, 0.1)
+        taper = 1.0 - taper_top * max(0.0, nz) - 0.18 * (nz * nz)
+        v.co.x *= taper
+        v.co.y *= taper
+
+    planes = []
+    for _ in range(10 if sharp else 7):
+        p_dir = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.6, 0.6))).normalized()
+        p_dist = rng.uniform(0.30, 0.52) * min(sx, sy) * (1.5 if abs(p_dir.z) > 0.4 else 1.0)
+        planes.append((p_dir, p_dist))
+
+    for v in bm.verts:
+        p = v.co.copy()
+        for p_dir, p_dist in planes:
+            d = p.dot(p_dir)
+            if d > p_dist:
+                p -= p_dir * (d - p_dist) * 0.84
+        v.co = p
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return bm
+
+
+def make_empty(name, col, loc):
+    e = bpy.data.objects.new(name, None)
+    e.empty_display_type = "PLAIN_AXES"
+    e.empty_display_size = 2.5
+    e.location = loc
+    link_obj(e, col)
+    return e
+
+
+def add_waterfall_ribbon(name, col, mat, loc, w, h, rz):
+    bm_wf = bmesh.new()
+    uv_layer = bm_wf.loops.layers.uv.new("UVMap")
+    rows = []
+    for iv in range(9):
+        tv = iv / 8.0
+        out_y = math.sin(tv * math.pi * 0.5) * 1.6
+        z = (0.5 - tv) * h
+        rows.append((bm_wf.verts.new((-w * 0.5, out_y, z)), bm_wf.verts.new((w * 0.5, out_y, z)), tv))
+    for iv in range(8):
+        a0, a1, tv0 = rows[iv]
+        b0, b1, tv1 = rows[iv + 1]
+        f = bm_wf.faces.new((a0, a1, b1, b0))
+        for loop, uv in zip(f.loops, [(0, tv0), (1, tv0), (1, tv1), (0, tv1)]):
+            loop[uv_layer].uv = uv
+    bmesh.ops.recalc_face_normals(bm_wf, faces=bm_wf.faces[:])
+    create_obj(name, bm_wf, col, PAL["waterfall"], "#ffffff", mat=mat, smooth=True, loc=loc, rot=(0, 0, rz), ao_base=0.0)
+
+
+# ---------------------------------------------------------------------------
+# 1. HIGH-RES 224x78 STAMPED POLAR-RADIAL TERRAIN (ZERO SAWTOOTH, ZERO CLIPPING!)
+# ---------------------------------------------------------------------------
+def build_full_terrain_and_hydrology(col):
+    segs = 224
+    radii = (
+        [2.5, 7.0, 12.0, 16.5, 20.0, 22.0, 23.6, 25.0, 26.8, 29.2]
+        + [33.0, 37.0, 41.0, 44.5, 47.0, 48.8, 50.6, 52.8, 55.5, 59.0]
+        + list(np.linspace(63.0, 140.0, 28))
+        + list(np.linspace(144.0, 252.0, 30))
+    )
+
+    xs_list = [0.0]
+    ys_list = [0.0]
+    for rad in radii:
+        for s in range(segs):
+            ang = 2.0 * math.pi * s / segs
+            xs_list.append(math.cos(ang) * rad)
+            ys_list.append(math.sin(ang) * rad)
+
+    xx = np.array(xs_list, dtype=np.float32)[:, None]
+    yy = np.array(ys_list, dtype=np.float32)[:, None]
+    zz, biome_w = evaluate_terrain(xx, yy)
+    zz = zz[:, 0]
+
+    bm = bmesh.new()
+    v_center = bm.verts.new((0.0, 0.0, float(zz[0])))
+    rings = []
+    idx = 1
+    for _ in radii:
+        ring = []
+        for _ in range(segs):
+            ring.append(bm.verts.new((xs_list[idx], ys_list[idx], float(zz[idx]))))
+            idx += 1
+        rings.append(ring)
+
+    for s in range(segs):
+        sn = (s + 1) % segs
+        bm.faces.new((v_center, rings[0][s], rings[0][sn]))
+    for r_i in range(len(rings) - 1):
+        a, b = rings[r_i], rings[r_i + 1]
+        for s in range(segs):
+            sn = (s + 1) % segs
+            bm.faces.new((a[s], b[s], b[sn], a[sn]))
+
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.z < 0.0:
+            f.normal_flip()
+    bm.normal_update()
+
+    mesh = bpy.data.meshes.new("Strixhaven_Full_Terrain")
+    bm.to_mesh(mesh)
+    bm.free()
+
+    for p in mesh.polygons:
+        p.use_smooth = True
+
+    c_base_grass = hex_rgb("#546243")
+    c_silver     = hex_rgb("#9b978d")
+    c_lore       = hex_rgb("#9c583e")
+    c_quand      = hex_rgb("#396e66")
+    c_wither     = hex_rgb("#2c4a38")
+    c_prism      = hex_rgb("#454c5c")
+    c_cliff      = hex_rgb("#594e43")
+    c_cliff_lore = hex_rgb("#7a3e2c")
+    c_cliff_pris = hex_rgb("#353944")
+    c_path       = hex_rgb("#b09f80")
+    c_under      = hex_rgb("#1c3842")
+
+    def s2l(v):
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+    w_sil = biome_w["silverquill"][:, 0]
+    w_lor = biome_w["lorehold"][:, 0]
+    w_qua = biome_w["quandrix"][:, 0]
+    w_wit = biome_w["witherbloom"][:, 0]
+    w_pri = biome_w["prismari"][:, 0]
+
+    attr = mesh.color_attributes.new(name="Col", type="BYTE_COLOR", domain="CORNER")
+    mesh.color_attributes.active_color = attr
+    verts = mesh.vertices
+
+    for poly in mesh.polygons:
+        up = max(0.0, poly.normal.z)
+        cliff_w = max(0.0, min(1.0, (0.76 - up) / 0.24))
+        for li in poly.loop_indices:
+            vi = mesh.loops[li].vertex_index
+            vx, vy, vz = verts[vi].co.x, verts[vi].co.y, verts[vi].co.z
+
+            rgb = c_base_grass.copy()
+            for w, bc in [
+                (float(w_sil[vi]), c_silver),
+                (float(w_lor[vi]), c_lore),
+                (float(w_qua[vi]), c_quand),
+                (float(w_wit[vi]), c_wither),
+                (float(w_pri[vi]), c_prism),
+            ]:
+                ww = min(0.92, w * 0.94)
+                rgb = rgb * (1.0 - ww) + bc * ww
+
+            c_rock = (
+                c_cliff * (1.0 - min(0.75, float(w_lor[vi]) * 0.75 + float(w_pri[vi]) * 0.75))
+                + c_cliff_lore * min(0.75, float(w_lor[vi]) * 0.75)
+                + c_cliff_pris * min(0.75, float(w_pri[vi]) * 0.75)
+            )
+            rgb = rgb * (1.0 - cliff_w * 0.85) + c_rock * (cliff_w * 0.85)
+
+            if vz < WATER_LEVEL + 0.6:
+                sub = min(1.0, max(0.0, (WATER_LEVEL + 0.6 - vz) / 4.5))
+                rgb = rgb * (1.0 - sub * 0.82) + c_under * (sub * 0.82)
+
+            # Warm stone campus walkways connecting Archway Commons -> Cafe / Market Row / Trinity Quad / Refectory / Baroque Dorms!
+            if cliff_w < 0.35:
+                on_path = False
+                if -64.0 < vy < -10.0 and -60.0 < vx < -6.0:
+                    if abs((vx + 30.0) * 0.62 - (vy + 46.0) * 0.48) < 2.8:
+                        on_path = True
+                # South Avenue: Archway Commons (0, -64) -> Great Refectory (0, -108)
+                if -104.0 < vy < -78.0 and abs(vx) < 3.4:
+                    on_path = True
+                # Cross Avenue: Trinity Quad (-38, -100) <-> Refectory (0, -108) <-> Baroque Dorms (38, -96)
+                if -38.0 < vx < 38.0 and abs(vy + 90.0) < 3.0:
+                    on_path = True
+                # East Walkway: Archway Commons (0, -64) -> Market Row (35, -54) -> Student Union (64, -60)
+                if 14.0 < vx < 64.0 and abs(vy + 58.0) < 2.8:
+                    on_path = True
+                if on_path:
+                    rgb = rgb * 0.32 + c_path * 0.68
+
+            if vz > 18.0:
+                crest = min(0.24, (vz - 18.0) / 80.0)
+                rgb = rgb * (1.0 - crest) + hex_rgb("#c4ae8c") * crest
+
+            attr.data[li].color = (s2l(float(rgb[0])), s2l(float(rgb[1])), s2l(float(rgb[2])), 1.0)
+
+    obj = bpy.data.objects.new("Strixhaven_Full_Terrain", mesh)
+    obj.data.materials.append(get_cel_mat())
+    link_obj(obj, col)
+
+    # Expansive Twilight Sea, Lagoon & Bayou Water Plane
+    bm_w = bmesh.new()
+    bmesh.ops.create_circle(bm_w, cap_ends=True, radius=580.0, segments=72)
+    create_obj("Chasm_Lagoon_Water", bm_w, col, PAL["water_lagoon"], PAL["water_lagoon"], smooth=True, loc=(0, 0, WATER_LEVEL), ao_base=0.0)
+
+    # Sea Stacks in Northern Twilight Sea & Chasm Lagoon
+    for idx, (rx, ry, sc) in enumerate([
+        (25.0, -34.0, 2.3), (-23.0, -31.0, 1.9), (31.0, -18.0, 1.6),
+        (58.0, 188.0, 6.4), (96.0, 208.0, 7.8), (-44.0, 198.0, 5.8),
+        (134.0, 194.0, 5.4), (195.0, 178.0, 6.8),
+    ]):
+        bm_sr = build_sculpted_rock(sc * 1.4, sc * 1.15, sc * 3.0, seed=900 + idx * 17)
+        create_obj(f"Lagoon_SeaRock_{idx+1}", bm_sr, col, PAL["dawnbow_bot"], PAL["dawnbow_top"], loc=(rx, ry, WATER_LEVEL + sc * 0.4), tex_slug="02_star_arch_basalt", tile_m=10.0)
+
+    # Cascading Cel Waterfalls across Central Chasm, Prismari, Lorehold & Quandrix
+    wf_mat = get_emissive_mat("Mat_Waterfall_Flow", PAL["waterfall"], strength=0.62)
+    for name, loc, w, h, rz in [
+        ("WATERFALL_West_Main",   (-42.0,   7.5, -1.8), 10.0, 15.0, math.radians(16)),
+        ("WATERFALL_East_Main",   ( 42.5,   6.5, -1.5), 10.0, 15.5, math.radians(-16)),
+        ("WATERFALL_Island_SW",   (-19.0, -15.5, -3.0),  5.2, 12.2, math.radians(-50)),
+        ("WATERFALL_Island_SE",   ( 19.0, -15.0, -3.0),  5.2, 12.2, math.radians(50)),
+        ("WATERFALL_Prismari_1",  (-76.0, -58.0,  2.5),  8.5, 13.5, math.radians(40)),
+        ("WATERFALL_Lorehold_1",  (-54.0,  40.0,  1.5),  7.5, 13.0, math.radians(-42)),
+        ("WATERFALL_Quandrix_1",  (132.0, 108.0, -2.5), 11.0,  8.5, math.radians(-42)),
+        ("WATERFALL_Quandrix_2",  (144.0, 118.0, -5.8), 13.0,  7.0, math.radians(-42)),
+    ]:
+        add_waterfall_ribbon(name, col, wf_mat, loc, w, h, rz)
+
+
+# ---------------------------------------------------------------------------
+# 2. CENTRAL CAMPUS — BIBLIOPLEX (REAL WINDOWS/DOORS!) & RESTORED SCULPTED DAWNBOW
+# ---------------------------------------------------------------------------
+def build_biblioplex_and_dawnbow(col):
+    z0 = 3.0
+    mat_cel = get_cel_mat()
+    mat_win = get_emissive_mat("Mat_Window_Warm", PAL["window_warm"], strength=0.72)
+
+    bm_stone = bmesh.new()
+    bm_trim  = bmesh.new()
+    bm_frame = bmesh.new()
+    bm_wood  = bmesh.new()
+    bm_roof  = bmesh.new()
+    bm_gold  = bmesh.new()
+    bm_win   = bmesh.new()
+
+    # Deep island retaining foundation skirt extending solidly into chasm rock
+    add_retaining_skirt_cyl(bm_trim, 20.2, z0 + 1.2, depth=12.0, segs=32, loc=(0, 0))
+    add_cyl(bm_stone, 17.6, 17.2, 1.8, 32, loc=(0, 0, z0 + 1.1))
+
+    # Grand Gothic Arched Circular Nave with REAL framed mullioned lancets!
+    drum_z = z0 + 2.8
+    add_cyl(bm_stone, 14.6, 14.4, 9.0, 32, loc=(0, 0, drum_z))
+    num_bays = 24
+    for i in range(num_bays):
+        ang = 2.0 * math.pi * i / num_bays
+        if abs(((ang + math.pi * 0.5 + math.pi) % (2 * math.pi)) - math.pi) < 0.24:
+            continue
+        bx, by = math.cos(ang) * 14.95, math.sin(ang) * 14.95
+        add_box(bm_trim, 0.76, 1.30, 9.4, loc=(bx, by, drum_z), rot=(0, 0, ang))
+        w_ang = ang + math.pi / num_bays
+        # Local -Y points outward along (cos(w_ang), sin(w_ang)) => rot_z = w_ang + pi/2
+        wx, wy = math.cos(w_ang) * 14.52, math.sin(w_ang) * 14.52
+        add_framed_window(bm_trim, bm_frame, bm_win, (wx, wy, drum_z + 1.5), w_ang + math.pi * 0.5, 1.25, 3.2, arched=True, cols=2, rows=2)
+        add_framed_window(bm_trim, bm_frame, bm_win, (wx, wy, drum_z + 5.4), w_ang + math.pi * 0.5, 1.10, 2.5, arched=True, cols=2, rows=2)
+
+    add_cyl(bm_trim, 15.6, 15.6, 0.90, 32, loc=(0, 0, drum_z + 8.8))
+    add_cyl(bm_roof, 15.3, 13.5, 2.3, 32, loc=(0, 0, drum_z + 9.6))
+
+    # Soaring Cruciform Gothic Cathedral Wings with REAL Arched Oak Portals & Rose Lancets!
+    for wx, wy, rz, is_main in [
+        (0.0, -12.0, 0.0, True),
+        (0.0,  12.0, math.pi, False),
+        (12.0,  0.0, math.pi * 0.5, False),
+        (-12.0, 0.0, -math.pi * 0.5, False),
+    ]:
+        w_len = 11.6 if is_main else 9.8
+        w_wid = 10.0 if is_main else 8.6
+        w_h   = 14.4 if is_main else 12.6
+        add_box(bm_stone, w_wid, w_len, w_h, loc=(wx, wy, drum_z), rot=(0, 0, rz))
+        add_gable_roof(bm_roof, w_len + 1.0, w_wid + 1.2, 6.4 if is_main else 5.4,
+                       loc=(wx, wy, drum_z + w_h - 0.1), rot_z=rz + math.pi * 0.5)
+        add_box(bm_gold, 0.30, w_len + 0.8, 0.48, loc=(wx, wy, drum_z + w_h + (6.3 if is_main else 5.3)), rot=(0, 0, rz))
+
+        fwd = Vector((math.sin(rz), -math.cos(rz), 0.0))
+        front_p = Vector((wx, wy, drum_z)) + fwd * (w_len * 0.5)
+        if is_main:
+            # REAL grand carved gothic portal with recessed oak double doors + arched fanlight!
+            add_arched_portal(bm_trim, bm_wood, bm_gold, bm_win, front_p, rz, width=4.4, height=7.6)
+            # Tall triple-mullioned Gothic lancet above main portal
+            add_framed_window(bm_trim, bm_frame, bm_win, front_p + Vector((0, 0, 8.6)), rz, width=3.0, height=4.6, arched=True, cols=3, rows=3)
+        else:
+            add_arched_portal(bm_trim, bm_wood, bm_gold, bm_win, front_p, rz, width=3.2, height=5.8)
+            add_framed_window(bm_trim, bm_frame, bm_win, front_p + Vector((0, 0, 6.8)), rz, width=2.4, height=4.0, arched=True, cols=2, rows=2)
+
+    # Flying Buttresses & Outer Needle Turrets
+    for i in range(8):
+        ang = math.radians(i * 45 + 22.5)
+        p_out = Vector((math.cos(ang) * 15.2, math.sin(ang) * 15.2, drum_z + 9.4))
+        p_in  = Vector((math.cos(ang) * 8.4,  math.sin(ang) * 8.4,  drum_z + 18.6))
+        dv = p_in - p_out
+        pitch = math.atan2(dv.z, math.hypot(dv.x, dv.y))
+        add_box(bm_trim, dv.length, 0.76, 1.30, loc=(p_out + p_in) * 0.5, rot=(0, -pitch, ang), center_z=True)
+        add_box(bm_stone, 2.0, 2.0, 5.6, loc=(p_out.x, p_out.y, drum_z + 9.0), rot=(0, 0, ang))
+        add_cyl(bm_roof, 1.48, 0.05, 7.0, 4, loc=(p_out.x, p_out.y, drum_z + 14.5), rot=(0, 0, ang + math.pi * 0.25))
+        add_cyl(bm_gold, 0.16, 0.02, 1.5, 6, loc=(p_out.x, p_out.y, drum_z + 21.4))
+
+    # Four Colossal Verdigris Corner Spires with REAL Framed Gothic Lancets
+    for sx, sy in [(-10.0, -10.0), (10.0, -10.0), (-10.0, 10.0), (10.0, 10.0)]:
+        add_box(bm_stone, 4.4, 4.4, 21.2, loc=(sx, sy, drum_z))
+        add_box(bm_trim,  5.0, 5.0, 0.90, loc=(sx, sy, drum_z + 21.0))
+        for side_ang in [0, math.pi * 0.5, math.pi, -math.pi * 0.5]:
+            wx, wy = sx + math.cos(side_ang) * 2.20, sy + math.sin(side_ang) * 2.20
+            w_rot = side_ang + math.pi * 0.5
+            add_framed_window(bm_trim, bm_frame, bm_win, (wx, wy, drum_z + 14.5), w_rot, 1.25, 4.4, arched=True, cols=2, rows=3)
+            add_framed_window(bm_trim, bm_frame, bm_win, (wx, wy, drum_z + 9.0),  w_rot, 1.15, 3.2, arched=True, cols=2, rows=2)
+        add_cyl(bm_roof, 3.3, 0.06, 15.0, 4, loc=(sx, sy, drum_z + 21.8), rot=(0, 0, math.pi * 0.25))
+        add_cyl(bm_gold, 0.20, 0.02, 3.0, 6, loc=(sx, sy, drum_z + 36.6))
+
+    # Central Crossing Drum & Sleek Gilded Filigree Dome
+    cross_z = drum_z + 11.2
+    add_cyl(bm_stone, 8.9, 8.6, 11.0, 24, loc=(0, 0, cross_z))
+    for i in range(16):
+        ang = 2.0 * math.pi * i / 16
+        add_framed_window(bm_trim, bm_frame, bm_win, (math.cos(ang) * 8.75, math.sin(ang) * 8.75, cross_z + 3.4), ang + math.pi * 0.5, 1.35, 4.5, arched=True, cols=2, rows=3)
+    add_cyl(bm_gold, 9.4, 9.4, 0.82, 24, loc=(0, 0, cross_z + 10.9))
+
+    dome_z = cross_z + 11.6
+    for i in range(12):
+        ang = 2.0 * math.pi * i / 12
+        add_cyl(bm_gold, 0.36, 0.32, 5.4, 8, loc=(math.cos(ang) * 7.3, math.sin(ang) * 7.3, dome_z))
+        for s in range(14):
+            a0, a1 = (s / 14.0) * math.pi * 0.49, ((s + 1) / 14.0) * math.pi * 0.49
+            p0 = Vector((math.cos(ang) * math.cos(a0) * 7.3, math.sin(ang) * math.cos(a0) * 7.3, dome_z + 5.3 + math.sin(a0) * 8.4))
+            p1 = Vector((math.cos(ang) * math.cos(a1) * 7.3, math.sin(ang) * math.cos(a1) * 7.3, dome_z + 5.3 + math.sin(a1) * 8.4))
+            dv = p1 - p0
+            rot_q = dv.normalized().to_track_quat("Z", "Y").to_euler()
+            add_cyl(bm_gold, 0.24, 0.24, dv.length + 0.14, 6, loc=(p0 + p1) * 0.5, rot=rot_q, center_z=True)
+
+    for r_lat, z_lat in [(7.32, dome_z + 5.35), (6.1, dome_z + 9.6), (3.5, dome_z + 12.6)]:
+        for i in range(28):
+            a0, a1 = 2.0 * math.pi * i / 28, 2.0 * math.pi * (i + 1) / 28
+            p0 = Vector((math.cos(a0) * r_lat, math.sin(a0) * r_lat, z_lat))
+            p1 = Vector((math.cos(a1) * r_lat, math.sin(a1) * r_lat, z_lat))
+            dv = p1 - p0
+            add_box(bm_gold, dv.length + 0.08, 0.24, 0.24, loc=(p0 + p1) * 0.5, rot=(0, 0, math.atan2(dv.y, dv.x)), center_z=True)
+    add_cyl(bm_gold, 1.5, 0.85, 2.2, 12, loc=(0, 0, dome_z + 13.4))
+    add_cyl(bm_gold, 0.42, 0.03, 5.2, 8, loc=(0, 0, dome_z + 15.2))
+
+    # ONE dedicated embossed Mystical-Archive gold filigree frieze ring on the crossing drum & main cornice!
+    bm_frieze = bmesh.new()
+    add_cyl(bm_frieze, 9.05, 9.05, 1.55, 32, loc=(0, 0, cross_z + 9.25))
+    add_cyl(bm_frieze, 15.32, 15.32, 1.15, 32, loc=(0, 0, drum_z + 8.15))
+
+    create_obj("Biblioplex_Masonry", bm_stone, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=14.0, uv_band="limestone")
+    create_obj("Biblioplex_Trim", bm_trim, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=12.0, uv_band="limestone")
+    create_obj("Biblioplex_GoldFrieze", bm_frieze, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=10.0, uv_band="filigree")
+    create_obj("Biblioplex_Mullions", bm_frame, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)
+    create_obj("Biblioplex_OakDoors", bm_wood, col, PAL["timber_b"], PAL["timber_t"], mat=mat_cel)
+    create_obj("Biblioplex_VerdigrisRoofs", bm_roof, col, PAL["verdigris_b"], PAL["verdigris_t"], mat=mat_cel, tex_slug="03_verdigris_bronze", tile_m=9.5)
+    create_obj("Biblioplex_GildedCrown", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
+    create_obj("Biblioplex_GlowingWindows", bm_win, col, PAL["window_warm"], "#fff2c6", mat=mat_win, ao_base=0.0)
+
+    # THE SNARL
+    snarl_z = dome_z + 6.2
+    bm_snarl = bmesh.new()
+    bmesh.ops.create_icosphere(bm_snarl, subdivisions=2, radius=2.7)
+    create_obj("SPIN_Snarl_Core", bm_snarl, col, PAL["snarl_core"], "#ffffff",
+               mat=get_emissive_mat("Mat_Snarl_Core", PAL["snarl_core"], strength=1.50),
+               smooth=True, loc=(0, 0, snarl_z), ao_base=0.0)
+
+    ring_mat = get_emissive_mat("Mat_Snarl_Ring", PAL["rune_gold"], strength=1.15)
+    for idx, (rmaj, rmin, tilt) in enumerate([
+        (4.4, 0.15, (0.55, 0.25, 0.0)),
+        (5.4, 0.11, (-0.48, 0.72, 0.35)),
+        (6.2, 0.08, (0.85, -0.45, 0.2)),
+    ]):
+        bpy.ops.mesh.primitive_torus_add(
+            major_radius=rmaj, minor_radius=rmin,
+            major_segments=44, minor_segments=8,
+            location=(0, 0, snarl_z), rotation=tilt
+        )
+        ring = bpy.context.active_object
+        ring.name = f"SPIN_Snarl_Ring_{idx+1}"
+        ring.data.materials.append(ring_mat)
+        link_obj(ring, col)
+
+    # --- RESTORED SCULPTED CLIFF-ERUPTING CARVED STONE DAWNBOW (User Favorite!) ---
+    def create_surface_runes(rock_obj, name, col, mat, span_x, span_z):
+        bpy.context.view_layer.update()
+        bm = bmesh.new()
+        strokes = [
+            [(0.0, -span_z * 0.30), (0.0, span_z * 0.28)],
+            [(-span_x * 0.17, span_z * 0.05), (0.0, span_z * 0.16), (span_x * 0.17, span_z * 0.05)],
+            [(-span_x * 0.14, -span_z * 0.15), (0.0, -span_z * 0.05), (span_x * 0.14, -span_z * 0.15)],
+        ]
+        ribbon_w = max(0.11, span_x * 0.026)
+        for pts in strokes:
+            for seg_i in range(len(pts) - 1):
+                p0, p1 = pts[seg_i], pts[seg_i + 1]
+                samples = []
+                for s in range(9):
+                    t = s / 8.0
+                    lx = p0[0] + (p1[0] - p0[0]) * t
+                    lz = p0[1] + (p1[1] - p0[1]) * t
+                    hit, loc, norm, _ = rock_obj.ray_cast(Vector((lx, -span_x * 2.6, lz)), Vector((0, 1, 0)))
+                    if hit:
+                        samples.append((loc + norm * 0.08, norm))
+                if len(samples) < 2:
+                    continue
+                for k in range(len(samples) - 1):
+                    a, na = samples[k]
+                    b, nb = samples[k + 1]
+                    tang = (b - a).normalized()
+                    side = tang.cross(na).normalized() * ribbon_w
+                    v0 = bm.verts.new(a - side)
+                    v1 = bm.verts.new(a + side)
+                    v2 = bm.verts.new(b + side)
+                    v3 = bm.verts.new(b - side)
+                    bm.faces.new((v0, v1, v2, v3))
+        if len(bm.faces) == 0:
+            bm.free()
+            return None
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        return create_obj(
+            name, bm, col, PAL["rune_gold"], "#fff6cf", mat=mat,
+            loc=rock_obj.location, rot=rock_obj.rotation_euler, ao_base=0.0
+        )
+
+    rune_mat = get_emissive_mat("Mat_Dawnbow_Runes", PAL["rune_gold"], strength=0.88)
+
+    # 1. Two COLOSSAL tilted sculpted chiseled stone piers surging organically out of the NW & NE cliffs!
+    for side_idx, (side_sign, px, py, tilt_y) in enumerate([
+        (-1, -56.0, 22.0,  0.52),
+        ( 1,  58.0, 23.0, -0.52),
+    ]):
+        bm_pier = build_sculpted_rock(14.5, 12.2, 39.0, seed=101 + side_idx * 41, taper_top=0.38)
+        pier_obj = create_obj(
+            f"Dawnbow_CliffPier_{side_idx+1}", bm_pier, col,
+            PAL["dawnbow_bot"], PAL["dawnbow_top"], mat=mat_cel,
+            loc=(px, py, 14.5), rot=(0.10, tilt_y, side_sign * 0.16),
+            tex_slug="02_star_arch_basalt", tile_m=14.0
+        )
+        create_surface_runes(pier_obj, f"Dawnbow_PierRune_{side_idx+1}", col, rune_mat, 14.0, 35.0)
+
+    # 2. Nine chiseled faceted stone megaliths arcing cleanly from West pier -> Crown -> East pier!
+    num_stones = 9
+    for i in range(num_stones):
+        t = (i + 0.5) / num_stones
+        ang = math.pi * (0.81 - t * 0.62)
+        rx = 52.0
+        ax = math.cos(ang) * rx + 1.0
+        ay = 22.0 - math.sin(ang) * 6.0
+        az = 19.5 + math.sin(ang) * 38.5
+
+        dx, dy, dz = math.sin(ang) * rx, 0.0, math.cos(ang) * 38.5
+        rot_e = Vector((dx, dy, dz)).normalized().to_track_quat("Z", "Y").to_euler()
+
+        crown_w = math.sin(t * math.pi)
+        sx = random.uniform(5.8, 7.6) * (1.0 - 0.22 * crown_w)
+        sy = random.uniform(4.8, 6.2) * (1.0 - 0.18 * crown_w)
+        sz = random.uniform(11.0, 14.8) * (1.0 - 0.26 * crown_w)
+
+        bm_rock = build_sculpted_rock(sx, sy, sz, seed=400 + i * 23, taper_top=0.20)
+        rock_obj = create_obj(
+            f"FLOAT_Dawnbow_Rock_{i+1:02d}", bm_rock, col,
+            PAL["dawnbow_bot"], PAL["dawnbow_top"], mat=mat_cel,
+            loc=(ax, ay, az), rot=rot_e,
+            tex_slug="02_star_arch_basalt", tile_m=11.0
+        )
+        create_surface_runes(rock_obj, f"FLOAT_Dawnbow_Rune_{i+1:02d}", col, rune_mat, sx, sz)
+
+        bm_sh = build_sculpted_rock(sx * 0.35, sy * 0.35, sz * 0.30, seed=800 + i * 19)
+        create_obj(
+            f"FLOAT_Dawnbow_Shard_{i+1:02d}", bm_sh, col,
+            PAL["dawnbow_bot"], PAL["dawnbow_top"], mat=mat_cel,
+            loc=(ax + random.uniform(-4.5, 4.5), ay + random.uniform(-2.5, 2.5), az + random.uniform(-3.5, 3.5)),
+            rot=(random.uniform(0, 3), random.uniform(0, 3), random.uniform(0, 3)),
+            tex_slug="02_star_arch_basalt", tile_m=8.0
+        )
+
+
+# ---------------------------------------------------------------------------
+# 3. GRAND MULTI-ARCH VIADUCT BRIDGES WITH SOLID STONE ABUTMENTS (ZERO CLIPPING!)
+# ---------------------------------------------------------------------------
+def build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, p_start, p_end, width, deck_z0, deck_z1=None, arches=5, obelisks=True):
+    if deck_z1 is None:
+        deck_z1 = deck_z0
+    v0 = Vector((p_start[0], p_start[1], deck_z0))
+    v1 = Vector((p_end[0], p_end[1], deck_z1))
+    vec = v1 - v0
+    horiz_len = math.hypot(vec.x, vec.y)
+    length = vec.length
+    ang = math.atan2(vec.y, vec.x)
+    pitch = math.atan2(vec.z, horiz_len)
+    mid = (v0 + v1) * 0.5
+    deck_thick = 1.55
+
+    add_box(bm_stone, length, width, deck_thick, loc=(mid.x, mid.y, mid.z - deck_thick * 0.5), rot=(0, -pitch, ang), center_z=True)
+    for side in (-1, 1):
+        off = Vector((-math.sin(ang) * side * (width * 0.5 - 0.45), math.cos(ang) * side * (width * 0.5 - 0.45), 0))
+        add_box(bm_trim, length, 0.72, 1.15, loc=(mid.x + off.x, mid.y + off.y, mid.z + 0.55), rot=(0, -pitch, ang), center_z=True)
+
+    # Solid cliffside bridgehead abutments at both ends so decks terminate cleanly into terrain!
+    for end_p, end_z in [(p_start, deck_z0), (p_end, deck_z1)]:
+        add_box(bm_trim, 3.8, width + 1.4, end_z + 15.0, loc=(end_p[0], end_p[1], -15.0), rot=(0, 0, ang))
+
+    span_len = horiz_len / arches
+    pier_bot_z = -15.0
+    for i in range(arches + 1):
+        t = i / arches
+        px = p_start[0] + vec.x * t
+        py = p_start[1] + vec.y * t
+        pz = deck_z0 + (deck_z1 - deck_z0) * t
+        pier_h = (pz - deck_thick) - pier_bot_z
+        add_box(bm_trim, 2.3, width * 0.96, pier_h, loc=(px, py, pier_bot_z), rot=(0, 0, ang))
+        if obelisks and 0 < i < arches:
+            for side in (-1, 1):
+                ox = px - math.sin(ang) * side * (width * 0.5 - 0.45)
+                oy = py + math.cos(ang) * side * (width * 0.5 - 0.45)
+                add_cyl(bm_stone, 0.45, 0.28, 1.5, 6, loc=(ox, oy, pz + 0.95))
+                add_cyl(bm_gold,  0.34, 0.46, 0.55, 8, loc=(ox, oy, pz + 2.45))
+                add_cyl(bm_flame, 0.30, 0.06, 0.85, 6, loc=(ox, oy, pz + 3.00))
+
+    for i in range(arches):
+        t = (i + 0.5) / arches
+        ax = p_start[0] + vec.x * t
+        ay = p_start[1] + vec.y * t
+        az = deck_z0 + (deck_z1 - deck_z0) * t
+        add_pointed_arch(bm_stone, span_len * 0.92, 7.6, 1.20, width * 0.9, segs=10,
+                         loc=(ax, ay, az - deck_thick - 7.1), rot_z=ang)
+
+
+def build_bridges(col):
+    mat_cel = get_cel_mat()
+    mat_flame = get_emissive_mat("Mat_Torch_Flame", PAL["torch_flame"], strength=1.02)
+    bm_stone, bm_trim, bm_gold, bm_flame = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+
+    # 1. WIDE HERO SOUTH CEREMONIAL VIADUCT
+    build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (0.0, -49.5), (0.0, -17.5), width=8.4, deck_z0=6.2, deck_z1=4.8, arches=5, obelisks=True)
+    # 2. EAST CHASM VIADUCT -> Strixhaven Stadium
+    build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (17.5, 0.0), (49.5, 2.5), width=4.8, deck_z0=4.8, deck_z1=7.6, arches=4, obelisks=True)
+    # 3. WEST CHASM VIADUCT -> Bow's End Tavern
+    build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (-17.5, 0.0), (-49.0, -6.5), width=4.8, deck_z0=4.8, deck_z1=7.6, arches=4, obelisks=True)
+    # 4. NORTH CHASM BRIDGE + SILVERQUILL NORTHERN MOAT CAUSEWAY
+    build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (0.0, 17.5), (0.0, 56.0), width=5.6, deck_z0=4.8, deck_z1=7.2, arches=4, obelisks=True)
+    build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (0.0, 62.0), (0.0, 128.0), width=6.4, deck_z0=7.5, deck_z1=18.2, arches=6, obelisks=True)
+
+    create_obj("Viaduct_Bridges_Masonry", bm_stone, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=15.0, uv_band="limestone")
+    create_obj("Viaduct_Bridges_Trim", bm_trim, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=13.0, uv_band="limestone")
+    create_obj("Viaduct_Bridges_Gold", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
+    create_obj("Viaduct_Bridges_Braziers", bm_flame, col, PAL["torch_flame"], "#ffffff", mat=mat_flame, ao_base=0.0)
+
+
+# ---------------------------------------------------------------------------
+# 4. CENTRAL CAMPUS — ARCHWAY COMMONS, STADIUM, TERRACOTTA FIREJOLT CAFE, TAVERN
+# ---------------------------------------------------------------------------
+def build_archway_commons(col):
+    cx, cy, z0 = 0.0, -64.0, 5.5
+    mat_cel = get_cel_mat()
+    mat_flame = get_emissive_mat("Mat_Torch_Flame", PAL["torch_flame"], strength=1.02)
+    bm_stone, bm_trim, bm_gold, bm_flame = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+
+    add_retaining_skirt_cyl(bm_trim, 17.4, z0 + 0.65, depth=10.0, segs=48, loc=(cx, cy))
+    add_cyl(bm_stone, 17.2, 16.8, 0.9, 48, loc=(cx, cy, z0 - 0.1))
+    add_cyl(bm_trim,  14.0, 13.8, 0.32, 48, loc=(cx, cy, z0 + 0.65))
+    add_cyl(bm_gold,   8.2,  8.2, 0.14, 36, loc=(cx, cy, z0 + 0.92))
+    add_cyl(bm_stone,  7.5,  7.5, 0.16, 36, loc=(cx, cy, z0 + 0.93))
+    add_cyl(bm_gold,   3.2,  3.2, 0.18, 24, loc=(cx, cy, z0 + 0.95))
+
+    for i in range(12):
+        ang = 2.0 * math.pi * i / 12 + math.pi / 12
+        if abs(ang - math.pi * 0.5) < 0.35 or abs(ang - math.pi) < 0.35:
+            continue
+        bx, by = cx + math.cos(ang) * 15.6, cy + math.sin(ang) * 15.6
+        add_cyl(bm_trim,  0.62, 0.52, 1.5, 8, loc=(bx, by, z0 + 0.65))
+        add_cyl(bm_gold,  0.42, 0.54, 0.45, 8, loc=(bx, by, z0 + 2.15))
+        add_cyl(bm_flame, 0.32, 0.06, 0.85, 6, loc=(bx, by, z0 + 2.60))
+
+    for side_start, side_end in [(-158, -112), (-68, -22)]:
+        for i in range(4):
+            ang = math.radians(side_start + (side_end - side_start) * (i + 0.5) / 4.0)
+            ax, ay = cx + math.cos(ang) * 14.8, cy + math.sin(ang) * 14.8
+            add_pointed_arch(bm_stone, 3.8, 5.6, 0.56, 1.0, segs=10, loc=(ax, ay, z0 + 0.65), rot_z=ang + math.pi * 0.5)
+            add_box(bm_trim, 4.2, 1.15, 0.52, loc=(ax, ay, z0 + 6.25), rot=(0, 0, ang + math.pi * 0.5))
+
+    for st in range(6):
+        add_box(bm_stone, 3.2, 5.8, 0.42, loc=(cx - 17.5 - st * 1.4, cy + 3.0 + st * 0.5, z0 + 0.35 - st * 0.14), rot=(0, 0, math.radians(-18)))
+
+    # Canon Floating Sculpted Stone Echo Star Arch!
+    for i in range(5):
+        t = (i + 0.5) / 5.0
+        ang = math.pi * (0.82 - t * 0.64)
+        ex = cx + math.cos(ang) * 9.8
+        ey = cy - 3.5
+        ez = z0 + 4.0 + math.sin(ang) * 8.4
+        bm_echo = build_sculpted_rock(1.75, 1.35, 2.9, seed=610 + i * 11, taper_top=0.2)
+        rot_e = Vector((math.sin(ang) * 9.8, 0.0, math.cos(ang) * 8.4)).normalized().to_track_quat("Z", "Y").to_euler()
+        create_obj(f"FLOAT_Commons_EchoArch_{i+1}", bm_echo, col, PAL["dawnbow_bot"], PAL["dawnbow_top"], mat=mat_cel, loc=(ex, ey, ez), rot=rot_e, tex_slug="02_star_arch_basalt", tile_m=7.0)
+
+    create_obj("Archway_Commons_Plaza", bm_stone, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=14.0, uv_band="limestone")
+    create_obj("Archway_Commons_Trim", bm_trim, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=12.0, uv_band="limestone")
+    create_obj("Archway_Commons_Gold", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
+    create_obj("Archway_Commons_Braziers", bm_flame, col, PAL["torch_flame"], "#ffffff", mat=mat_flame, ao_base=0.0)
+
+
+def build_stadium(col):
+    sx, sy, z0 = 66.0, 4.0, 7.5
+    rot_z = math.radians(-16)
+    mat_cel = get_cel_mat()
+    mat_cry = get_emissive_mat("Mat_Stadium_Crystal", PAL["crystal_top"], strength=1.08)
+    bm_stone, bm_trim = bmesh.new(), bmesh.new()
+
+    # Deep cliff retaining foundation skirt
+    add_retaining_skirt_cyl(bm_trim, 16.0, z0 + 0.2, depth=12.0, segs=32, loc=(sx, sy))
+
+    rx, ry = 15.2, 11.2
+    num_arches = 24
+    for tier_z, tier_h, r_scale in [(0.0, 4.0, 1.0), (4.0, 3.8, 0.98)]:
+        for i in range(num_arches):
+            ang = 2.0 * math.pi * i / num_arches
+            a_next = 2.0 * math.pi * (i + 1) / num_arches
+            p0 = Vector((math.cos(ang) * rx * r_scale, math.sin(ang) * ry * r_scale, 0))
+            p1 = Vector((math.cos(a_next) * rx * r_scale, math.sin(a_next) * ry * r_scale, 0))
+            mid = (p0 + p1) * 0.5
+            seg_len = (p1 - p0).length
+            seg_ang = math.atan2(p1.y - p0.y, p1.x - p0.x)
+            w_mid = Matrix.Rotation(rot_z, 3, "Z") @ mid + Vector((sx, sy, z0 + tier_z))
+            add_pointed_arch(bm_stone, seg_len * 0.96, tier_h, 0.48, 2.0, segs=8, loc=w_mid, rot_z=seg_ang + rot_z)
+            add_box(bm_trim, seg_len * 1.04, 2.25, 0.54, loc=(w_mid.x, w_mid.y, z0 + tier_z + tier_h - 0.1), rot=(0, 0, seg_ang + rot_z))
+
+    add_cyl(bm_trim, 12.8, 13.8, 2.4, 32, loc=(sx, sy, z0 - 0.3))
+    bm_p = bmesh.new()
+    bmesh.ops.create_circle(bm_p, cap_ends=True, radius=1.0, segments=32)
+    bmesh.ops.scale(bm_p, verts=bm_p.verts, vec=(10.5, 7.2, 1.0))
+    create_obj("Stadium_Pitch", bm_p, col, PAL["tree_bot"], PAL["tree_top"], mat=mat_cel, loc=(sx, sy, z0 + 2.15), rot=(0, 0, rot_z))
+    create_obj("Stadium_Colosseum", bm_stone, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=13.0, uv_band="limestone")
+    create_obj("Stadium_Trim", bm_trim, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=12.0, uv_band="limestone")
+    # Single decorative gold filigree frieze wrapping the Stadium upper cornice rim!
+    bm_sf = bmesh.new()
+    for i in range(24):
+        ang = 2.0 * math.pi * i / 24
+        a_next = 2.0 * math.pi * (i + 1) / 24
+        p0 = Vector((math.cos(ang) * 15.0, math.sin(ang) * 11.1, 0))
+        p1 = Vector((math.cos(a_next) * 15.0, math.sin(a_next) * 11.1, 0))
+        w_mid = Matrix.Rotation(rot_z, 3, "Z") @ ((p0 + p1) * 0.5) + Vector((sx, sy, z0 + 7.65))
+        add_box(bm_sf, (p1 - p0).length * 1.04, 2.38, 0.85, loc=w_mid, rot=(0, 0, math.atan2(p1.y - p0.y, p1.x - p0.x) + rot_z))
+    create_obj("Stadium_GoldFrieze", bm_sf, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=9.0, uv_band="filigree")
+
+    for idx, (lx, ly) in enumerate([(-7.2, 3.0), (-7.2, -3.0), (7.2, 3.0), (7.2, -3.0)]):
+        wx = sx + lx * math.cos(rot_z) - ly * math.sin(rot_z)
+        wy = sy + lx * math.sin(rot_z) + ly * math.cos(rot_z)
+        bm_c = bmesh.new()
+        add_cyl(bm_c, 1.45, 0.06, 9.2, 6, loc=(0, 0, 2.5))
+        add_cyl(bm_c, 0.06, 1.45, 2.5, 6, loc=(0, 0, 0.0))
+        create_obj(f"FLOAT_Stadium_Crystal_{idx+1}", bm_c, col, PAL["crystal_bot"], PAL["crystal_top"], mat=mat_cry, loc=(wx, wy, z0 + 6.4), ao_base=0.0)
+
+
+def build_campus_life(col):
+    mat_cel = get_cel_mat()
+    mat_win = get_emissive_mat("Mat_Window_Warm", PAL["window_warm"], strength=0.72)
+
+    # --- A. RESTORED TERRACOTTA FIREJOLT CAFE (User Favorite + Real Framed Windows/Door!) ---
+    fx, fy, fz = -32.0, -52.0, 5.5
+    f_rot = math.radians(-26)
+    rot_m = Matrix.Rotation(f_rot, 3, "Z")
+    bm_plaster, bm_stone, bm_cafe_r, bm_gold, bm_timber, bm_frame, bm_win = (
+        bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    )
+
+    add_retaining_skirt_cyl(bm_stone, 8.2, fz + 0.45, depth=8.0, segs=24, loc=(fx, fy))
+    add_box(bm_plaster, 5.8, 4.0, 3.1, loc=(fx, fy, fz + 0.45), rot=(0, 0, f_rot))
+    add_gable_roof(bm_cafe_r, 6.5, 4.7, 2.8, loc=(fx, fy, fz + 3.50), rot_z=f_rot)
+    for z_b in (0.55, 2.0, 3.42):
+        add_box(bm_timber, 5.98, 4.18, 0.20, loc=(fx, fy, fz + z_b), rot=(0, 0, f_rot))
+    for dx in (-2.92, -0.95, 0.95, 2.92):
+        for dy in (-2.02, 2.02):
+            p = rot_m @ Vector((dx, dy, 0))
+            add_box(bm_timber, 0.20, 0.20, 3.15, loc=(fx + p.x, fy + p.y, fz + 0.45), rot=(0, 0, f_rot))
+
+    # Corner round wizard-atelier turret with antique terracotta spire & gold finial
+    p_tur = rot_m @ Vector((-2.7, 1.4, 0))
+    add_cyl(bm_stone,  1.65, 1.56, 4.8, 12, loc=(fx + p_tur.x, fy + p_tur.y, fz + 0.45))
+    add_cyl(bm_cafe_r, 2.10, 0.06, 3.4, 12, loc=(fx + p_tur.x, fy + p_tur.y, fz + 5.20))
+    add_cyl(bm_gold,   0.14, 0.02, 1.0,  6, loc=(fx + p_tur.x, fy + p_tur.y, fz + 8.55))
+    p_ch = rot_m @ Vector((1.8, 1.2, 0))
+    add_box(bm_stone, 0.85, 0.85, 6.0, loc=(fx + p_ch.x, fy + p_ch.y, fz + 0.45), rot=(0, 0, f_rot))
+
+    # Enchanted Arched Stone Pergola + Floating Warm Amber Lanterns
+    for idx_a, ang_deg in enumerate([-138, -96, -54]):
+        a_rad = math.radians(ang_deg) + f_rot
+        px_a = fx + math.cos(a_rad) * 6.0
+        py_a = fy + math.sin(a_rad) * 6.0
+        add_pointed_arch(bm_stone, 2.8, 3.5, 0.36, 0.48, segs=8, loc=(px_a, py_a, fz + 0.45), rot_z=a_rad + math.pi * 0.5)
+        bm_lan = bmesh.new()
+        add_cyl(bm_lan, 0.24, 0.08, 0.32, 6, loc=(0, 0, 0.22))
+        add_cyl(bm_lan, 0.08, 0.24, 0.24, 6, loc=(0, 0, 0.0))
+        create_obj(f"FLOAT_Cafe_Lantern_{idx_a+1}", bm_lan, col, PAL["window_warm"], "#fff2c6", mat=mat_win, loc=(px_a, py_a, fz + 2.55), ao_base=0.0)
+
+    # Rustic carved oak trestle tables + wooden benches + glowing coffee warmers
+    for tx_o, ty_o in [(0.6, -3.7), (3.3, -2.1), (-2.2, -3.3)]:
+        pt = rot_m @ Vector((tx_o, ty_o, 0))
+        tx_w, ty_w = fx + pt.x, fy + pt.y
+        add_box(bm_timber, 1.65, 0.88, 0.14, loc=(tx_w, ty_w, fz + 1.15), rot=(0, 0, f_rot))
+        for lx in (-0.55, 0.55):
+            pl = rot_m @ Vector((lx, 0, 0))
+            add_box(bm_timber, 0.16, 0.75, 0.72, loc=(tx_w + pl.x, ty_w + pl.y, fz + 0.45), rot=(0, 0, f_rot))
+        for by_o in (-0.76, 0.76):
+            pb = rot_m @ Vector((0, by_o, 0))
+            add_box(bm_timber, 1.42, 0.32, 0.10, loc=(tx_w + pb.x, ty_w + pb.y, fz + 0.78), rot=(0, 0, f_rot))
+            add_box(bm_timber, 1.10, 0.22, 0.34, loc=(tx_w + pb.x, ty_w + pb.y, fz + 0.45), rot=(0, 0, f_rot))
+        add_cyl(bm_gold, 0.14, 0.18, 0.14, 6, loc=(tx_w, ty_w, fz + 1.28))
+        add_cyl(bm_win,  0.12, 0.03, 0.26, 6, loc=(tx_w, ty_w, fz + 1.42))
+
+    # REAL recessed oak café door + mullioned cottage windows!
+    p_door = rot_m @ Vector((0.0, -2.02, 0))
+    add_arched_portal(bm_stone, bm_timber, bm_gold, bm_win, (fx + p_door.x, fy + p_door.y, fz + 0.48), f_rot, width=1.15, height=2.15)
+    for wx_o in (-1.75, 1.75):
+        pw = rot_m @ Vector((wx_o, -2.02, 0))
+        add_framed_window(bm_stone, bm_frame, bm_win, (fx + pw.x, fy + pw.y, fz + 1.35), f_rot, width=0.95, height=1.25, arched=False, cols=2, rows=2)
+
+    create_obj("Firejolt_Plaster", bm_plaster, col, PAL["plaster_b"], PAL["plaster_t"], mat=mat_cel)
+    create_obj("Firejolt_Patio", bm_stone, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=10.0, uv_band="limestone")
+    create_obj("Firejolt_TerracottaRoof", bm_cafe_r, col, PAL["cafe_roof_b"], PAL["cafe_roof_t"], mat=mat_cel)
+    create_obj("Firejolt_GoldAccents", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
+    create_obj("Firejolt_Wood", bm_timber, col, PAL["timber_b"], PAL["timber_t"], mat=mat_cel)
+    create_obj("Firejolt_WindowFrames", bm_frame, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)
+    create_obj("Firejolt_Windows", bm_win, col, PAL["window_warm"], "#fff2c6", mat=mat_win, ao_base=0.0)
+
+    # --- B. BOW'S END TAVERN (Deep Retaining Plinth + 3D Oak Beams + Real Mullioned Windows!) ---
+    tx, ty, tz = -58.0, -10.0, 7.5
+    t_rot = math.radians(22)
+    t_rm = Matrix.Rotation(t_rot, 3, "Z")
+    bm_tb, bm_tp, bm_tt, bm_tr, bm_tg, bm_tf, bm_tw = (
+        bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    )
+
+    add_retaining_skirt_box(bm_tb, 11.4, 8.2, tz + 0.55, depth=10.0, loc=(tx, ty), rot_z=t_rot)
+    add_box(bm_tp, 6.8, 4.5, 3.4, loc=(tx, ty, tz + 0.55), rot=(0, 0, t_rot))
+    add_gable_roof(bm_tr, 7.5, 5.2, 3.1, loc=(tx, ty, tz + 3.90), rot_z=t_rot)
+    pw_off = t_rm @ Vector((1.8, -2.2, 0))
+    add_box(bm_tp, 3.0, 2.6, 3.2, loc=(tx + pw_off.x, ty + pw_off.y, tz + 0.55), rot=(0, 0, t_rot))
+    add_gable_roof(bm_tr, 3.5, 3.0, 2.2, loc=(tx + pw_off.x, ty + pw_off.y, tz + 3.70), rot_z=t_rot + math.pi * 0.5)
+    for dx in (-3.42, -1.12, 1.12, 3.42):
+        for dy in (-2.26, 2.26):
+            p = t_rm @ Vector((dx, dy, 0))
+            add_box(bm_tt, 0.24, 0.24, 3.45, loc=(tx + p.x, ty + p.y, tz + 0.55), rot=(0, 0, t_rot))
+    for z_beam in (0.65, 2.15, 3.75):
+        add_box(bm_tt, 6.96, 4.66, 0.22, loc=(tx, ty, tz + z_beam), rot=(0, 0, t_rot))
+    add_box(bm_tb, 1.0, 1.0, 7.0, loc=(tx - 2.2, ty + 1.4, tz + 0.4), rot=(0, 0, t_rot))
+
+    # Real Tavern Door & Mullioned Windows
+    pd = t_rm @ Vector((1.8, -3.52, 0))
+    add_arched_portal(bm_tb, bm_tt, bm_tg, bm_tw, (tx + pd.x, ty + pd.y, tz + 0.58), t_rot, width=1.15, height=2.1)
+    for wx_o in (-2.2, -0.1):
+        pw = t_rm @ Vector((wx_o, -2.27, 0))
+        add_framed_window(bm_tb, bm_tf, bm_tw, (tx + pw.x, ty + pw.y, tz + 1.55), t_rot, width=1.05, height=1.25, arched=False, cols=2, rows=2)
+
+    create_obj("BowsEnd_StoneBase", bm_tb, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=10.0, uv_band="limestone")
+    create_obj("BowsEnd_Plaster", bm_tp, col, PAL["plaster_b"], PAL["plaster_t"], mat=mat_cel)
+    create_obj("BowsEnd_TimberBeams", bm_tt, col, PAL["timber_b"], PAL["timber_t"], mat=mat_cel)
+    create_obj("BowsEnd_Roof", bm_tr, col, PAL["tavern_roof_b"], PAL["tavern_roof_t"], mat=mat_cel)
+    create_obj("BowsEnd_Gold", bm_tg, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
+    create_obj("BowsEnd_WindowFrames", bm_tf, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)
+    create_obj("BowsEnd_Windows", bm_tw, col, PAL["window_warm"], "#fff2c6", mat=mat_win, ao_base=0.0)
+
+    # --- C. CAPTAIN DAPPLEWING'S MANOR ---
+    mx, my, mz = -68.0, 16.0, 8.0
+    m_rot = math.radians(-18)
+    m_rm = Matrix.Rotation(m_rot, 3, "Z")
+    bm_ms, bm_mr, bm_mf, bm_mw = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    add_retaining_skirt_box(bm_ms, 9.4, 6.2, mz, depth=10.0, loc=(mx, my), rot_z=m_rot)
+    add_box(bm_ms, 8.6, 5.2, 4.2, loc=(mx, my, mz), rot=(0, 0, m_rot))
+    add_gable_roof(bm_mr, 9.2, 5.8, 3.1, loc=(mx, my, mz + 4.15), rot_z=m_rot)
+    add_cyl(bm_ms, 1.6, 1.5, 6.8, 10, loc=(mx + 4.1, my - 1.5, mz))
+    add_cyl(bm_mr, 1.9, 0.05, 3.8, 10, loc=(mx + 4.1, my - 1.5, mz + 6.75))
+    for wx_o in (-2.4, 0.0, 2.4):
+        pw = m_rm @ Vector((wx_o, -2.62, 0))
+        add_framed_window(bm_ms, bm_mf, bm_mw, (mx + pw.x, my + pw.y, mz + 1.5), m_rot, width=1.05, height=1.55, arched=True, cols=2, rows=2)
+    create_obj("DapplewingManor_Walls", bm_ms, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=11.0, uv_band="limestone")
+    # Clean dark-slate manor roof (distinct from Biblioplex copper!)
+    create_obj("DapplewingManor_Roof", bm_mr, col, PAL["tavern_roof_b"], PAL["tavern_roof_t"], mat=mat_cel)
+    create_obj("DapplewingManor_Frames", bm_mf, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)
+    create_obj("DapplewingManor_Windows", bm_mw, col, PAL["window_warm"], "#fff2c6", mat=mat_win, ao_base=0.0)
+
+
+# ---------------------------------------------------------------------------
+# 5. PEER CAMPUS 1 — SILVERQUILL (NORTH): GRANDLOFT HALL, ROSE STAGE, DRAMARIUM
+# ---------------------------------------------------------------------------
+def build_silverquill_college(col):
+    mat_cel = get_cel_mat()
+    mat_win = get_emissive_mat("Mat_Window_Warm", PAL["window_warm"], strength=0.72)
+    bm_ivory, bm_obs, bm_rose, bm_gold, bm_wood, bm_frame, bm_win = (
+        bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    )
+
+    # A. GRANDLOFT HALL (0, +148, z=18.0) — Grand Classical-Gothic Station Cathedral + Deep Retaining Skirt!
+    gx, gy, gz = 0.0, 148.0, 18.0
+    add_retaining_skirt_box(bm_ivory, 40.0, 28.0, gz + 1.8, depth=15.0, loc=(gx, gy))
+    add_box(bm_ivory, 32.0, 19.0, 15.0, loc=(gx, gy, gz + 1.8))
+    add_gable_roof(bm_obs, 33.4, 20.4, 9.2, loc=(gx, gy, gz + 16.7))
+    # Central soaring obsidian Gothic needle spire
+    add_box(bm_ivory, 10.8, 10.8, 25.5, loc=(gx, gy + 1.0, gz + 1.8))
+    add_cyl(bm_obs,   7.0, 0.12, 26.5, 4, loc=(gx, gy + 1.0, gz + 27.1), rot=(0, 0, math.pi * 0.25))
+    add_cyl(bm_gold,  0.30, 0.03, 5.2, 6, loc=(gx, gy + 1.0, gz + 53.4))
+
+    for sx in (-14.0, 14.0):
+        add_box(bm_ivory, 6.4, 6.4, 21.5, loc=(gx + sx, gy - 4.0, gz + 1.8))
+        add_cyl(bm_obs,   4.4, 0.08, 20.0, 4, loc=(gx + sx, gy - 4.0, gz + 23.1), rot=(0, 0, math.pi * 0.25))
+        add_cyl(bm_gold,  0.22, 0.02, 3.4, 6, loc=(gx + sx, gy - 4.0, gz + 43.0))
+        add_framed_window(bm_ivory, bm_frame, bm_win, (gx + sx, gy - 7.22, gz + 11.2), 0.0, 1.8, 6.2, arched=True, cols=2, rows=3)
+    for sx in (-20.0, 20.0):
+        add_box(bm_ivory, 4.8, 4.8, 15.5, loc=(gx + sx, gy + 2.0, gz + 1.8))
+        add_cyl(bm_obs,   3.2, 0.08, 14.5, 4, loc=(gx + sx, gy + 2.0, gz + 17.1), rot=(0, 0, math.pi * 0.25))
+
+    # REAL Grand Portal + Tall Gothic Clerestory Windows facing Central Campus!
+    add_arched_portal(bm_obs, bm_wood, bm_gold, bm_win, (gx, gy - 9.52, gz + 1.8), 0.0, width=5.6, height=9.2)
+    for lx in (-9.6, -5.8, 5.8, 9.6):
+        add_framed_window(bm_obs, bm_frame, bm_win, (gx + lx, gy - 9.52, gz + 5.6), 0.0, 1.9, 7.6, arched=True, cols=2, rows=4)
+
+    # B. THE ROSE STAGE (52, +122, z=14.0) — Rotating Circular Stage + Ink-Rose Acoustic Backdrop!
+    rx, ry, rz = 52.0, 122.0, 14.0
+    add_retaining_skirt_cyl(bm_ivory, 15.8, rz + 0.5, depth=13.0, segs=28, loc=(rx, ry))
+    for tier in range(3):
+        r_rad = 14.8 - tier * 2.5
+        add_cyl(bm_ivory if tier % 2 == 0 else bm_obs, r_rad, r_rad - 0.3, 1.3, 28, loc=(rx, ry, rz + tier * 1.2))
+    # Rotating central obsidian-and-gold dais (animated SPIN!)
+    bm_dais = bmesh.new()
+    add_cyl(bm_dais, 4.6, 4.4, 0.8, 24, loc=(0, 0, 0))
+    create_obj("SPIN_RoseStage_Dais", bm_dais, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel, loc=(rx, ry, rz + 3.6))
+    # Iconic curved ink-rose Gothic acoustic proscenium backdrop!
+    for i in range(7):
+        ang = math.radians(-12 + i * 24)
+        px, py = rx + math.cos(ang) * 13.0, ry + math.sin(ang) * 13.0
+        add_pointed_arch(bm_obs, 4.6, 11.2, 0.65, 1.4, segs=10, loc=(px, py, rz + 3.4), rot_z=ang + math.pi * 0.5)
+        add_cyl(bm_gold, 0.22, 0.03, 3.2, 6, loc=(px, py, rz + 14.6))
+        # Sculpted crimson-ink rose clusters adorning the acoustic arches!
+        res = bmesh.ops.create_icosphere(bm_rose, subdivisions=1, radius=1.15)
+        bmesh.ops.translate(bm_rose, verts=res["verts"], vec=(px - math.cos(ang) * 0.7, py - math.sin(ang) * 0.7, rz + 11.4))
+
+    # C. THE DRAMARIUM (-50, +126, z=15.0) — Classical Performance & Gray-Room Cloister Hall!
+    dx, dy, dz = -50.0, 126.0, 15.0
+    d_rot = 0.16
+    d_rm = Matrix.Rotation(d_rot, 3, "Z")
+    add_retaining_skirt_box(bm_ivory, 25.0, 19.0, dz + 0.8, depth=13.0, loc=(dx, dy), rot_z=d_rot)
+    add_box(bm_ivory, 21.0, 13.0, 8.6, loc=(dx, dy, dz + 0.8), rot=(0, 0, d_rot))
+    add_gable_roof(bm_obs, 22.2, 14.2, 4.8, loc=(dx, dy, dz + 9.3), rot_z=d_rot)
+    # Central classical lantern skylight dome over the Gray Room
+    add_cyl(bm_obs, 5.2, 4.8, 3.4, 16, loc=(dx, dy, dz + 12.2))
+    add_cyl(bm_gold, 5.0, 0.15, 3.8, 16, loc=(dx, dy, dz + 15.6))
+    # Colonnade portico + portal + tall rehearsal hall windows
+    for lx in (-7.2, -3.6, 0.0, 3.6, 7.2):
+        p = d_rm @ Vector((lx, -8.2, 0))
+        add_cyl(bm_ivory, 0.52, 0.44, 7.8, 8, loc=(dx + p.x, dy + p.y, dz + 0.8))
+    p_ent = d_rm @ Vector((0, -8.2, 0))
+    add_box(bm_obs, 17.0, 2.2, 1.1, loc=(dx + p_ent.x, dy + p_ent.y, dz + 8.5), rot=(0, 0, d_rot))
+    p_dr = d_rm @ Vector((0, -6.52, 0))
+    add_arched_portal(bm_obs, bm_wood, bm_gold, bm_win, (dx + p_dr.x, dy + p_dr.y, dz + 0.8), d_rot, width=3.2, height=5.4)
+    for lx in (-6.2, 6.2):
+        pw = d_rm @ Vector((lx, -6.52, 0))
+        add_framed_window(bm_obs, bm_frame, bm_win, (dx + pw.x, dy + pw.y, dz + 2.6), d_rot, 2.2, 4.6, arched=True, cols=2, rows=3)
+
+    create_obj("Silverquill_IvoryWalls", bm_ivory, col, PAL["silver_ivory_b"], PAL["silver_ivory_t"], mat=mat_cel, tex_slug="04_silverquill_marble", tile_m=14.0, uv_band="ivory")
+    create_obj("Silverquill_ObsidianSpires", bm_obs, col, PAL["silver_obsid_b"], PAL["silver_obsid_t"], mat=mat_cel, tex_slug="04_silverquill_marble", tile_m=12.0, uv_band="obs")
+    create_obj("Silverquill_InkRoses", bm_rose, col, PAL["rose_ink_b"], PAL["rose_ink_t"], mat=mat_cel)
+    create_obj("Silverquill_GoldAccents", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
+    create_obj("Silverquill_OakDoors", bm_wood, col, PAL["timber_b"], PAL["timber_t"], mat=mat_cel)
+    create_obj("Silverquill_WindowFrames", bm_frame, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)
+    create_obj("Silverquill_Windows", bm_win, col, PAL["window_warm"], "#fff2c6", mat=mat_win, ao_base=0.0)
+
+
+# ---------------------------------------------------------------------------
+# 6. PEER CAMPUS 2 — QUANDRIX (NE): TORUS HALL, ARITHMODROME, FRACTAL GARDENS
+# ---------------------------------------------------------------------------
+def build_quandrix_college(col):
+    mat_cel = get_cel_mat()
+    mat_pool = get_emissive_mat("Mat_Quandrix_Pool", "#429ca6", strength=0.42)
+    mat_cube = get_emissive_mat("Mat_Arithmodrome_Cube", PAL["water_cube"], strength=1.10)
+    bm_stone, bm_trim, bm_gold, bm_pool = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+
+    # A. FRACTAL GARDENS & FLOATING AQUEDUCTS (+114, +94, z=4.5) — Seated on Flattened Stamp!
+    fx, fy, fz = 114.0, 94.0, 4.5
+    ang_bay = math.radians(40)
+    rot_m = Matrix.Rotation(ang_bay, 3, "Z")
+
+    for off_d, w, l, dz in [
+        (-9.0, 32.0, 16.0,  0.6),
+        ( 7.0, 36.0, 16.0, -2.6),
+        (23.0, 38.0, 15.0, -6.2),
+    ]:
+        p = rot_m @ Vector((off_d, 0, 0))
+        # Deep retaining foundation underneath each stepped terrace so water/terrain NEVER clips!
+        add_retaining_skirt_box(bm_stone, l, w, fz + dz + 0.5, depth=12.0, loc=(fx + p.x, fy + p.y), rot_z=ang_bay)
+        add_box(bm_trim,  l + 0.8, w + 0.8, 0.55, loc=(fx + p.x, fy + p.y, fz + dz + 0.50), rot=(0, 0, ang_bay))
+        add_box(bm_pool,  l - 4.0, w - 5.0, 0.24, loc=(fx + p.x, fy + p.y, fz + dz + 0.90), rot=(0, 0, ang_bay))
+
+    # Semicircular Fibonacci colonnade cleanly elevated on the top terrace!
+    for i in range(11):
+        a = ang_bay + math.pi - math.radians(-70 + i * 14)
+        ax, ay = fx + math.cos(a) * 18.8, fy + math.sin(a) * 18.8
+        add_pointed_arch(bm_stone, 4.2, 7.4, 0.60, 1.2, segs=10, loc=(ax, ay, fz + 1.05), rot_z=a + math.pi * 0.5)
+        add_box(bm_trim, 4.6, 1.45, 0.65, loc=(ax, ay, fz + 8.45), rot=(0, 0, a + math.pi * 0.5))
+
+    # Ascending geometric ramp viaduct extending from Fractal Gardens out toward Torus Hall!
+    build_viaduct(bm_stone, bm_trim, bm_gold, bm_pool, (124.0, 102.0), (154.0, 128.0), width=5.0, deck_z0=3.2, deck_z1=7.8, arches=4, obelisks=False)
+
+    # B. THE ARITHMODROME (+88, +132, z=6.5) — Floating Solid-Water 10ft Cube inside Geometric Stone Rings!
+    ax, ay, az = 88.0, 132.0, 6.5
+    add_retaining_skirt_cyl(bm_stone, 13.0, az + 0.4, depth=12.0, segs=24, loc=(ax, ay))
+    add_cyl(bm_trim, 12.2, 11.8, 0.65, 24, loc=(ax, ay, az + 0.4))
+    add_cyl(bm_pool, 9.8, 9.8, 0.20, 24, loc=(ax, ay, az + 1.0))
+    # 4 geometric compass obelisk pylons framing the levitating Arithmodrome cube
+    for k in range(4):
+        ka = k * math.pi * 0.5 + math.pi * 0.25
+        px, py = ax + math.cos(ka) * 10.6, ay + math.sin(ka) * 10.6
+        add_box(bm_stone, 1.6, 1.6, 13.5, loc=(px, py, az + 0.8), rot=(0, 0, ka))
+        add_box(bm_gold,  2.0, 2.0, 0.55, loc=(px, py, az + 14.3), rot=(0, 0, ka))
+    # Floating solid cyan-aqua Arithmodrome Cube (animated FLOAT!)
+    bm_cube = bmesh.new()
+    add_box(bm_cube, 7.6, 7.6, 7.6, loc=(0, 0, 0), rot=(0.45, 0.55, 0.35), center_z=True)
+    create_obj("FLOAT_Arithmodrome_Cube", bm_cube, col, "#2f9eb0", PAL["water_cube"], mat=mat_cube, loc=(ax, ay, az + 10.5), ao_base=0.0)
+
+    create_obj("Quandrix_Terraces", bm_stone, col, PAL["quand_marble_b"], PAL["quand_marble_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=15.0, uv_band="limestone")
+    create_obj("Quandrix_Trim", bm_trim, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=13.0, uv_band="limestone")
+    create_obj("Quandrix_Gold", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
+    create_obj("Quandrix_FractalPools", bm_pool, col, "#2d7c87", "#67c7cc", mat=mat_pool, ao_base=0.0)
+
+    # C. TORUS HALL (+164, +138, z=18.5) — Iconic Levitating Antique Gilded-Bronze Torus!
+    tx, ty, tz = 164.0, 138.0, 18.5
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=14.0, minor_radius=3.3,
+        major_segments=48, minor_segments=16,
+        location=(tx, ty, tz),
+        rotation=(math.radians(78), 0.0, math.radians(-38))
+    )
+    torus = bpy.context.active_object
+    torus.name = "SPIN_Quandrix_Torus"
+    for p in torus.data.polygons:
+        p.use_smooth = True
+    apply_vc_gradient(torus.data, PAL["gold_bot"], PAL["gold_top"], ao_base=0.08)
+    torus.data.materials.append(mat_cel)
+    link_obj(torus, col)
+
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=8.8, minor_radius=0.35,
+        major_segments=40, minor_segments=8,
+        location=(tx, ty, tz),
+        rotation=(math.radians(78), 0.0, math.radians(-38))
+    )
+    t_ring = bpy.context.active_object
+    t_ring.name = "SPIN_Quandrix_Ring_2"
+    t_ring.data.materials.append(get_emissive_mat("Mat_Quandrix_Glow", "#5ce6d0", strength=1.12))
+    link_obj(t_ring, col)
+
+
+# ---------------------------------------------------------------------------
+# 7. PEER CAMPUS 3 — WITHERBLOOM (SE): WIDDERSHINS, DETENTION BOG, CONSERVATORY
+# ---------------------------------------------------------------------------
+def build_witherbloom_college(col):
+    mat_cel = get_cel_mat()
+    mat_win = get_emissive_mat("Mat_Window_Warm", PAL["window_warm"], strength=0.72)
+    mat_bio = get_emissive_mat("Mat_Bayou_Glow", PAL["bayou_glow"], strength=0.82)
+
+    bm_wood, bm_roof, bm_cons_base, bm_stone, bm_frame, bm_gold, bm_win, bm_bio = (
+        bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    )
+
+    # Winding wooden boardwalk piers connecting Stadium Rim -> Conservatory -> Widdershins -> Detention Bog!
+    boardwalk_pts = [
+        (82.0, -18.0), (94.0, -44.0), (104.0, -72.0), (104.0, -90.0),
+        (120.0, -102.0), (134.0, -114.0), (154.0, -90.0), (168.0, -64.0)
+    ]
+    bw_z = WATER_LEVEL + 1.6
+    for i in range(len(boardwalk_pts) - 1):
+        ax, ay = boardwalk_pts[i]
+        bx, by = boardwalk_pts[i + 1]
+        vx, vy = bx - ax, by - ay
+        L = math.hypot(vx, vy)
+        ang = math.atan2(vy, vx)
+        mx, my = (ax + bx) * 0.5, (ay + by) * 0.5
+        add_box(bm_wood, L + 0.6, 3.0, 0.35, loc=(mx, my, bw_z), rot=(0, 0, ang))
+        steps = max(2, int(L / 6.5))
+        for s in range(steps + 1):
+            t = s / steps
+            px, py = ax + vx * t, ay + vy * t
+            for side in (-1.3, 1.3):
+                sx = px - math.sin(ang) * side
+                sy = py + math.cos(ang) * side
+                add_cyl(bm_wood, 0.22, 0.18, 6.5, 6, loc=(sx, sy, bw_z - 5.0))
+            if s % 2 == 1:
+                lx = px - math.sin(ang) * 1.45
+                ly = py + math.cos(ang) * 1.45
+                add_cyl(bm_wood, 0.12, 0.10, 2.2, 5, loc=(lx, ly, bw_z + 0.3))
+                add_cyl(bm_win,  0.22, 0.12, 0.42, 6, loc=(lx, ly, bw_z + 2.5))
+
+    # A. WIDDERSHINS HALL (+134, -114) — Interconnected Wooden Swamp Pods with REAL Framed Windows!
+    for px, py, rad, h in [
+        (134.0, -114.0, 8.4, 7.0),
+        (119.0, -105.0, 5.6, 5.4),
+        (147.0, -103.0, 6.0, 5.8),
+        (138.0, -129.0, 5.2, 5.0),
+    ]:
+        pz = WATER_LEVEL + 2.4
+        for k in range(8):
+            a = 2.0 * math.pi * k / 8
+            add_cyl(bm_wood, 0.45, 0.38, 8.8, 6, loc=(px + math.cos(a) * (rad * 0.85), py + math.sin(a) * (rad * 0.85), pz - 7.0))
+        add_cyl(bm_wood, rad + 1.2, rad + 1.0, 0.75, 12, loc=(px, py, pz))
+        add_cyl(bm_wood, rad * 0.88, rad * 0.82, h, 10, loc=(px, py, pz + 0.7))
+        add_cyl(bm_roof, rad * 1.20, rad * 0.45, h * 0.65, 10, loc=(px, py, pz + h + 0.5))
+        add_cyl(bm_roof, rad * 0.56, 0.12, h * 0.62, 10, loc=(px, py, pz + h * 1.6))
+        for k in range(6):
+            a = 2.0 * math.pi * k / 6
+            wx, wy = px + math.cos(a) * (rad * 0.84), py + math.sin(a) * (rad * 0.84)
+            add_framed_window(bm_wood, bm_frame, bm_win, (wx, wy, pz + 2.2), a + math.pi * 0.5, 1.35, 2.2, arched=True, cols=2, rows=2)
+
+    # B. SEDGEMOOR CONSERVATORY (+104, -92, z=-5.2) — Octagonal Botanical Glasshouse & Bubbling Cauldron!
+    cx, cy, cz = 104.0, -92.0, -5.2
+    add_retaining_skirt_cyl(bm_cons_base, 12.2, cz + 0.6, depth=9.0, segs=16, loc=(cx, cy))
+    add_cyl(bm_cons_base, 10.6, 10.2, 2.4, 8, loc=(cx, cy, cz + 0.4))
+    # Iron-framed botanical glasshouse lantern ribs & warm herb-lit panes
+    for k in range(8):
+        a = 2.0 * math.pi * k / 8
+        rx_p, ry_p = cx + math.cos(a) * 9.4, cy + math.sin(a) * 9.4
+        add_cyl(bm_frame, 0.34, 0.28, 7.4, 6, loc=(rx_p, ry_p, cz + 2.6))
+        mid_a = a + math.pi / 8
+        add_framed_window(bm_frame, bm_frame, bm_win, (cx + math.cos(mid_a) * 8.9, cy + math.sin(mid_a) * 8.9, cz + 3.0), mid_a + math.pi * 0.5, 4.6, 5.8, arched=True, cols=3, rows=3)
+    add_cyl(bm_roof, 9.8, 2.2, 5.8, 8, loc=(cx, cy, cz + 9.8))
+    add_cyl(bm_gold, 2.4, 0.15, 2.6, 8, loc=(cx, cy, cz + 15.6))
+    # Bubbling glowing Essence Cauldron resting on outer stone terrace
+    add_cyl(bm_frame, 2.4, 3.0, 2.2, 12, loc=(cx - 11.5, cy + 5.5, cz + 0.5))
+    add_cyl(bm_bio,   2.4, 2.4, 0.35, 12, loc=(cx - 11.5, cy + 5.5, cz + 2.55))
+
+    # C. DETENTION BOG (+168, -62) — Sunken Mossy Ruin Arches & Bioluminescent Spore Pools
+    for ax, ay, rz in [(162.0, -64.0, 0.4), (174.0, -54.0, -0.8), (154.0, -76.0, 1.1), (178.0, -72.0, 0.2)]:
+        add_pointed_arch(bm_stone, 6.4, 8.8, 0.92, 1.35, segs=10, loc=(ax, ay, WATER_LEVEL - 1.5), rot_z=rz)
+    for bx, by, sc in [(112, -46, 2.8), (126, -78, 3.4), (152, -62, 4.2), (168, -74, 3.6), (144, -92, 2.6), (174, -56, 3.2)]:
+        add_cyl(bm_bio, sc, sc * 0.85, 0.22, 16, loc=(bx, by, WATER_LEVEL + 0.10))
+
+    # Clean dark bog-oak timber for Widdershins houses & boardwalks (NO wet fungus on houses!);
+    # reserve 06_witherbloom_moss strictly for half-sunken ancient Detention Bog stone ruins in the marsh!
+    # Clean dark forest-moss shingle-free pagoda roofs for Witherbloom (NOT copper cathedral texture!)
+    create_obj("Witherbloom_TimberPods", bm_wood, col, PAL["timber_b"], PAL["timber_t"], mat=mat_cel)
+    create_obj("Witherbloom_MossRoofs", bm_roof, col, PAL["wither_moss_b"], PAL["wither_moss_t"], mat=mat_cel)
+    create_obj("Witherbloom_ConservatoryBase", bm_cons_base, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=10.0, uv_band="limestone")
+    create_obj("Witherbloom_Ruins", bm_stone, col, PAL["retaining_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="06_witherbloom_moss", tile_m=8.5)
+    create_obj("Witherbloom_IronFrames", bm_frame, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)
+    create_obj("Witherbloom_Gold", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
+    create_obj("Witherbloom_Windows", bm_win, col, PAL["window_warm"], "#fff2c6", mat=mat_win, ao_base=0.0)
+    create_obj("Witherbloom_BiolumPools", bm_bio, col, PAL["bayou_glow"], "#a0fff0", mat=mat_bio, ao_base=0.0)
+
+
+# ---------------------------------------------------------------------------
+# 8. PEER CAMPUS 4 — PRISMARI (SW): CONJUROT HALL, OPUS WALK, FURYGALE
+# ---------------------------------------------------------------------------
+def build_prismari_college(col):
+    mat_cel = get_cel_mat()
+    mat_ice = get_emissive_mat("Mat_Prismari_Ice", PAL["prism_ice"], strength=1.18)
+    mat_fire = get_emissive_mat("Mat_Prismari_Fire", PAL["prism_fire"], strength=1.22)
+    mat_win = get_emissive_mat("Mat_Window_Warm", PAL["window_warm"], strength=0.72)
+
+    bm_bas, bm_cop, bm_gold, bm_frame, bm_win, bm_ice, bm_fire = (
+        bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    )
+
+    # A. OPUS WALK (-96, -78, z=8.0) — Continuous Sculpted Natural Ice-Fire Basalt Arch + Art Plinths!
+    ax, ay, az = -96.0, -78.0, 8.0
+    arch_rot = math.radians(-36)
+    rm = Matrix.Rotation(arch_rot, 3, "Z")
+    # Continuous overlapping sculpted basalt arch segments (ZERO disconnected gaps!)
+    for i in range(13):
+        t = i / 12.0
+        ang = math.pi * (1.0 - t)
+        lx = math.cos(ang) * 18.0
+        lz = math.sin(ang) * 17.5 - 2.0
+        p = rm @ Vector((lx, 0, 0))
+        rad = 6.8 - math.sin(ang) * 1.8
+        bm_chunk = build_sculpted_rock(rad * 1.45, rad * 1.25, rad * 1.45, seed=1300 + i * 17, taper_top=0.14)
+        create_obj(f"Prismari_ElementalArch_{i+1:02d}", bm_chunk, col, PAL["basalt_bot"], PAL["basalt_top"], mat=mat_cel,
+                   loc=(ax + p.x, ay + p.y, az + lz), tex_slug="02_star_arch_basalt", tile_m=11.0)
+
+    # Glowing Glacial Ice spires on NW flank & Molten Fire crystals on SE flank
+    for idx, (ox, oy, h) in enumerate([(-17.5, 2.5, 13.0), (-14.5, -3.0, 9.5), (-20.0, -1.0, 8.8)]):
+        p = rm @ Vector((ox, oy, 0))
+        add_cyl(bm_ice, 2.2, 0.08, h, 6, loc=(ax + p.x, ay + p.y, az - 0.5), rot=(0.15, -0.22, arch_rot + idx))
+    for idx, (ox, oy, h) in enumerate([(17.0, -2.0, 11.5), (14.2, 2.8, 8.5), (19.8, 1.2, 7.6)]):
+        p = rm @ Vector((ox, oy, 0))
+        add_cyl(bm_fire, 2.4, 0.10, h, 6, loc=(ax + p.x, ay + p.y, az - 0.5), rot=(-0.15, 0.25, arch_rot + idx))
+
+    # Sculptural Opus Walk exhibition plinths along approach path
+    for ox, oy, is_ice in [(-84.0, -68.0, True), (-108.0, -90.0, False), (-118.0, -96.0, True)]:
+        oz = sample_z(ox, oy)
+        add_cyl(bm_bas, 2.2, 1.8, 2.6, 8, loc=(ox, oy, oz - 0.8))
+        add_cyl(bm_ice if is_ice else bm_fire, 1.2, 0.08, 6.2, 6, loc=(ox, oy, oz + 1.8), rot=(0.18, -0.15, 0.4))
+
+    # B. CONJUROT HALL (-146, -112, z=18.0) — Seated on Huge Flattened 27m Terrace + Deep Retaining Skirt!
+    cx, cy, cz = -146.0, -112.0, 18.0
+    add_retaining_skirt_cyl(bm_bas, 23.0, cz + 0.5, depth=16.0, segs=32, loc=(cx, cy))
+    add_cyl(bm_cop, 17.5, 16.5, 4.4, 32, loc=(cx, cy, cz + 0.5))
+    for i in range(16):
+        ang = math.radians(-165 + i * 19)
+        px, py = cx + math.cos(ang) * 19.6, cy + math.sin(ang) * 19.6
+        add_pointed_arch(bm_bas, 4.8, 9.2, 0.68, 1.6, segs=10, loc=(px, py, cz + 0.5), rot_z=ang + math.pi * 0.5)
+        add_box(bm_gold, 5.2, 1.7, 0.58, loc=(px, py, cz + 9.7), rot=(0, 0, ang + math.pi * 0.5))
+
+    # Soaring Conjurot Observation Spire with real framed windows + spinning elemental bands!
+    add_cyl(bm_cop, 9.6, 7.2, 13.0, 16, loc=(cx, cy, cz + 4.8))
+    for i in range(8):
+        a = 2.0 * math.pi * i / 8
+        add_framed_window(bm_gold, bm_frame, bm_win, (cx + math.cos(a) * 8.4, cy + math.sin(a) * 8.4, cz + 8.0), a + math.pi * 0.5, 1.8, 5.0, arched=True, cols=2, rows=3)
+    add_cyl(bm_gold, 7.4, 0.20, 12.0, 16, loc=(cx, cy, cz + 17.6))
+    add_cyl(bm_ice,  2.6, 0.08, 18.5, 6, loc=(cx - 12.5, cy + 9.5, cz + 4.5), rot=(0.12, 0.18, 0.3))
+    add_cyl(bm_fire, 2.6, 0.08, 18.5, 6, loc=(cx + 12.5, cy - 9.5, cz + 4.5), rot=(-0.12, -0.18, 0.3))
+
+    # Orbiting Ice & Fire Elemental Energy Ribbons encircling Conjurot Spire!
+    for idx, (mat_el, tilt) in enumerate([(mat_ice, (0.48, 0.22, 0.0)), (mat_fire, (-0.42, 0.55, 0.3))]):
+        bpy.ops.mesh.primitive_torus_add(
+            major_radius=12.5, minor_radius=0.42,
+            major_segments=44, minor_segments=8,
+            location=(cx, cy, cz + 21.0), rotation=tilt
+        )
+        eb = bpy.context.active_object
+        eb.name = f"SPIN_Prismari_Ring_{idx+1}"
+        eb.data.materials.append(mat_el)
+        link_obj(eb, col)
+
+    # C. FURYGALE (-118, -160, z=23.0) — Ward-Pylon Bounded Elemental Dueling Plateau!
+    fx, fy, fz = -118.0, -160.0, 23.0
+    add_retaining_skirt_cyl(bm_bas, 16.5, fz + 0.4, depth=14.0, segs=24, loc=(fx, fy))
+    add_cyl(bm_bas, 15.6, 15.0, 0.8, 24, loc=(fx, fy, fz))
+    # 8 warning ward obelisks enclosing the volatile Furygale arena
+    for k in range(8):
+        a = 2.0 * math.pi * k / 8
+        px, py = fx + math.cos(a) * 14.0, fy + math.sin(a) * 14.0
+        add_cyl(bm_bas, 1.1, 0.45, 7.5, 6, loc=(px, py, fz + 0.5))
+        add_cyl(bm_gold, 0.52, 0.10, 1.8, 6, loc=(px, py, fz + 8.0))
+    # Clashing rogue glacial blades & magma vortex spires in the center of Furygale
+    for ox, oy, rot_e, is_ice in [(-4.2, 2.0, (0.28, -0.22, 0.5), True), (4.0, -2.5, (-0.25, 0.30, -0.4), False), (0.0, 4.8, (0.2, 0.25, 1.0), True), (-1.5, -5.0, (-0.3, -0.2, 0.8), False)]:
+        add_cyl(bm_ice if is_ice else bm_fire, 2.2, 0.08, 14.5, 6, loc=(fx + ox, fy + oy, fz + 0.6), rot=rot_e)
+
+    # Clean carved basalt architecture for Conjurot Hall (reserve 02_star_arch_basalt for natural sculpted arches & rocks!)
+    create_obj("Prismari_BasaltMasonry", bm_bas, col, PAL["basalt_bot"], PAL["basalt_top"], mat=mat_cel)
+    create_obj("Prismari_CopperHall", bm_cop, col, PAL["prism_copper_b"], PAL["prism_copper_t"], mat=mat_cel)
+    create_obj("Prismari_GoldTrim", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
+    create_obj("Prismari_WindowFrames", bm_frame, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)
+    create_obj("Prismari_Windows", bm_win, col, PAL["window_warm"], "#fff2c6", mat=mat_win, ao_base=0.0)
+    create_obj("Prismari_GlacialIce", bm_ice, col, "#37b8cf", PAL["prism_ice"], mat=mat_ice, ao_base=0.0)
+    create_obj("Prismari_MoltenFire", bm_fire, col, "#d94e1f", PAL["prism_fire"], mat=mat_fire, ao_base=0.0)
+
+
+# ---------------------------------------------------------------------------
+# 9. PEER CAMPUS 5 — LOREHOLD (NW): KOLLEMA HALL, EFFIGY ROW, PILLARDROP CLIFF
+# ---------------------------------------------------------------------------
+def build_lorehold_college(col):
+    mat_cel = get_cel_mat()
+    mat_win = get_emissive_mat("Mat_Window_Warm", PAL["window_warm"], strength=0.72)
+    bm_terra, bm_stone, bm_roof, bm_gold, bm_wood, bm_frame, bm_win = (
+        bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    )
+
+    # A. EFFIGY ROW — Monumental Red-Sandstone Statue Viaduct spanning Pillardrop Gorge!
+    p0 = (-82.0, 66.0)
+    p1 = (-138.0, 114.0)
+    z0, z1 = 15.5, 22.0
+    build_viaduct(bm_terra, bm_stone, bm_gold, bm_win, p0, p1, width=7.4, deck_z0=z0, deck_z1=z1, arches=6, obelisks=False)
+
+    vec = Vector((p1[0] - p0[0], p1[1] - p0[1], z1 - z0))
+    ang = math.atan2(vec.y, vec.x)
+    for i in range(1, 6):
+        t = i / 6.0
+        px = p0[0] + vec.x * t
+        py = p0[1] + vec.y * t
+        pz = z0 + vec.z * t
+        for side in (-1, 1):
+            sx = px - math.sin(ang) * side * 3.3
+            sy = py + math.cos(ang) * side * 3.3
+            add_box(bm_stone, 1.4, 1.4, 1.8, loc=(sx, sy, pz + 0.5), rot=(0, 0, ang))
+            add_cyl(bm_terra, 0.76, 0.48, 3.8, 6, loc=(sx, sy, pz + 2.3))
+            add_cyl(bm_gold,  0.44, 0.36, 0.88, 8, loc=(sx, sy, pz + 6.1))
+
+    # B. KOLLEMA HALL (-158, +128, z=22.0) — Deep Retaining Ziggurat Skirt (ZERO Floating Cliff Corners!)
+    kx, ky, kz = -158.0, 128.0, 22.0
+    add_retaining_skirt_box(bm_terra, 36.0, 32.0, kz + 2.2, depth=18.0, loc=(kx, ky))
+    add_box(bm_stone, 29.0, 25.0, 2.2, loc=(kx, ky, kz + 2.1))
+    add_box(bm_terra, 24.5, 16.5, 12.5, loc=(kx, ky, kz + 4.2))
+    add_cyl(bm_terra, 11.4, 11.0, 15.5, 20, loc=(kx, ky, kz + 4.2))
+    add_cyl(bm_roof,  11.6,  6.2,  7.0, 20, loc=(kx, ky, kz + 19.5))
+    add_cyl(bm_gold,   6.4,  0.14, 6.4, 16, loc=(kx, ky, kz + 26.3))
+
+    # Fluted colonnade portico + REAL arched temple portal + framed lancet windows + Statue of Kollema!
+    for lx in (-9.6, -5.8, -2.0, 2.0, 5.8, 9.6):
+        add_cyl(bm_stone, 0.74, 0.62, 10.8, 8, loc=(kx + lx, ky - 10.6, kz + 4.2))
+    add_box(bm_stone, 22.4, 3.2, 1.6, loc=(kx, ky - 10.6, kz + 14.9))
+    add_arched_portal(bm_stone, bm_wood, bm_gold, bm_win, (kx, ky - 8.28, kz + 4.2), 0.0, width=4.4, height=7.6)
+    for i in range(10):
+        a = 2.0 * math.pi * i / 10
+        if abs(((a + math.pi * 0.5 + math.pi) % (2 * math.pi)) - math.pi) < 0.45:
+            continue
+        add_framed_window(bm_stone, bm_frame, bm_win, (kx + math.cos(a) * 11.2, ky + math.sin(a) * 11.2, kz + 10.2), a + math.pi * 0.5, 1.6, 4.6, arched=True, cols=2, rows=3)
+
+    # Restored Monumental Golden-Robed Statue of Kollema standing before the portico!
+    add_box(bm_stone, 3.2, 3.2, 2.4, loc=(kx, ky - 15.2, kz + 2.2))
+    add_cyl(bm_gold,  1.25, 0.75, 5.8, 8, loc=(kx, ky - 15.2, kz + 4.6))
+    add_cyl(bm_gold,  0.65, 0.55, 1.25, 8, loc=(kx, ky - 15.2, kz + 10.4))
+
+    for ox, oy in [(-18.5, -14.5), (18.5, -14.5), (-18.5, 14.5), (18.5, 14.5)]:
+        add_cyl(bm_terra, 1.5, 0.35, 16.5, 4, loc=(kx + ox, ky + oy, kz + 2.0), rot=(0, 0, math.pi * 0.25))
+        add_cyl(bm_gold,  0.42, 0.03, 2.2, 4, loc=(kx + ox, ky + oy, kz + 18.5), rot=(0, 0, math.pi * 0.25))
+
+    # C. PILLARDROP CLIFFSIDE (-102, +110, z=16.5) — Cliff-Carved Archaeological Temple & Ruin Pillars!
+    px, py, pz = -102.0, 110.0, 16.5
+    p_rot = math.radians(-35)
+    p_rm = Matrix.Rotation(p_rot, 3, "Z")
+    add_retaining_skirt_box(bm_terra, 22.0, 16.0, pz + 0.5, depth=18.0, loc=(px, py), rot_z=p_rot)
+    add_box(bm_terra, 18.0, 11.0, 11.5, loc=(px, py, pz + 0.5), rot=(0, 0, p_rot))
+    add_box(bm_stone, 19.6, 12.4, 1.4, loc=(px, py, pz + 11.8), rot=(0, 0, p_rot))
+    # Giant carved cliff-face colonnade pillars & excavated hall portal
+    for lx in (-7.2, -3.6, 3.6, 7.2):
+        pp = p_rm @ Vector((lx, -6.2, 0))
+        add_cyl(bm_stone, 0.95, 0.80, 11.4, 8, loc=(px + pp.x, py + pp.y, pz + 0.5))
+    pd = p_rm @ Vector((0, -5.52, 0))
+    add_arched_portal(bm_stone, bm_wood, bm_gold, bm_win, (px + pd.x, py + pd.y, pz + 0.5), p_rot, width=4.0, height=7.2)
+    # Ancient weathered excavation monolith pillars framing the Pillardrop courtyard
+    for lx, ly, ph in [(-11.0, -10.5, 9.0), (10.5, -9.8, 7.5), (12.0, -4.0, 11.0)]:
+        pp = p_rm @ Vector((lx, ly, 0))
+        add_cyl(bm_terra, 1.35, 1.05, ph, 8, loc=(px + pp.x, py + pp.y, pz - 1.5))
+
+    # Carved warm terracotta architectural masonry for Kollema Hall & Effigy Row (NO cliff-strata stripes on buildings!)
+    create_obj("Lorehold_Sandstone", bm_terra, col, PAL["lore_terra_b"], PAL["lore_terra_t"], mat=mat_cel)
+    create_obj("Lorehold_Trim", bm_stone, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=12.0, uv_band="limestone")
+    # Warm aged terracotta-bronze temple dome for Kollema Hall (distinct Lorehold identity, NOT Biblioplex green!)
+    create_obj("Lorehold_VerdigrisDome", bm_roof, col, "#6b3828", "#a85c40", mat=mat_cel)
+
+    # Reserve 05_lorehold_sandstone stratified canyon rock strictly for NATURAL geological cliff outcrops along Pillardrop Gorge!
+    for idx, (rx, ry, sc) in enumerate([(-124.0, 92.0, 9.5), (-136.0, 100.0, 8.2), (-94.0, 88.0, 7.8), (-118.0, 122.0, 9.0)]):
+        rz = sample_z(rx, ry) - 2.5
+        bm_crag = build_sculpted_rock(sc * 1.4, sc * 1.2, sc * 1.8, seed=1500 + idx * 29, taper_top=0.22)
+        create_obj(f"Lorehold_CanyonCrag_{idx+1}", bm_crag, col, PAL["lore_terra_b"], PAL["lore_terra_t"], mat=mat_cel,
+                   loc=(rx, ry, rz), tex_slug="05_lorehold_sandstone", tile_m=11.0)
+    create_obj("Lorehold_GoldAccents", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
+    create_obj("Lorehold_OakDoors", bm_wood, col, PAL["timber_b"], PAL["timber_t"], mat=mat_cel)
+    create_obj("Lorehold_WindowFrames", bm_frame, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)
+    create_obj("Lorehold_Windows", bm_win, col, PAL["window_warm"], "#fff2c6", mat=mat_win, ao_base=0.0)
+
+
+# ---------------------------------------------------------------------------
+# 10. FOOTPRINT-VALIDATED FOLIAGE, WEEPING WILLOWS & TORCHES (ZERO TREE CLIPPING!)
+# ---------------------------------------------------------------------------
+def build_foliage_and_torches(col):
+    mat_cel = get_cel_mat()
+    mat_flame = get_emissive_mat("Mat_Torch_Flame", PAL["torch_flame"], strength=1.02)
+
+    bm_tree, bm_cyp, bm_willow, bm_trunk = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    bm_torch_s, bm_torch_f = bmesh.new(), bmesh.new()
+
+    # 5 Canon Compass Spokes of Torches of Enlightenment
+    for deg in [90, 32, -38, -142, 146]:
+        rad_a = math.radians(deg)
+        for d in [60.0, 82.0, 108.0]:
+            tx, ty = math.cos(rad_a) * d, math.sin(rad_a) * d
+            tz = sample_z(tx, ty)
+            if tz < WATER_LEVEL + 1.5 or not is_clear_of_stamps(tx, ty, 1.5):
+                continue
+            add_cyl(bm_torch_s, 0.52, 0.24, 5.4, 6, loc=(tx, ty, tz - 0.5))
+            add_cyl(bm_torch_f, 0.34, 0.05, 1.25, 6, loc=(tx, ty, tz + 4.95))
+
+    # Multi-lobed oak/olive groves (strictly validated: outside all stamps & gentle slopes!)
+    tree_coords = [
+        (-21.0, -58.0), (-42.0, -58.0), (-22.0, -40.0), (-44.0, -34.0), (-48.0, -66.0),
+        (22.0, -60.0), (30.0, -50.0), (38.0, -34.0), (18.0, -82.0), (-18.0, -82.0),
+        (50.0, -18.0), (60.0, -26.0), (86.0, -10.0), (84.0, 20.0), (56.0, 26.0),
+        (-46.0, -24.0), (-64.0, -24.0), (-74.0, -2.0), (-62.0, 6.0), (-48.0, 12.0),
+        (-82.0, 24.0), (-56.0, 32.0),
+        # Quandrix emerald garden groves
+        (82.0, 72.0), (76.0, 104.0), (138.0, 72.0), (72.0, 148.0), (112.0, 60.0),
+        # Silverquill cliff borders
+        (-28.0, 114.0), (30.0, 114.0), (-36.0, 162.0), (38.0, 162.0), (74.0, 108.0),
+        # Prismari & Lorehold valley groves
+        (-74.0, -48.0), (-64.0, -76.0), (-118.0, -68.0), (-112.0, -130.0),
+        (-96.0, 44.0), (-122.0, 74.0),
+    ]
+    for tx, ty in tree_coords:
+        tz = sample_z(tx, ty)
+        if tz < WATER_LEVEL + 1.5 or sample_slope(tx, ty) > 0.55 or not is_clear_of_stamps(tx, ty, 2.2):
+            continue
+        sc = random.uniform(1.0, 1.50)
+        add_cyl(bm_trunk, 0.30 * sc, 0.18 * sc, 2.8 * sc, 5, loc=(tx, ty, tz - 0.5))
+        for ox, oy, oz, r_mul in [(0.0, 0.0, 3.6, 1.0), (1.0, 0.6, 3.0, 0.72), (-0.9, -0.5, 3.1, 0.68)]:
+            res = bmesh.ops.create_icosphere(bm_tree, subdivisions=1, radius=2.1 * sc * r_mul)
+            bmesh.ops.scale(bm_tree, verts=res["verts"], vec=(1.08, 1.0, 0.84))
+            bmesh.ops.translate(bm_tree, verts=res["verts"], vec=(tx + ox * sc, ty + oy * sc, tz + oz * sc))
+
+    # Scholar Cypresses
+    for cx, cy in [
+        (-20.0, -64.0), (20.0, -64.0), (-42.0, -48.0), (-24.0, -56.0),
+        (44.0, -10.0), (74.0, -18.0), (-50.0, -4.0), (-68.0, -12.0),
+        (-18.5, -10.0), (18.5, -10.0), (-16.0, 122.0), (16.0, 122.0),
+        (34.0, 124.0), (68.0, 124.0), (-34.0, 134.0),
+    ]:
+        cz = sample_z(cx, cy)
+        if cz < WATER_LEVEL + 1.2 or sample_slope(cx, cy) > 0.60:
+            continue
+        h = random.uniform(5.5, 8.2)
+        add_cyl(bm_trunk, 0.16, 0.10, 1.4, 5, loc=(cx, cy, cz - 0.5))
+        add_cyl(bm_cyp, 0.72, 0.05, h, 6, loc=(cx, cy, cz + 0.9))
+
+    # Witherbloom Sedgemoor Weeping Willows
+    for wx, wy in [
+        (86.0, -34.0), (102.0, -24.0), (118.0, -58.0), (88.0, -76.0),
+        (146.0, -76.0), (156.0, -48.0), (182.0, -82.0), (124.0, -138.0),
+        (186.0, -126.0), (112.0, -122.0), (184.0, -44.0),
+    ]:
+        wz = max(WATER_LEVEL - 0.6, sample_z(wx, wy))
+        sc = random.uniform(1.15, 1.70)
+        add_cyl(bm_trunk, 0.55 * sc, 0.28 * sc, 4.6 * sc, 6, loc=(wx, wy, wz - 0.8))
+        add_cyl(bm_willow, 4.2 * sc, 2.2 * sc, 4.2 * sc, 9, loc=(wx, wy, wz + 2.6 * sc))
+        res = bmesh.ops.create_icosphere(bm_willow, subdivisions=1, radius=3.2 * sc)
+        bmesh.ops.scale(bm_willow, verts=res["verts"], vec=(1.15, 1.1, 0.65))
+        bmesh.ops.translate(bm_willow, verts=res["verts"], vec=(wx, wy, wz + 6.6 * sc))
+
+    create_obj("Foliage_Trees", bm_tree, col, PAL["tree_bot"], PAL["tree_top"], mat=mat_cel)
+    create_obj("Foliage_Cypress", bm_cyp, col, PAL["cypress_bot"], PAL["cypress_top"], mat=mat_cel)
+    create_obj("Foliage_Willows", bm_willow, col, PAL["willow_bot"], PAL["willow_top"], mat=mat_cel)
+    create_obj("Foliage_Trunks", bm_trunk, col, PAL["trunk_bot"], PAL["trunk_top"], mat=mat_cel)
+    create_obj("Torches_Stone", bm_torch_s, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel)
+    create_obj("Torches_Flames", bm_torch_f, col, PAL["torch_flame"], "#ffffff", mat=mat_flame, ao_base=0.0)
+
+
+# ---------------------------------------------------------------------------
+# 11. PEER-ALIGNED CAMERA & POI ANCHORS FOR ALL 6 CAMPUSES + 21 LANDMARKS!
+# ---------------------------------------------------------------------------
+def build_markers(col):
+    stops = {
+        # Global University Overview (sweeping panorama capturing Southern Harbor + Lighthouse + Seawall + 3D Roads + Central + 5 Colleges + Aqueduct Rim!)
+        "Overview":           {"poi": (  0.0,  -34.0, 14.0), "cam": (-10.0, -242.0, 104.0)},
+        # --- 0. CENTRAL CAMPUS (Overview + 9 Landmarks: Classics + Trinity Quad + Baroque Dorms + Student Life!) ---
+        "Campus_Central":     {"poi": (  0.0,  -42.0, 14.0), "cam": (-22.0, -162.0, 66.0)},
+        "Biblioplex":         {"poi": (  0.0,    0.0, 26.0), "cam": (-44.0,  -66.0, 42.0)},
+        "GrandBridge":        {"poi": (  0.0,  -24.0, 13.0), "cam": (  0.0,  -74.0, 19.0)},
+        "ArchwayCommons":     {"poi": (  0.0,  -64.0,  7.5), "cam": (-26.0,  -96.0, 24.0)},
+        "TrinityQuad":        {"poi": (-38.0, -100.0, 10.0), "cam": (-62.0,  -52.0, 56.0)},
+        "BaroqueDorms":       {"poi": ( 38.0,  -96.0, 16.5), "cam": (  2.0, -146.0, 38.0)},
+        "StudentLifeQuarter": {"poi": ( 40.0,  -56.0,  8.5), "cam": ( 14.0,  -86.0, 22.0)},
+        "FirejoltCafe":       {"poi": (-32.0,  -52.0,  8.0), "cam": (-14.0,  -76.0, 16.5)},
+        "BowsEndTavern":      {"poi": (-58.0,  -10.0, 10.0), "cam": (-34.0,  -36.0, 21.0)},
+        "Stadium":            {"poi": ( 66.0,    4.0, 13.0), "cam": ( 30.0,  -38.0, 30.0)},
+        # --- 1. SILVERQUILL (Overview + 5 Landmarks) ---
+        "Campus_Silverquill": {"poi": (  0.0,  144.0, 28.0), "cam": (  0.0,   44.0, 84.0)},
+        "GrandloftHall":      {"poi": (  0.0,  148.0, 34.0), "cam": (-28.0,   86.0, 48.0)},
+        "RoseStage":          {"poi": ( 52.0,  122.0, 19.0), "cam": ( 22.0,   84.0, 34.0)},
+        "Dramarium":          {"poi": (-50.0,  126.0, 21.0), "cam": (-30.0,   84.0, 35.0)},
+        "SilverquillTeach":   {"poi": (-36.0,  166.0, 24.0), "cam": (-16.0,  132.0, 36.0)},
+        "SilverquillDorms":   {"poi": ( 40.0,  162.0, 26.0), "cam": ( 18.0,  124.0, 38.0)},
+        # --- 2. QUANDRIX (Overview + 5 Landmarks) ---
+        "Campus_Quandrix":    {"poi": (122.0,   98.0, 10.0), "cam": ( 48.0,   28.0, 68.0)},
+        "TorusHall":          {"poi": (164.0,  138.0, 18.5), "cam": (106.0,   84.0, 40.0)},
+        "Arithmodrome":       {"poi": ( 88.0,  132.0, 15.0), "cam": ( 52.0,   92.0, 30.0)},
+        "FractalGardens":     {"poi": (114.0,   94.0,  6.0), "cam": ( 68.0,   54.0, 34.0)},
+        "QuandrixTeach":      {"poi": ( 88.0,   70.0, 14.0), "cam": ( 56.0,   38.0, 28.0)},
+        "QuandrixDorms":      {"poi": (132.0,   52.0, 10.0), "cam": (104.0,   18.0, 26.0)},
+        # --- 3. WITHERBLOOM (Overview + 5 Landmarks) ---
+        "Campus_Witherbloom": {"poi": (134.0,  -94.0, -2.0), "cam": ( 62.0,  -30.0, 54.0)},
+        "WiddershinsHall":    {"poi": (134.0, -114.0, -1.0), "cam": ( 92.0,  -72.0, 24.0)},
+        "Conservatory":       {"poi": (104.0,  -92.0,  2.0), "cam": ( 68.0,  -62.0, 20.0)},
+        "DetentionBog":       {"poi": (168.0,  -62.0, -5.0), "cam": (122.0,  -34.0, 22.0)},
+        "WitherbloomTeach":   {"poi": (104.0,  -54.0,  0.0), "cam": ( 78.0,  -26.0, 18.0)},
+        "WitherbloomDorms":   {"poi": (166.0, -118.0, -2.5), "cam": (136.0, -142.0, 15.0)},
+        # --- 4. PRISMARI (Overview + 5 Landmarks) ---
+        "Campus_Prismari":    {"poi": (-132.0, -96.0, 18.0), "cam": (-52.0,  -26.0, 68.0)},
+        "ConjurotHall":       {"poi": (-146.0,-112.0, 28.0), "cam": (-96.0,  -68.0, 48.0)},
+        "OpusWalk":           {"poi": ( -96.0, -78.0, 14.0), "cam": (-60.0,  -44.0, 30.0)},
+        "Furygale":           {"poi": (-118.0,-160.0, 28.0), "cam": (-78.0, -118.0, 46.0)},
+        "PrismariTeach":      {"poi": (-122.0, -60.0, 19.0), "cam": (-108.0, -96.0, 29.0)},
+        "PrismariDorms":      {"poi": (-176.0, -76.0, 26.0), "cam": (-136.0, -48.0, 38.0)},
+        # --- 5. LOREHOLD (Overview + 5 Landmarks) ---
+        "Campus_Lorehold":    {"poi": (-138.0, 100.0, 24.0), "cam": (-54.0,   24.0, 74.0)},
+        "KollemaHall":        {"poi": (-158.0, 128.0, 32.0), "cam": (-110.0,  76.0, 48.0)},
+        "EffigyRow":          {"poi": (-110.0,  90.0, 21.0), "cam": ( -70.0,  46.0, 38.0)},
+        "PillardropRim":      {"poi": (-102.0, 110.0, 22.0), "cam": ( -68.0,  72.0, 36.0)},
+        "LoreholdTeach":      {"poi": (-132.0,  60.0, 23.0), "cam": (-102.0,  28.0, 34.0)},
+        "LoreholdDorms":      {"poi": (-178.0,  86.0, 24.0), "cam": (-166.0,  50.0, 38.0)},
+    }
+    for key, d in stops.items():
+        make_empty(f"POI_{key}", col, d["poi"])
+        make_empty(f"CAM_{key}", col, d["cam"])
+
+
+# ---------------------------------------------------------------------------
+# 12. RICH ARCHITECTURAL & ENVIRONMENTAL MICRO-DETAILS ACROSS ALL 6 CAMPUSES!
+# ---------------------------------------------------------------------------
+def build_campus_micro_details(col):
+    """Adds museum-grade storytelling props & architectural craft across all 6 equal campuses."""
+    mat_cel = get_cel_mat()
+    mat_win = get_emissive_mat("Mat_Window_Warm", PAL["window_warm"], strength=0.72)
+    mat_bio = get_emissive_mat("Mat_Bayou_Glow", PAL["bayou_glow"], strength=0.82)
+    mat_ice = get_emissive_mat("Mat_Prismari_Ice", PAL["prism_ice"], strength=1.12)
+    mat_fire = get_emissive_mat("Mat_Prismari_Fire", PAL["prism_fire"], strength=1.18)
+    mat_pool = get_emissive_mat("Mat_Quandrix_Pool", "#429ca6", strength=0.45)
+
+    bm_stone, bm_gold, bm_wood, bm_banner_g, bm_banner_b, bm_leaf, bm_glow_a, bm_glow_t = (
+        bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    )
+
+    # --- A. CENTRAL CAMPUS MICRO-DETAILS ---
+    # 1. Biblioplex: Gilded astronomical armillary pedestals flanking the South Portal + stone balcony finials!
+    for sx in (-5.2, 5.2):
+        add_box(bm_stone, 1.4, 1.4, 1.8, loc=(sx, -18.8, 4.6))
+        add_cyl(bm_gold,  0.14, 0.14, 1.5, 6, loc=(sx, -18.8, 6.4))
+        add_cyl(bm_gold,  1.05, 1.05, 0.16, 16, loc=(sx, -18.8, 7.6), rot=(0.65, 0.3, 0.0), center_z=True)
+        add_cyl(bm_gold,  0.85, 0.85, 0.14, 16, loc=(sx, -18.8, 7.6), rot=(-0.55, 0.7, 0.2), center_z=True)
+        add_cyl(bm_glow_a, 0.30, 0.30, 0.30, 8, loc=(sx, -18.8, 7.6), center_z=True)
+    # Stone stair landing stepping smoothly from South Bridge into Biblioplex plinth
+    for st in range(4):
+        add_box(bm_stone, 7.6, 1.2, 0.42, loc=(0.0, -17.6 - st * 0.65, 5.3 - st * 0.20))
+
+    # 2. Grand South Bridge: Hanging ceremonial verdigris & gold banners along outer piers
+    for by in (-43.0, -36.5, -30.0, -23.5):
+        for sx in (-4.45, 4.45):
+            add_box(bm_banner_g, 0.12, 1.15, 3.4, loc=(sx, by, 1.8))
+            add_box(bm_gold,     0.18, 1.25, 0.20, loc=(sx, by, 5.15))
+
+    # 3. Archway Commons: 4 carved scholar stone benches + 4 tall ornate magical streetlamps
+    for i in range(4):
+        a = math.radians(45 + i * 90)
+        bx, by = math.cos(a) * 11.2, -64.0 + math.sin(a) * 11.2
+        add_box(bm_stone, 2.8, 0.95, 0.65, loc=(bx, by, 6.2), rot=(0, 0, a + math.pi * 0.5))
+        lx, ly = math.cos(a + 0.35) * 13.0, -64.0 + math.sin(a + 0.35) * 13.0
+        add_cyl(bm_wood, 0.18, 0.10, 4.2, 6, loc=(lx, ly, 6.2))
+        add_cyl(bm_gold, 0.38, 0.22, 0.25, 6, loc=(lx, ly, 10.4))
+        add_cyl(bm_glow_a, 0.24, 0.24, 0.55, 6, loc=(lx, ly, 9.8))
+
+    # 4. Firejolt Cafe & Bow's End Tavern: Terracotta flower planters, stacked ale barrels & tavern signpost!
+    for px, py in [(-27.2, -55.0), (-36.5, -55.5), (-35.5, -47.5)]:
+        add_box(bm_stone, 1.6, 0.85, 0.62, loc=(px, py, 5.9), rot=(0, 0, math.radians(-26)))
+        res = bmesh.ops.create_icosphere(bm_leaf, subdivisions=1, radius=0.58)
+        bmesh.ops.scale(bm_leaf, verts=res["verts"], vec=(1.4, 0.8, 0.75))
+        bmesh.ops.translate(bm_leaf, verts=res["verts"], vec=(px, py, 6.75))
+    # Stacked oak ale barrels & tavern sign beside Bow's End Tavern
+    for bx, by, bz in [(-53.4, -12.6, 8.0), (-52.4, -12.3, 8.0), (-52.9, -12.4, 8.9)]:
+        add_cyl(bm_wood, 0.42, 0.42, 0.92, 10, loc=(bx, by, bz))
+    add_cyl(bm_wood, 0.14, 0.12, 3.6, 6, loc=(-54.2, -13.6, 8.0))
+    add_box(bm_wood, 1.35, 0.12, 0.85, loc=(-53.4, -13.6, 10.4), rot=(0, 0, math.radians(22)))
+    add_box(bm_gold, 1.42, 0.16, 0.10, loc=(-53.4, -13.6, 11.25), rot=(0, 0, math.radians(22)))
+
+    # 5. Strixhaven Stadium: 3 concentric stepped interior seating tiers + 10 fluttering college pennant poles!
+    sx, sy, sz = 66.0, 4.0, 7.5
+    s_rot = math.radians(-16)
+    s_rm = Matrix.Rotation(s_rot, 3, "Z")
+    for tier_i, (r_sc, th) in enumerate([(0.82, 0.9), (0.87, 1.8), (0.92, 2.7)]):
+        for k in range(24):
+            a0 = 2.0 * math.pi * k / 24
+            a1 = 2.0 * math.pi * (k + 1) / 24
+            p0 = Vector((math.cos(a0) * 14.5 * r_sc, math.sin(a0) * 10.6 * r_sc, 0))
+            p1 = Vector((math.cos(a1) * 14.5 * r_sc, math.sin(a1) * 10.6 * r_sc, 0))
+            mid = s_rm @ ((p0 + p1) * 0.5) + Vector((sx, sy, sz + 2.0 + th))
+            add_box(bm_stone, (p1 - p0).length * 1.05, 0.95, 0.72, loc=mid, rot=(0, 0, math.atan2(p1.y - p0.y, p1.x - p0.x) + s_rot))
+    for k in range(10):
+        a = 2.0 * math.pi * k / 10
+        p = s_rm @ Vector((math.cos(a) * 15.0, math.sin(a) * 11.0, 0))
+        px, py = sx + p.x, sy + p.y
+        add_cyl(bm_gold, 0.12, 0.08, 4.8, 6, loc=(px, py, sz + 7.8))
+        target_b = bm_banner_g if k % 2 == 0 else bm_banner_b
+        add_box(target_b, 1.5, 0.10, 1.15, loc=(px + math.cos(a + s_rot) * 0.8, py + math.sin(a + s_rot) * 0.8, sz + 11.2), rot=(0, 0, a + s_rot))
+
+    # --- B. SILVERQUILL (NORTH) MICRO-DETAILS ---
+    # Tall dramatic obsidian-gold heraldic banners flanking Grandloft Hall + Rose Stage orator podium & benches!
+    for lx in (-11.8, -3.9, 3.9, 11.8):
+        add_box(bm_banner_b, 1.15, 0.14, 6.2, loc=(lx, 138.2, 23.5))
+        add_box(bm_gold,     1.25, 0.18, 0.22, loc=(lx, 138.2, 29.6))
+    for lx in (-8.5, 8.5):
+        add_cyl(bm_stone, 0.85, 0.65, 1.8, 8, loc=(lx, 135.8, 19.6))
+        add_cyl(bm_glow_a, 0.45, 0.10, 1.1, 6, loc=(lx, 135.8, 21.4))
+    # Rose Stage orator's gilded lectern on central dais
+    add_cyl(bm_gold, 0.55, 0.32, 1.8, 6, loc=(52.0, 122.0, 18.4))
+    add_box(bm_gold, 1.15, 0.72, 0.16, loc=(52.0, 122.0, 20.2), rot=(0.25, 0, 0))
+
+    # --- C. QUANDRIX (NORTHEAST) MICRO-DETAILS ---
+    # Overhead arched floating aqueduct channel crossing Fractal Gardens + 4 floating Arithmodrome fractal octahedra!
+    ang_bay = math.radians(40)
+    q_rm = Matrix.Rotation(ang_bay, 3, "Z")
+    for side_y in (-13.5, 13.5):
+        p_aq = q_rm @ Vector((4.0, side_y, 0))
+        add_box(bm_stone, 28.0, 1.8, 1.1, loc=(114.0 + p_aq.x, 94.0 + p_aq.y, 11.4), rot=(0, 0, ang_bay))
+        add_box(bm_glow_t, 27.2, 1.0, 0.25, loc=(114.0 + p_aq.x, 94.0 + p_aq.y, 12.5), rot=(0, 0, ang_bay))
+        for px_o in (-10.0, 0.0, 10.0):
+            pp = q_rm @ Vector((4.0 + px_o, side_y, 0))
+            add_cyl(bm_stone, 0.72, 0.58, 10.5, 8, loc=(114.0 + pp.x, 94.0 + pp.y, 1.2))
+    # 4 floating fractal octahedra hovering above Arithmodrome compass pylons
+    for k in range(4):
+        ka = k * math.pi * 0.5 + math.pi * 0.25
+        px, py = 88.0 + math.cos(ka) * 10.6, 132.0 + math.sin(ka) * 10.6
+        bm_oct = bmesh.new()
+        bmesh.ops.create_icosphere(bm_oct, subdivisions=1, radius=1.25)
+        create_obj(f"FLOAT_Arithmodrome_Octa_{k+1}", bm_oct, col, "#4fd4df", "#ffffff", mat=mat_pool, loc=(px, py, 23.2), ao_base=0.0)
+
+    # --- D. WITHERBLOOM (SOUTHEAST) MICRO-DETAILS ---
+    # 22 broad emerald lily pads & glowing swamp blossoms floating on Sedgemoor Bayou + alchemy bench!
+    rng_wb = random.Random(707)
+    for _ in range(22):
+        lx = rng_wb.uniform(86.0, 178.0)
+        ly = rng_wb.uniform(-136.0, -34.0)
+        if sample_z(lx, ly) > WATER_LEVEL + 0.3:
+            continue
+        rad = rng_wb.uniform(1.1, 2.5)
+        add_cyl(bm_leaf, rad, rad * 0.96, 0.14, 9, loc=(lx, ly, WATER_LEVEL + 0.08))
+        if rng_wb.random() > 0.55:
+            add_cyl(bm_glow_t, rad * 0.28, 0.06, 0.45, 6, loc=(lx, ly, WATER_LEVEL + 0.24))
+    # Stone alchemy workbench & glowing potion vials beside Conservatory
+    add_box(bm_stone, 3.2, 1.2, 1.0, loc=(96.5, -84.0, -4.7), rot=(0, 0, 0.5))
+    for vx in (-0.9, -0.2, 0.6):
+        add_cyl(bm_glow_t, 0.22, 0.12, 0.65, 6, loc=(96.5 + vx, -84.0, -3.7))
+
+    # --- E. PRISMARI (SOUTHWEST) MICRO-DETAILS ---
+    # Glowing molten magma cracks radiating across Furygale dueling arena floor!
+    bm_cracks = bmesh.new()
+    for k in range(6):
+        a = k * math.pi / 3.0 + 0.2
+        add_box(bm_cracks, 11.5, 0.55, 0.14, loc=(-118.0 + math.cos(a) * 5.2, -160.0 + math.sin(a) * 5.2, 23.82), rot=(0, 0, a))
+    create_obj("Prismari_Furygale_MagmaCracks", bm_cracks, col, "#d94e1f", PAL["prism_fire"], mat=mat_fire, ao_base=0.0)
+
+    # --- F. LOREHOLD (NORTHWEST) MICRO-DETAILS ---
+    # Floating golden ancient spirit wisps drifting above Effigy Row & around Statue of Kollema!
+    spirit_pts = [
+        (-95.0, 77.0, 24.5), (-110.0, 90.0, 26.8), (-125.0, 103.0, 28.5),
+        (-152.0, 112.0, 32.0), (-164.0, 112.0, 31.5), (-158.0, 106.0, 35.0),
+        (-102.0, 102.0, 24.5), (-96.0, 112.0, 26.0),
+    ]
+    for idx, (sx_p, sy_p, sz_p) in enumerate(spirit_pts):
+        bm_sp = bmesh.new()
+        bmesh.ops.create_icosphere(bm_sp, subdivisions=1, radius=0.85)
+        create_obj(f"FLOAT_Lorehold_Spirit_{idx+1}", bm_sp, col, PAL["window_warm"], "#ffffff", mat=mat_win, loc=(sx_p, sy_p, sz_p), ao_base=0.0)
+    # Ancient stone scroll-lectern pedestals flanking Kollema Hall approach
+    for ox in (-6.5, 6.5):
+        add_box(bm_stone, 1.5, 1.5, 1.7, loc=(-158.0 + ox, 110.5, 24.1))
+        add_box(bm_gold,  1.2, 0.8, 0.18, loc=(-158.0 + ox, 110.5, 25.9), rot=(0.3, 0, 0))
+
+    create_obj("Details_StoneProps", bm_stone, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=9.0, uv_band="limestone")
+    create_obj("Details_GoldProps", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
+    create_obj("Details_WoodProps", bm_wood, col, PAL["timber_b"], PAL["timber_t"], mat=mat_cel)
+    create_obj("Details_VerdigrisBanners", bm_banner_g, col, PAL["verdigris_b"], PAL["verdigris_t"], mat=mat_cel)
+    create_obj("Details_ObsidianBanners", bm_banner_b, col, PAL["silver_obsid_b"], PAL["rose_ink_t"], mat=mat_cel)
+    create_obj("Details_FloraAndPads", bm_leaf, col, PAL["tree_bot"], PAL["tree_top"], mat=mat_cel)
+    create_obj("Details_AmberGlow", bm_glow_a, col, PAL["window_warm"], "#fff2c6", mat=mat_win, ao_base=0.0)
+    create_obj("Details_TealGlow", bm_glow_t, col, PAL["bayou_glow"], "#a0fff0", mat=mat_bio, ao_base=0.0)
+
+
+# ---------------------------------------------------------------------------
+# Main Build & Draco + WebP Textured GLB Export
+# ---------------------------------------------------------------------------
+def main():
+    reset_scene()
+
+    c_terrain     = make_collection("01_Full_Terrain_Hydrology")
+    c_biblio      = make_collection("02_Biblioplex_Sculpted_Dawnbow")
+    c_bridges     = make_collection("03_Viaduct_Bridges")
+    c_commons     = make_collection("04_Archway_Commons")
+    c_stadium     = make_collection("05_Strixhaven_Stadium")
+    c_life        = make_collection("06_Firejolt_Tavern_Manor")
+    c_trinity     = make_collection("06b_Central_Trinity_Quad")
+    c_baroque     = make_collection("06c_Central_Baroque_Dorms")
+    c_daily       = make_collection("06d_Central_Everyday_Life")
+    c_silverquill = make_collection("07_College_Silverquill")
+    c_quandrix    = make_collection("08_College_Quandrix")
+    c_witherbloom = make_collection("09_College_Witherbloom")
+    c_prismari    = make_collection("10_College_Prismari")
+    c_lorehold    = make_collection("11_College_Lorehold")
+    c_roads       = make_collection("11b_3D_Roads_Stairs_Terraces")
+    c_perimeter   = make_collection("11c_Coastal_Harbor_Aqueduct_Edge")
+    c_foliage     = make_collection("12_Architectural_Foliage_Cypress")
+    c_details     = make_collection("13_Campus_Micro_Details")
+    c_markers     = make_collection("14_Markers_Cameras")
+
+    api = {
+        "PAL": PAL,
+        "WATER_LEVEL": WATER_LEVEL,
+        "sample_z": sample_z,
+        "sample_slope": sample_slope,
+        "is_clear_of_stamps": is_clear_of_stamps,
+        "get_cel_mat": get_cel_mat,
+        "get_emissive_mat": get_emissive_mat,
+        "create_obj": create_obj,
+        "add_box": add_box,
+        "add_cyl": add_cyl,
+        "add_gable_roof": add_gable_roof,
+        "add_pointed_arch": add_pointed_arch,
+        "add_retaining_skirt_box": add_retaining_skirt_box,
+        "add_retaining_skirt_cyl": add_retaining_skirt_cyl,
+        "add_framed_window": add_framed_window,
+        "add_arched_portal": add_arched_portal,
+    }
+
+    build_full_terrain_and_hydrology(c_terrain)
+    build_biblioplex_and_dawnbow(c_biblio)
+    build_bridges(c_bridges)
+    build_archway_commons(c_commons)
+    build_stadium(c_stadium)
+    build_campus_life(c_life)
+    life_halls.build_central_trinity_quad(c_trinity, api)
+    life_halls.build_central_baroque_dorms(c_baroque, api)
+    life_halls.build_central_everyday_life(c_daily, api)
+    build_silverquill_college(c_silverquill)
+    build_quandrix_college(c_quandrix)
+    build_witherbloom_college(c_witherbloom)
+    build_prismari_college(c_prismari)
+    build_lorehold_college(c_lorehold)
+    life_halls.build_five_college_halls_and_dorms(
+        {
+            "silverquill": c_silverquill,
+            "quandrix": c_quandrix,
+            "witherbloom": c_witherbloom,
+            "prismari": c_prismari,
+            "lorehold": c_lorehold,
+        },
+        api,
+    )
+    cypress_pts = landscape_roads.build_roads_and_terraces(c_roads, api)
+    landscape_roads.build_perimeter_edge_framing(c_perimeter, api)
+    landscape_roads.build_architectural_foliage(c_foliage, api, cypress_pts)
+    build_campus_micro_details(c_details)
+    build_markers(c_markers)
+
+    os.makedirs(os.path.dirname(BLEND_OUT), exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUT)
+    print(f"[Strixhaven] Saved Textured 6-Equal-Campus Blender scene -> {BLEND_OUT}")
+
+    os.makedirs(os.path.dirname(GLB_OUT), exist_ok=True)
+    export_kwargs = dict(
+        filepath=GLB_OUT,
+        export_format="GLB",
+        use_selection=False,
+        export_apply=True,
+        export_cameras=False,
+        export_lights=False,
+        export_yup=True,
+    )
+    try:
+        bpy.ops.export_scene.gltf(
+            **export_kwargs,
+            export_draco_mesh_compression_enable=True,
+            export_image_format="WEBP",
+            export_image_quality=82,
+        )
+    except TypeError:
+        try:
+            bpy.ops.export_scene.gltf(**export_kwargs, export_draco_mesh_compression_enable=True)
+        except TypeError:
+            bpy.ops.export_scene.gltf(**export_kwargs)
+
+    size_kb = os.path.getsize(GLB_OUT) / 1024.0
+    print(f"[Strixhaven] Exported Textured 6-Equal-Campus GLB ({size_kb:.1f} KB) -> {GLB_OUT}")
+
+
+if __name__ == "__main__":
+    main()

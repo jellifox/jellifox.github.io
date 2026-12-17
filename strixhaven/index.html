@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>斯翠海文魔法大学 · 六大校区 3D 游览沙盘 — Strixhaven University</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Noto+Serif+SC:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/style.css?v=dark11" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body data-mood="dusk">
+    <!-- Full-bleed WebGL Canvas -->
+    <div id="canvas-wrap" aria-label="斯翠海文魔法大学六大平等校区三维游览视图"></div>
+
+    <!-- Subtle 3D-projected campus / landmark markers -->
+    <div id="markers-layer" aria-hidden="true"></div>
+
+    <!-- Intro Mist Veil -->
+    <div id="intro-veil" class="intro-veil">
+      <div class="intro-inner">
+        <span class="intro-eyebrow">ARCAVIOS · SIX PEER CAMPUSES</span>
+        <h1 class="intro-title">斯翠海文</h1>
+        <p class="intro-sub">中心校区 · 五大学院全境 3D 游览</p>
+      </div>
+    </div>
+
+    <!-- Top Navigation Bar -->
+    <header class="hud-top">
+      <div class="brand">
+        <button id="btn-home" class="brand-btn" title="返回斯翠海文六大校区全景">
+          <span class="brand-crest" aria-hidden="true">✦</span>
+          <span class="brand-text">
+            <span class="brand-en">STRIXHAVEN</span>
+            <span class="brand-zh">斯翠海文 · 六大校区</span>
+          </span>
+        </button>
+        <span id="model-badge" class="model-badge" title="拖放本地 .glb 文件到页面即可即时预览">
+          正在载入六区沙盘…
+        </span>
+      </div>
+
+      <div class="hud-actions">
+        <div class="studio-links" role="navigation" aria-label="地图与设定视图">
+          <a class="studio-link" href="./map-2d.html" title="查看 2D 矢量舆图">2D 舆图</a>
+          <a class="studio-link" href="./terrain.html" title="查看 6 区水文地形工程">地形</a>
+          <a class="studio-link" href="./moodboard.html" title="查看暗黑学院灵感板与材质贴图">材质</a>
+        </div>
+
+        <div class="mood-switch" role="group" aria-label="光照氛围切换">
+          <button class="mood-btn is-active" data-mood="dusk">暮金</button>
+          <button class="mood-btn" data-mood="dawn">晨曦</button>
+          <button class="mood-btn" data-mood="starlight">星夜</button>
+        </div>
+
+        <button id="btn-tour" class="pill-btn" aria-pressed="false" title="自动巡游六大校区地标">
+          <span class="pill-dot"></span>
+          <span>漫游</span>
+        </button>
+
+        <button id="btn-zen" class="pill-btn" aria-pressed="false" title="隐藏界面与标点，纯净漫赏校园（快捷键 H）">
+          <span>纯净</span>
+        </button>
+
+        <label class="pill-btn upload-btn" title="选择或拖拽 Blender 导出的 .glb 模型实时预览">
+          <span>预览 GLB</span>
+          <input id="glb-file-input" type="file" accept=".glb,.gltf" hidden />
+        </label>
+      </div>
+    </header>
+
+    <!-- Floating Sightseeing Story Card (Right) -->
+    <aside id="story-card" class="story-card is-hidden" aria-live="polite">
+      <button id="btn-close-card" class="card-close" aria-label="收起介绍">×</button>
+      <p id="card-en" class="card-en">THE BIBLIOPLEX</p>
+      <h2 id="card-title" class="card-title">大图书馆与晨曦之弓</h2>
+      <p id="card-desc" class="card-desc"></p>
+      <p id="card-note" class="card-note"></p>
+      <div class="card-nav">
+        <button id="btn-prev" class="card-nav-btn">← 上一站</button>
+        <button id="btn-next" class="card-nav-btn">下一站 →</button>
+      </div>
+    </aside>
+
+    <!-- Bottom Two-Level Peer Campus -> Landmark Navigator -->
+    <nav class="hud-bottom" aria-label="斯翠海文六大平等校区与地标导航">
+      <div id="landmark-strip" class="landmark-strip is-hidden"></div>
+      <div id="campus-strip" class="campus-strip"></div>
+      <p class="hint-line">左键旋转 · 滚轮缩放 · 右键平移 · 方向键切换景点 · H 键纯净漫赏 · 可拖入 .glb 预览</p>
+    </nav>
+
+    <!-- Drag-and-Drop Overlay -->
+    <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
+      <div class="drop-box">
+        <span class="drop-icon">✦</span>
+        <p>松开鼠标，立即预览你的 Blender <code>.glb</code> 模型</p>
+      </div>
+    </div>
+
+    <!-- Floating Exit-Zen Pill (only visible in Pure Sightseeing Mode) -->
+    <button id="btn-exit-zen" class="exit-zen-btn" title="恢复导航界面（快捷键 H）">✦ 显示界面</button>
+
+    <script type="module" src="./js/main.js?v=dark11"></script>
+  </body>
+</html>
