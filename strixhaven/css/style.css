@@ -113,18 +113,18 @@ button:focus-visible {
     visibility 0.78s var(--ease-out);
 }
 
-/* Whisper-faint, low-saturation dot-stippled acanthus vine scroll texture (卷草纹点阵底纹) */
+/* Refined low-saturation dot-stippled acanthus vine scroll texture (卷草纹点阵底纹) */
 .intro-veil::before {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' fill='none'%3E%3Cg stroke='%238c7b63' stroke-width='1.05' stroke-linecap='round' stroke-dasharray='0.7 3.3'%3E%3Cpath d='M0 60 C18 60 22 30 42 30 C56 30 62 42 54 50 C48 56 38 52 40 44'/%3E%3Cpath d='M120 60 C102 60 98 90 78 90 C64 90 58 78 66 70 C72 64 82 68 80 76'/%3E%3Cpath d='M60 0 C60 18 90 22 90 42 C90 56 78 62 70 54 C64 48 68 38 76 40'/%3E%3Cpath d='M60 120 C60 102 30 98 30 78 C30 64 42 58 50 66 C56 72 52 82 44 80'/%3E%3Cpath d='M18 18 C28 18 32 24 28 30'/%3E%3Cpath d='M102 102 C92 102 88 96 92 90'/%3E%3Cpath d='M102 18 C102 28 96 32 90 28'/%3E%3Cpath d='M18 102 C18 92 24 88 30 92'/%3E%3C/g%3E%3Cg fill='%238c7b63' opacity='0.55'%3E%3Ccircle cx='60' cy='60' r='1.0'/%3E%3Ccircle cx='0' cy='0' r='0.9'/%3E%3Ccircle cx='120' cy='0' r='0.9'/%3E%3Ccircle cx='0' cy='120' r='0.9'/%3E%3Ccircle cx='120' cy='120' r='0.9'/%3E%3Ccircle cx='60' cy='30' r='0.7'/%3E%3Ccircle cx='60' cy='90' r='0.7'/%3E%3Ccircle cx='30' cy='60' r='0.7'/%3E%3Ccircle cx='90' cy='60' r='0.7'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 120px 120px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140' fill='none'%3E%3Cg stroke='%237a6850' stroke-width='1.65' stroke-linecap='round' stroke-dasharray='1 4.4'%3E%3Cpath d='M0 70 C24 70 30 34 54 28 C72 24 80 42 68 54 C59 62 46 56 49 45 C51 37 60 36 62 42'/%3E%3Cpath d='M140 70 C116 70 110 106 86 112 C68 116 60 98 72 86 C81 78 94 84 91 95 C89 103 80 104 78 98'/%3E%3Cpath d='M70 0 C70 24 106 30 112 54 C116 72 98 80 86 68 C78 59 84 46 95 49 C103 51 104 60 98 62'/%3E%3Cpath d='M70 140 C70 116 34 110 28 86 C24 68 42 60 54 72 C62 81 56 94 45 91 C37 89 36 80 42 78'/%3E%3Cpath d='M14 14 C30 14 38 26 30 38'/%3E%3Cpath d='M126 126 C110 126 102 114 110 102'/%3E%3Cpath d='M126 14 C126 30 114 38 102 30'/%3E%3Cpath d='M14 126 C14 110 26 102 38 110'/%3E%3C/g%3E%3Cg fill='%237a6850' opacity='0.55'%3E%3Ccircle cx='70' cy='70' r='1.35'/%3E%3Ccircle cx='0' cy='0' r='1.2'/%3E%3Ccircle cx='140' cy='0' r='1.2'/%3E%3Ccircle cx='0' cy='140' r='1.2'/%3E%3Ccircle cx='140' cy='140' r='1.2'/%3E%3Ccircle cx='35' cy='35' r='1.0'/%3E%3Ccircle cx='105' cy='35' r='1.0'/%3E%3Ccircle cx='35' cy='105' r='1.0'/%3E%3Ccircle cx='105' cy='105' r='1.0'/%3E%3Ccircle cx='70' cy='22' r='0.95'/%3E%3Ccircle cx='70' cy='118' r='0.95'/%3E%3Ccircle cx='22' cy='70' r='0.95'/%3E%3Ccircle cx='118' cy='70' r='0.95'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 140px 140px;
   background-position: center;
-  opacity: 0.24;
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.56) 36%, rgba(0, 0, 0, 0.94) 80%);
-  mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.56) 36%, rgba(0, 0, 0, 0.94) 80%);
+  opacity: 0.48;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.76) 36%, rgba(0, 0, 0, 1) 74%);
+  mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.76) 36%, rgba(0, 0, 0, 1) 74%);
 }
 
 .intro-inner {

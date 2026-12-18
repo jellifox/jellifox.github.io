@@ -962,7 +962,7 @@ function tickIntroLoader() {
     introProgressBar.style.transform = `scaleX(${Math.max(0, Math.min(1, loadShownPct)).toFixed(4)})`;
   }
 
-  const minHoldMs = prefersReducedMotion ? 80 : 520;
+  const minHoldMs = prefersReducedMotion ? 80 : 920;
   if (loadReady && loadShownPct >= 0.995 && elapsed >= minHoldMs) {
     introDismissed = true;
     window.setTimeout(() => {
