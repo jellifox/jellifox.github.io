@@ -40,6 +40,7 @@ import build_campus_life_and_halls as life_halls
 import build_landscape_and_roads as landscape_roads
 import build_college_character as college_char
 import build_park_details as park_details
+import build_cozy_clusters as cozy_clusters
 PROJECT_DIR = os.path.dirname(SCRIPT_DIR)
 MAT_DIR = os.path.join(PROJECT_DIR, "assets", "materials")
 BLEND_OUT = os.path.join(SCRIPT_DIR, "strixhaven_campus.blend")
@@ -3135,6 +3136,7 @@ def main():
     c_lorehold    = make_collection("11_College_Lorehold")
     c_roads       = make_collection("11b_3D_Roads_Stairs_Terraces")
     c_perimeter   = make_collection("11c_Coastal_Harbor_Aqueduct_Edge")
+    c_cozy        = make_collection("11d_Cozy_Village_And_College_Clusters")
     c_foliage     = make_collection("12_Architectural_Foliage_Cypress")
     c_details     = make_collection("13_Campus_Micro_Details")
     c_markers     = make_collection("14_Markers_Cameras")
@@ -3185,7 +3187,6 @@ def main():
     cypress_pts = landscape_roads.build_roads_and_terraces(c_roads, api)
     park_details.register_clearance_zones(landscape_roads.ROAD_CLEARANCE_PTS)
     landscape_roads.build_perimeter_edge_framing(c_perimeter, api)
-    landscape_roads.build_architectural_foliage(c_foliage, api, cypress_pts)
     college_char.build_all_college_character(
         {
             "silverquill": c_silverquill,
@@ -3197,6 +3198,8 @@ def main():
     )
     build_campus_micro_details(c_details)
     park_details.build_storybook_park_details(c_details, api, landscape_roads.ROAD_CLEARANCE_PTS)
+    cozy_clusters.build_cozy_campus_clusters(c_cozy, api, landscape_roads.is_clear_of_roads)
+    landscape_roads.build_architectural_foliage(c_foliage, api, cypress_pts)
     build_markers(c_markers)
 
     # Automated 5-Law Zero-Clipping Road Corridor Verification Gate (CI-strict)!

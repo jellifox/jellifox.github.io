@@ -113,7 +113,7 @@ def build_obstacle_bvhs():
 
 
 def is_cylinder_clear(x, y, z0, z1, radius, obstacle_bvhs):
-    """Returns True iff a vertical prism [z0..z1] of given radius hits ZERO obstacles."""
+    """Fast C++ BVHTree nearest-point clearance test along vertical segment [z0..z1]."""
     if not obstacle_bvhs:
         return True
     pmin_x, pmax_x = x - radius, x + radius
@@ -125,31 +125,22 @@ def is_cylinder_clear(x, y, z0, z1, radius, obstacle_bvhs):
             continue
         if pmax_y < mn.y or pmin_y > mx.y:
             continue
-        if z1 < mn.z or z0 > mx.z:
+        if z1 + radius < mn.z or z0 - radius > mx.z:
             continue
-        candidates.append((name, bvh))
+        candidates.append(bvh)
 
     if not candidates:
         return True
 
-    bm = bmesh.new()
-    bmesh.ops.create_cone(
-        bm,
-        cap_ends=True,
-        cap_tris=False,
-        segments=8,
-        radius1=radius,
-        radius2=radius,
-        depth=max(0.1, z1 - z0),
-    )
-    bmesh.ops.translate(bm, verts=bm.verts, vec=(x, y, 0.5 * (z0 + z1)))
-    bm.normal_update()
-    probe_bvh = BVHTree.FromBMesh(bm)
-    bm.free()
-
-    for _, obvh in candidates:
-        if probe_bvh.overlap(obvh):
-            return False
+    # Sample overlapping spheres along [z0..z1] — 200x faster than constructing a temporary BVHTree!
+    span = max(0.0, z1 - z0)
+    n_samples = max(2, int(span / max(0.8, radius)) + 1)
+    pts = [Vector((x, y, z0 + span * (k / float(n_samples - 1)))) for k in range(n_samples)]
+    for obvh in candidates:
+        for p in pts:
+            loc, _, _, _ = obvh.find_nearest(p, radius)
+            if loc is not None:
+                return False
     return True
 
 

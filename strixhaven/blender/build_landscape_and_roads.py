@@ -837,11 +837,20 @@ def build_architectural_foliage(col, api, cypress_alley_pts):
 
     bm_tree_dark = bmesh.new()
     bm_tree_mid = bmesh.new()
+    bm_tree_warm = bmesh.new()
+    bm_shrub = bmesh.new()
+    bm_blossom = bmesh.new()
     bm_cyp = bmesh.new()
     bm_willow = bmesh.new()
     bm_trunk = bmesh.new()
     bm_torch_s = bmesh.new()
     bm_torch_f = bmesh.new()
+
+    terrain_bvh = verify_roads.build_terrain_bvh()
+    obstacle_bvhs = verify_roads.build_obstacle_bvhs()
+
+    def _tz(x, y):
+        return verify_roads.raycast_terrain_z(terrain_bvh, x, y, sample_z(x, y))
 
     rng = random.Random(31415)
 
@@ -850,8 +859,10 @@ def build_architectural_foliage(col, api, cypress_alley_pts):
         rad_a = math.radians(ang_deg)
         for d in (76.0, 96.0):
             tx, ty = math.cos(rad_a) * d, math.sin(rad_a) * d
-            tz = sample_z(tx, ty)
-            if tz < WATER_LEVEL + 1.5 or not is_clear_of_stamps(tx, ty, 2.0) or not is_clear_of_roads(tx, ty, 1.4):
+            tz = _tz(tx, ty)
+            if tz < WATER_LEVEL + 1.5 or not is_clear_of_stamps(tx, ty, 2.0) or not is_clear_of_roads(tx, ty, 1.8):
+                continue
+            if not verify_roads.is_cylinder_clear(tx, ty, tz + 0.2, tz + 6.0, 1.0, obstacle_bvhs):
                 continue
             add_cyl(bm_torch_s, 0.50, 0.24, 5.2, 6, loc=(tx, ty, tz - 0.5))
             add_cyl(bm_torch_f, 0.32, 0.05, 1.20, 6, loc=(tx, ty, tz + 4.75))
@@ -870,10 +881,12 @@ def build_architectural_foliage(col, api, cypress_alley_pts):
     all_cypresses = list(cypress_alley_pts) + extra_cypresses
     placed_cyp = []
     for cx, cy in all_cypresses:
-        cz = sample_z(cx, cy)
+        cz = _tz(cx, cy)
         if cz < WATER_LEVEL + 1.2 or sample_slope(cx, cy) > 0.68:
             continue
-        if not is_clear_of_stamps(cx, cy, 0.8) or not is_clear_of_roads(cx, cy, 1.2):
+        if not is_clear_of_stamps(cx, cy, 0.8) or not is_clear_of_roads(cx, cy, 1.4):
+            continue
+        if not verify_roads.is_cylinder_clear(cx, cy, cz + 0.2, cz + 8.5, 1.1, obstacle_bvhs):
             continue
         # Avoid double-placing cypresses right on top of each other at road junctions
         if any(math.hypot(cx - px, cy - py) < 4.2 for px, py in placed_cyp):
@@ -883,63 +896,148 @@ def build_architectural_foliage(col, api, cypress_alley_pts):
         add_cyl(bm_trunk, 0.16, 0.10, 1.3, 5, loc=(cx, cy, cz - 0.5))
         add_cyl(bm_cyp, 0.78, 0.05, h, 6, loc=(cx, cy, cz + 0.8))
 
-    # 3. MASSED LAYERED WOODLAND CURTAINS (hugging valley corridors & cliff backdrops — NO polka-dot singles!)
-    # Each grove belt is a polyline (points, half_width, density) forming lush contiguous dark-green framing curtains!
+    # 3. LUSH STORYBOOK WOODLAND CUSHION CURTAINS (tightly wraps open meadows & slopes into a cozy diorama!)
+    # Each grove belt is (polyline_points, half_width, count) — 100% BVH-cleared of ALL buildings, cottages & roads!
     woodland_belts = [
         # Valley backdrop between Central Campus & Silverquill / Lorehold NW
-        ([(-88.0, 26.0), (-74.0, 48.0), (-58.0, 74.0), (-36.0, 92.0)], 11.0, 14),
+        ([(-88.0, 26.0), (-74.0, 48.0), (-58.0, 74.0), (-36.0, 92.0)], 13.0, 24),
         # Valley backdrop between Central Campus & Silverquill / Quandrix NE
-        ([(36.0, 90.0), (54.0, 74.0), (68.0, 52.0), (74.0, 28.0)], 11.0, 14),
+        ([(36.0, 90.0), (54.0, 74.0), (68.0, 52.0), (74.0, 28.0)], 13.0, 24),
         # Rocky slope framing between Central West (Bow's End/Firejolt) & Prismari SW
-        ([(-76.0, -26.0), (-68.0, -52.0), (-78.0, -96.0), (-86.0, -124.0)], 12.0, 15),
+        ([(-76.0, -26.0), (-68.0, -52.0), (-78.0, -96.0), (-86.0, -124.0)], 14.0, 26),
         # Slope backdrop between Central East (Stadium/Market/Baroque) & Witherbloom SE
-        ([(78.0, -22.0), (82.0, -44.0), (78.0, -82.0), (72.0, -104.0)], 11.0, 14),
+        ([(78.0, -22.0), (82.0, -44.0), (78.0, -82.0), (72.0, -104.0)], 13.0, 24),
         # Northern Silverquill mountain-rim backdrop curtain (pushes white Grandloft Hall forward!)
-        ([(-82.0, 168.0), (-54.0, 184.0), (-16.0, 186.0), (18.0, 186.0), (56.0, 182.0), (84.0, 164.0)], 10.0, 22),
+        ([(-82.0, 168.0), (-54.0, 184.0), (-16.0, 186.0), (18.0, 186.0), (56.0, 182.0), (84.0, 164.0)], 11.0, 30),
         # Lush emerald valley curtain wrapping Quandrix southern coast slope
-        ([(106.0, 34.0), (138.0, 28.0), (160.0, 46.0)], 10.0, 11),
-        # Lorehold southern rim transition woodland (shifted safely south of LoreholdTeach front courtyard!)
-        ([(-108.0, 20.0), (-142.0, 22.0), (-170.0, 38.0)], 10.0, 12),
+        ([(106.0, 34.0), (138.0, 28.0), (160.0, 46.0)], 12.0, 18),
+        # Lorehold southern rim transition woodland (south of LoreholdTeach front courtyard!)
+        ([(-108.0, 20.0), (-142.0, 22.0), (-170.0, 38.0)], 12.0, 20),
+        # --- NEW COZY INNER-MEADOW CUSHION BELTS (Scheme A+B: eliminates bald lawns!) ---
+        # West Village back-hedge cushion framing Firejolt, Bow's End & Dapplewing
+        ([(-62.0, -40.0), (-66.0, -18.0), (-78.0, 4.0)], 10.0, 16),
+        # East Stadium & Lagoon meadow cushion framing Stadium NE/SE approaches
+        ([(50.0, -34.0), (78.0, -10.0), (84.0, 14.0), (68.0, 34.0)], 10.0, 18),
+        # Central South-West & South-East outer rims framing Trinity Quad & Baroque Dorms
+        ([(-60.0, -96.0), (-56.0, -118.0), (-30.0, -120.0)], 10.0, 16),
+        ([( 30.0, -118.0), ( 58.0, -112.0), ( 66.0, -84.0)], 10.0, 16),
+        # North Lagoon East & West cozy framing groves flanking the North Viaduct meadow
+        ([(-54.0, 48.0), (-32.0, 68.0), (-16.0, 88.0)], 12.0, 20),
+        ([( 16.0, 88.0), ( 32.0, 68.0), ( 56.0, 48.0)], 12.0, 20),
+        ([(-56.0, 36.0), (-42.0, 44.0), (-22.0, 56.0)], 9.0, 14),
+        ([( 22.0, 56.0), ( 42.0, 44.0), ( 56.0, 36.0)], 9.0, 14),
+        # Cozy West Meadow & East Stadium-Market hillside cushions
+        ([(-62.0, -48.0), (-58.0, -30.0), (-60.0, -14.0)], 9.0, 14),
+        ([( 38.0, -34.0), ( 54.0, -34.0), ( 70.0, -32.0)], 9.0, 14),
+        # Silverquill West & East hillside flank cushions wrapping Dramarium & Rose Stage
+        ([(-72.0, 128.0), (-60.0, 152.0), (-46.0, 174.0)], 11.0, 18),
+        ([( 46.0, 172.0), ( 64.0, 148.0), ( 74.0, 122.0)], 11.0, 18),
+        # Prismari & Lorehold cozy mid-slope cushions
+        ([(-94.0, -116.0), (-112.0, -138.0), (-136.0, -142.0)], 11.0, 16),
+        ([(-108.0, 36.0), (-128.0, 40.0), (-150.0, 58.0)], 11.0, 16),
     ]
 
+    placed_trees = []
     for belt_pts, belt_w, count in woodland_belts:
-        samples = _sample_polyline(belt_pts, step_m=8.0)
-        for _ in range(count):
+        samples = _sample_polyline(belt_pts, step_m=5.5)
+        belt_placed = 0
+        for _ in range(count * 5):
+            if belt_placed >= count:
+                break
             bx, by = rng.choice(samples)
             ang = rng.uniform(0.0, math.pi * 2.0)
             rad = rng.uniform(0.0, belt_w)
             tx = bx + math.cos(ang) * rad
             ty = by + math.sin(ang) * rad
-            tz = sample_z(tx, ty)
+            tz = _tz(tx, ty)
             if tz < WATER_LEVEL + 1.4 or sample_slope(tx, ty) > 0.72:
                 continue
             # Keep woodland trees clear of Silverquill's northern stone cliff curtain wall (r=194m)!
             if math.hypot(tx, ty) > 183.0 and ty > 120.0:
                 continue
-            if not is_clear_of_stamps(tx, ty, 3.0) or not is_clear_of_roads(tx, ty, 5.8):
+            if not is_clear_of_roads(tx, ty, 4.8):
                 continue
-            # Build a cohesive 3-lobe layered woodland cluster (alternating deep forest & sunlit olive canopies!)
-            sc = rng.uniform(1.15, 1.75)
-            target_bm = bm_tree_dark if rng.random() < 0.58 else bm_tree_mid
-            add_cyl(bm_trunk, 0.34 * sc, 0.20 * sc, 2.6 * sc, 5, loc=(tx, ty, tz - 0.7))
+            # Cozy touching canopy pillows (3.1m trunk spacing!)
+            if any(math.hypot(tx - px, ty - py) < 3.1 for px, py in placed_trees):
+                continue
+            sc = rng.uniform(1.00, 1.54)
+            canopy_r = 2.45 * sc
+            if not verify_roads.is_cylinder_clear(tx, ty, tz + 0.3, tz + 6.2 * sc, canopy_r + 0.35, obstacle_bvhs):
+                continue
+            placed_trees.append((tx, ty))
+            belt_placed += 1
+            r_pick = rng.random()
+            target_bm = bm_tree_dark if r_pick < 0.40 else (bm_tree_mid if r_pick < 0.74 else bm_tree_warm)
+            add_cyl(bm_trunk, 0.34 * sc, 0.20 * sc, 2.5 * sc, 5, loc=(tx, ty, tz - 0.8))
+            # Puffy rounded storybook 3-lobe canopy pillow!
             for ox, oy, oz, r_mul in [
-                (0.0, 0.0, 3.6, 1.08),
-                (1.3, 0.7, 2.8, 0.78),
-                (-1.2, -0.6, 3.0, 0.74),
+                (0.0, 0.0, 3.4, 1.12),
+                (1.25, 0.65, 2.65, 0.80),
+                (-1.15, -0.55, 2.85, 0.76),
             ]:
-                res = bmesh.ops.create_icosphere(target_bm, subdivisions=1, radius=2.35 * sc * r_mul)
-                bmesh.ops.scale(target_bm, verts=res["verts"], vec=(1.12, 1.04, 0.78))
+                res = bmesh.ops.create_icosphere(target_bm, subdivisions=1, radius=2.25 * sc * r_mul)
+                bmesh.ops.scale(target_bm, verts=res["verts"], vec=(1.12, 1.06, 0.82))
                 bmesh.ops.translate(target_bm, verts=res["verts"], vec=(tx + ox * sc, ty + oy * sc, tz + oz * sc))
 
-    # 4. Witherbloom Sedgemoor Weeping Willows (100% clear of Conservatory cauldron, cabins, boats & boardwalks!)
+    # 4. PUFFY STORYBOOK SHRUB & BLOSSOM MOUNDS (tucked warmly into inner lawns & yard edges!)
+    shrub_zones = [
+        # Central Commons, West Village & East Market lawns
+        (-26.0, -56.0, 20.0, 14),
+        (-52.0, -28.0, 20.0, 14),
+        ( 28.0, -56.0, 20.0, 14),
+        ( 48.0, -24.0, 20.0, 14),
+        (  0.0, -78.0, 24.0, 12),
+        (-30.0,  46.0, 24.0, 16),
+        ( 30.0,  46.0, 24.0, 16),
+        # Five College courtyard & garden margins
+        (  0.0, 114.0, 32.0, 16),
+        ( 98.0,  78.0, 26.0, 14),
+        (-112.0, -82.0, 26.0, 12),
+        (-106.0,  72.0, 26.0, 12),
+    ]
+    placed_shrubs = []
+    for zx, zy, zrad, scount in shrub_zones:
+        z_placed = 0
+        for _ in range(scount * 8):
+            if z_placed >= scount:
+                break
+            a = rng.uniform(0.0, math.pi * 2.0)
+            r = rng.uniform(1.5, zrad)
+            sx = zx + math.cos(a) * r
+            sy = zy + math.sin(a) * r
+            sz = _tz(sx, sy)
+            if sz < WATER_LEVEL + 1.4 or sample_slope(sx, sy) > 0.65:
+                continue
+            if not is_clear_of_roads(sx, sy, 1.9):
+                continue
+            if any(math.hypot(sx - px, sy - py) < 2.6 for px, py in placed_shrubs):
+                continue
+            if not verify_roads.is_cylinder_clear(sx, sy, sz - 0.5, sz + 2.2, 1.65, obstacle_bvhs):
+                continue
+            placed_shrubs.append((sx, sy))
+            z_placed += 1
+            bs = rng.uniform(0.82, 1.26)
+            for ox, oy, r_b in [(0.0, 0.0, 1.05), (0.85, 0.35, 0.72), (-0.75, -0.30, 0.68)]:
+                res = bmesh.ops.create_icosphere(bm_shrub, subdivisions=1, radius=r_b * bs)
+                bmesh.ops.scale(bm_shrub, verts=res["verts"], vec=(1.12, 1.05, 0.72))
+                bmesh.ops.translate(bm_shrub, verts=res["verts"], vec=(sx + ox * bs, sy + oy * bs, sz + 0.45 * bs))
+            # Cute warm storybook blossom dots crowning every second bush cluster!
+            if rng.random() < 0.70:
+                for bx_o, by_o in [(0.25, 0.15), (-0.30, -0.10), (0.05, 0.35)]:
+                    res_f = bmesh.ops.create_icosphere(bm_blossom, subdivisions=1, radius=0.22 * bs)
+                    bmesh.ops.translate(bm_blossom, verts=res_f["verts"], vec=(sx + bx_o * bs, sy + by_o * bs, sz + 1.05 * bs))
+
+    # 5. Witherbloom Sedgemoor Weeping Willows (100% clear of Conservatory cauldron, cabins, boats & boardwalks!)
     for wx, wy in [
         (86.0, -34.0), (102.0, -24.0), (118.0, -58.0), (82.0, -70.0),
         (152.0, -92.0), (156.0, -48.0), (182.0, -82.0), (124.0, -138.0),
         (186.0, -126.0), (112.0, -122.0), (184.0, -44.0), (144.0, -144.0),
     ]:
-        if not is_clear_of_roads(wx, wy, 3.0):
+        if not is_clear_of_roads(wx, wy, 3.5):
             continue
-        wz = max(WATER_LEVEL - 0.6, sample_z(wx, wy))
+        wz = max(WATER_LEVEL - 0.6, _tz(wx, wy))
+        if not verify_roads.is_cylinder_clear(wx, wy, wz + 0.4, wz + 9.0, 3.6, obstacle_bvhs):
+            continue
         sc = rng.uniform(1.20, 1.75)
         add_cyl(bm_trunk, 0.55 * sc, 0.28 * sc, 4.6 * sc, 6, loc=(wx, wy, wz - 0.8))
         add_cyl(bm_willow, 4.2 * sc, 2.2 * sc, 4.2 * sc, 9, loc=(wx, wy, wz + 2.6 * sc))
@@ -949,8 +1047,12 @@ def build_architectural_foliage(col, api, cypress_alley_pts):
 
     api["create_obj"]("Foliage_WoodlandDark", bm_tree_dark, col, "#1f3023", "#364f38", mat=mat_cel)
     api["create_obj"]("Foliage_WoodlandMid", bm_tree_mid, col, PAL["tree_bot"], PAL["tree_top"], mat=mat_cel)
+    api["create_obj"]("Foliage_WoodlandWarm", bm_tree_warm, col, "#4d612e", "#9aa449", mat=mat_cel)
+    api["create_obj"]("Foliage_StorybookShrubs", bm_shrub, col, "#2f4d2d", "#6a8a47", mat=mat_cel)
+    api["create_obj"]("Foliage_StorybookBlossoms", bm_blossom, col, "#e8c488", "#fff0c8", mat=mat_cel)
     api["create_obj"]("Foliage_CypressAlleys", bm_cyp, col, PAL["cypress_bot"], PAL["cypress_top"], mat=mat_cel)
     api["create_obj"]("Foliage_Willows", bm_willow, col, PAL["willow_bot"], PAL["willow_top"], mat=mat_cel)
     api["create_obj"]("Foliage_Trunks", bm_trunk, col, PAL["trunk_bot"], PAL["trunk_top"], mat=mat_cel)
     api["create_obj"]("Torches_Stone", bm_torch_s, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel)
     api["create_obj"]("Torches_Flames", bm_torch_f, col, PAL["torch_flame"], "#ffffff", mat=mat_flame, ao_base=0.0)
+    print(f"[Strixhaven] Placed {len(placed_trees)} BVH-safe storybook trees & {len(placed_shrubs)} blossom shrub mounds!")

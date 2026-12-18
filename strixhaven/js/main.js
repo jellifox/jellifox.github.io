@@ -40,7 +40,15 @@ const currentMood = { ...MOODS.dusk };
 scene.background = new THREE.Color(currentMood.skyHorizon);
 scene.fog = new THREE.Fog(currentMood.fogColor, currentMood.fogNear, currentMood.fogFar);
 
-const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1.2, 1650);
+function getDioramaFov(w, h) {
+  return (w / Math.max(1, h)) < 0.85 ? 37 : 33;
+}
+const camera = new THREE.PerspectiveCamera(
+  getDioramaFov(window.innerWidth, window.innerHeight),
+  window.innerWidth / window.innerHeight,
+  1.2,
+  1650
+);
 camera.position.set(-6, 62, 142);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -1325,6 +1333,7 @@ function updatePins() {
 window.addEventListener('resize', () => {
   const w = window.innerWidth;
   const h = window.innerHeight;
+  camera.fov = getDioramaFov(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
@@ -1446,5 +1455,5 @@ function animate() {
   composer.render();
 }
 
-loadCampusGLB('./assets/strixhaven_campus.glb?v=dark37', 'Blender 六区完整校园 · 阶梯台地/石板大道/海湾群山全实装', true);
+loadCampusGLB('./assets/strixhaven_campus.glb?v=dark38', 'Blender 六区完整校园 · 阶梯台地/石板大道/海湾群山全实装', true);
 animate();
