@@ -78,6 +78,7 @@ def _add_3d_stone_road(
     obstacle_bvhs=None,
     start_z=None,
     end_z=None,
+    subtle_trail=False,
 ):
     """
     Generates a terrain-hugging 3D cobblestone avenue with deep retaining roadbed skirts,
@@ -94,10 +95,10 @@ def _add_3d_stone_road(
         return
 
     hw = width * 0.5
-    curb_w = 0.44
-    skirt_depth = 4.2
-    deck_lift = 0.44
-    curb_rise = 0.56 if parapets else 0.30
+    curb_w = 0.16 if subtle_trail else 0.44
+    skirt_depth = 3.2 if subtle_trail else 4.2
+    deck_lift = 0.24 if subtle_trail else 0.44
+    curb_rise = 0.06 if subtle_trail else (0.56 if parapets else 0.30)
 
     def _terr_z(x, y):
         if terrain_bvh is not None:
@@ -380,6 +381,7 @@ def build_roads_and_terraces(col, api):
     bm_red_pave = bmesh.new()
     bm_basalt_pave = bmesh.new()
     bm_marble_pave = bmesh.new()
+    bm_trail_pave = bmesh.new()
     bm_wood = bmesh.new()
     bm_hedge = bmesh.new()
     bm_post = bmesh.new()
@@ -592,42 +594,32 @@ def build_roads_and_terraces(col, api):
         step_m=2.2, lamps=True, lamp_every_m=16.0,
     )
 
-    # 6. EAST INTER-COLLEGE CORRIDOR (Quandrix NE <-> Witherbloom SE Green-Mana Biomathematics Promenade!)
-    east_pad_z = _pad(120.0, 2.0, 4.2, api, bm_marble_pave, bm_curb)
+    # 6. QUIET NARROW BORDER FOOTPATHS (Preserves distinct college boundaries while connecting flush end-to-end!)
+    # 6a. East Woodland Footpath: Flush from Quandrix South Walkway (119.0, 52.35) -> clear of Fibonacci Garden -> Witherbloom Potion Hall North Plinth (104.2, -44.2)!
+    qd_join_z = verify_roads.raycast_terrain_z(terrain_bvh, 119.0, 54.9, api["sample_z"](119.0, 54.9)) + 0.56
     _road(
-        [(125.0, 38.0), (123.0, 22.0), (120.4, 6.8)],
-        width=3.6, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=None,
+        [
+            (119.0, 52.35), (119.6, 41.0), (116.5, 24.0), (112.0, 4.0),
+            (108.5, -16.0), (105.6, -32.0), (104.6, -38.5), (104.2, -44.2),
+        ],
+        width=1.70, api=api, bm_pave=bm_trail_pave, bm_curb=bm_trail_pave, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.4, lamps=True, lamp_every_m=18.0,
-        cypress_pts=cypress_alley_pts, cypress_every_m=16.0, end_z=east_pad_z,
+        step_m=2.2, lamps=False, hedges=False, subtle_trail=True, start_z=qd_join_z,
     )
+    # 6b. West Highland Footpath: Flush from Prismari Atelier North Plinth (-117.5, -53.1) -> winding pass -> Lorehold Sunlit Mesa Ave (-114.2, 44.45)!
+    lh_join_z = verify_roads.raycast_terrain_z(terrain_bvh, -114.2, 47.46, api["sample_z"](-114.2, 47.46)) + 0.56
     _road(
-        [(119.4, -2.8), (115.0, -18.0), (110.5, -35.0)],
-        width=3.6, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=None,
+        [
+            (-117.5, -53.1), (-116.5, -34.0), (-114.0, -14.0),
+            (-112.5, 6.0), (-113.0, 26.0), (-114.2, 44.45),
+        ],
+        width=1.70, api=api, bm_pave=bm_trail_pave, bm_curb=bm_trail_pave, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.4, lamps=True, lamp_every_m=18.0,
-        cypress_pts=cypress_alley_pts, cypress_every_m=16.0, start_z=east_pad_z,
-    )
-
-    # 7. WEST INTER-COLLEGE CORRIDOR (Prismari SW <-> Lorehold NW Red-Mana Artisan & Relic Pass!)
-    west_pad_z = _pad(-118.0, 0.0, 4.4, api, bm_red_pave, bm_curb)
-    _road(
-        [(-118.0, -44.0), (-118.0, -24.0), (-118.0, -5.0)],
-        width=3.8, api=api, bm_pave=bm_basalt_pave, bm_curb=bm_curb, bm_hedge=None,
-        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.4, lamps=True, lamp_every_m=18.0,
-        cypress_pts=cypress_alley_pts, cypress_every_m=16.0, end_z=west_pad_z,
-    )
-    _road(
-        [(-118.0, 5.0), (-117.5, 24.0), (-116.5, 41.5)],
-        width=3.8, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
-        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.4, lamps=True, lamp_every_m=18.0,
-        cypress_pts=cypress_alley_pts, cypress_every_m=16.0, start_z=west_pad_z,
+        step_m=2.2, lamps=False, hedges=False, subtle_trail=True, end_z=lh_join_z,
     )
 
     # Guarantee 100% outward-pointing normals on all continuous mitered road/curb ribbons for FrontSide WebGL!
-    for bm_r in (bm_pave, bm_curb, bm_marble_pave, bm_red_pave, bm_basalt_pave, bm_hedge):
+    for bm_r in (bm_pave, bm_curb, bm_marble_pave, bm_red_pave, bm_basalt_pave, bm_trail_pave, bm_hedge):
         if len(bm_r.faces):
             bmesh.ops.recalc_face_normals(bm_r, faces=bm_r.faces)
 
@@ -637,6 +629,7 @@ def build_roads_and_terraces(col, api):
     api["create_obj"]("Roads_MarbleAvenues", bm_marble_pave, col, PAL["silver_ivory_b"], PAL["silver_ivory_t"], mat=mat_cel)
     api["create_obj"]("Roads_LoreholdRedstone", bm_red_pave, col, PAL["lore_terra_b"], PAL["lore_terra_t"], mat=mat_cel)
     api["create_obj"]("Roads_PrismariBasalt", bm_basalt_pave, col, PAL["basalt_bot"], PAL["basalt_top"], mat=mat_cel)
+    api["create_obj"]("Roads_WoodlandTrails", bm_trail_pave, col, "#6b6656", "#8f8974", mat=mat_cel)
     api["create_obj"]("Roads_WitherbloomBoardwalk", bm_wood, col, PAL["timber_b"], PAL["timber_t"], mat=mat_cel)
     api["create_obj"]("Roads_TrimmedHedges", bm_hedge, col, PAL["lawn_quad_b"], PAL["lawn_quad_t"], mat=mat_cel)
     api["create_obj"]("Roads_LampPosts", bm_post, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)

@@ -38,6 +38,7 @@ ROAD_PAVE_NAMES = [
     "Roads_MarbleAvenues",
     "Roads_LoreholdRedstone",
     "Roads_PrismariBasalt",
+    "Roads_WoodlandTrails",
 ]
 
 ROAD_ALL_NAMES = set(ROAD_PAVE_NAMES + [

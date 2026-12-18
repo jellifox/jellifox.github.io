@@ -334,17 +334,6 @@ def build_cozy_campus_clusters(col, api, is_clear_of_roads):
         (-108.0,   58.0,  28, 5.8, 4.2, 3.3, 2.8, "terra", False, True,  False), # Mesa Scroll-Mending Cottage
         (-138.0,   74.0,  42, 6.0, 4.4, 3.4, 2.9, "terra", True,  True,  False), # Relic Restoration Archive
         (-116.0,  118.0,  36, 5.6, 4.2, 3.3, 2.8, "terra", False, True,  False), # Pillardrop Cartographer's Lodge
-        # --- EAST INTER-COLLEGE CORRIDOR (Quandrix <-> Witherbloom Biomathematics Village!) ---
-        ( 107.0,   18.0,  16, 5.8, 4.2, 3.2, 2.9, "teal",  False, True,  True),  # Fibonacci Herbarium Cottage
-        ( 138.0,   30.0,  28, 5.6, 4.0, 3.2, 2.8, "teal",  True,  True,  False), # Quandrix South Greenhouse Annex
-        ( 133.0,  -14.0, -20, 5.8, 4.2, 3.2, 2.9, "slate", True,  True,  True),  # Witherbloom Border Apothecary Cottage
-        ( 104.0,  -16.0, -12, 5.4, 3.9, 3.1, 2.8, "teal",  False, True,  True),  # Bayou-Rim Tea & Seed Cottage
-        # --- WEST INTER-COLLEGE CORRIDOR (Prismari <-> Lorehold Artisan & Relic Pass!) ---
-        (-136.0,  -30.0, -24, 6.0, 4.4, 3.4, 3.0, "terra", True,  True,  False), # Prismari-Lorehold Ceramic Kiln Atelier
-        (-154.0,  -44.0,  18, 5.8, 4.2, 3.3, 2.9, "slate", False, True,  False), # Volcanic Glassblower's Cottage
-        (-136.0,   24.0,  26, 6.0, 4.4, 3.4, 2.9, "terra", True,  True,  True),  # Ancient Relic Restoration Cottage
-        (-154.0,   28.0,  40, 5.8, 4.2, 3.3, 2.9, "terra", False, True,  False), # Highland Cartographer's Lodge
-        (-102.0,   -6.0, -14, 5.4, 3.9, 3.1, 2.8, "slate", False, True,  True),  # West Pass Wayfarer's Tea House
     ]
 
     for cx, cy, rdeg, w, d, h, rh, rkind, tur, chm, awn in cottage_specs:
@@ -380,13 +369,6 @@ def build_cozy_campus_clusters(col, api, is_clear_of_roads):
         (108.0,   68.0, 3.3, 3.6, "teal",  True),   # Quandrix Golden-Ratio Conservatory
         ( 76.0,   98.0, 3.2, 3.6, "teal",  False),  # Quandrix Creek Astrolabe Gazebo
         (114.0,   36.0, 3.0, 3.4, "teal",  True),   # Quandrix South Meadow Proof-House
-        # East Inter-College Corridor Conservatories (Quandrix <-> Witherbloom!)
-        (134.0,   12.0, 3.6, 3.8, "teal",  True),   # Biomathematics Botanical Glasshouse
-        (128.0,  -28.0, 3.1, 3.4, "teal",  False),  # Bayou-Rim Botanical Gazebo
-        # West Inter-College Corridor Conservatories (Prismari <-> Lorehold!)
-        (-134.0,  -4.0, 3.6, 3.8, "terra", True),   # Western Highland Sculpture Conservatory
-        (-104.0, -22.0, 3.0, 3.4, "terra", False),  # Prismari North Approach Gazebo
-        (-104.0,  18.0, 3.0, 3.4, "terra", False),  # Lorehold South Approach Gazebo
     ]
 
     for cx, cy, rad, h, rkind, gls in gazebo_specs:
@@ -405,8 +387,6 @@ def build_cozy_campus_clusters(col, api, is_clear_of_roads):
         (-13.5,  52.5, 2.4, 5.2, "teal"),   # North Bridge West Gatekeeper Turret
         ( 13.5,  52.5, 2.4, 5.2, "teal"),   # North Bridge East Gatekeeper Turret
         (-30.0, -34.0, 2.1, 4.4, "terra"),  # West Meadow Owl-Post Bell Turret
-        (146.0,   0.0, 2.4, 5.4, "teal"),   # East Coastline Star-Gazing Bell Tower (Quandrix-Witherbloom)
-        (-152.0, -12.0, 2.5, 5.6, "terra"), # West Highland Watch & Kiln Bell Tower (Prismari-Lorehold)
     ]
     for cx, cy, rad, h, rkind in tower_specs:
         spot = _find_safe_spot(cx, cy, rad + 1.0, api, terrain_bvh, obstacle_bvhs, is_clear_of_roads)
@@ -440,9 +420,6 @@ def build_cozy_campus_clusters(col, api, is_clear_of_roads):
         # Framing Silverquill lower forecourt
         [(-32.0, 112.0), (-24.0, 111.0), (-16.0, 111.5)],
         [( 16.0, 111.5), ( 24.0, 111.0), ( 32.0, 112.0)],
-        # Framing East & West Inter-College Promenades
-        [(128.0,  20.0), (128.0,   6.0), (127.0,  -8.0)],
-        [(-126.0, -18.0), (-126.0,  0.0), (-126.0,  18.0)],
     ]
     for wr in wall_runs:
         _add_low_garden_wall(wr, api, terrain_bvh, obstacle_bvhs, is_clear_of_roads, bm_stone, bm_gold, bm_win)
