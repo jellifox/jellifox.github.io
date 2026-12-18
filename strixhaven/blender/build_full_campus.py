@@ -168,6 +168,7 @@ TERRAIN_STAMPS = [
     dict(name="StudentUnion",      shape="circle", cx=  64.0, cy= -60.0, z=  7.6, rx=11.5, ry=11.5, rot=0.0,               blend= 8.0),
     # --- 1. SILVERQUILL (NORTH) ---
     dict(name="GrandloftHall",     shape="box",    cx=   0.0, cy= 148.0, z= 18.0, rx=26.0, ry=20.0, rot=0.0,               blend=14.0),
+    dict(name="SilverquillGarden", shape="box",    cx=   0.0, cy= 177.0, z= 18.0, rx=22.0, ry=13.0, rot=0.0,               blend= 9.0),
     dict(name="RoseStage",         shape="circle", cx=  52.0, cy= 122.0, z= 14.0, rx=18.0, ry=18.0, rot=0.0,               blend=11.0),
     dict(name="Dramarium",         shape="box",    cx= -50.0, cy= 126.0, z= 15.0, rx=16.5, ry=13.5, rot=0.16,              blend=11.0),
     dict(name="SilverquillTeach",  shape="box",    cx= -36.0, cy= 166.0, z= 18.0, rx=12.0, ry=10.0, rot=math.radians(-14), blend= 9.0),
@@ -370,7 +371,7 @@ def evaluate_terrain(xx, yy):
     w_n_rim  = angular_sector(92.0,  0.34)
     rim_nw = smoothstep(218.0, 248.0, r + n_macro * 14.0) * w_nw_rim
     rim_sw = smoothstep(194.0, 238.0, r + n_macro * 18.0) * w_sw_rim
-    rim_n  = smoothstep(182.0, 234.0, r + n_macro * 16.0) * w_n_rim
+    rim_n  = smoothstep(194.0, 242.0, r + n_macro * 14.0) * w_n_rim
     # Horizontal sandstone mesa strata for NW Lorehold rim
     nw_lift = (24.0 + 26.0 * (n_ridge ** 1.3))
     nw_strata = np.floor(nw_lift / 6.0) * 6.0 + smoothstep(0.2, 0.8, (nw_lift % 6.0) / 6.0) * 6.0
@@ -632,14 +633,40 @@ def apply_vc_gradient(mesh, bot_hex, top_hex, sky_lift=0.05, ao_base=0.14):
             )
 
 
+def apply_polar_dome_uv(bm, radial_repeats=14.0, arc_tile_m=4.2, apex_z=46.5):
+    """True radial/polar dome UV projection: concentric circular courses radiating from the dome apex with ZERO seam stretch!"""
+    uv_layer = bm.loops.layers.uv.verify()
+    two_pi = 2.0 * math.pi
+    for face in bm.faces:
+        if not face.loops:
+            continue
+        v0 = face.loops[0].vert.co
+        ang0 = math.atan2(v0.y, v0.x)
+        for loop in face.loops:
+            v = loop.vert.co
+            ang = math.atan2(v.y, v.x)
+            while ang - ang0 > math.pi:
+                ang -= two_pi
+            while ang - ang0 < -math.pi:
+                ang += two_pi
+            u = (ang / two_pi) * radial_repeats
+            r_xy = math.hypot(v.x, v.y)
+            # Meridional arc distance from dome apex -> smooth concentric horizontal circular rings!
+            s_arc = math.hypot(r_xy, max(0.0, apex_z - v.z))
+            loop[uv_layer].uv = (u, s_arc / arc_tile_m)
+
+
 def create_obj(
     name, bm, col, bot_hex, top_hex, mat=None, smooth=False,
     loc=(0, 0, 0), rot=(0, 0, 0), ao_base=0.14,
-    tex_slug=None, tile_m=12.0, uv_band=None
+    tex_slug=None, tile_m=12.0, uv_band=None, uv_mode="box"
 ):
     bm.normal_update()
     if tex_slug:
-        apply_box_uv(bm, tile_m=tile_m, uv_band=uv_band)
+        if uv_mode == "polar_dome":
+            apply_polar_dome_uv(bm, radial_repeats=16.0, arc_tile_m=tile_m * 0.42)
+        else:
+            apply_box_uv(bm, tile_m=tile_m, uv_band=uv_band)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
@@ -1241,7 +1268,7 @@ def build_biblioplex_and_dawnbow(col):
     create_obj("Biblioplex_GoldFrieze", bm_frieze, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=10.0, uv_band="filigree")
     create_obj("Biblioplex_Mullions", bm_frame, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)
     create_obj("Biblioplex_OakDoors", bm_wood, col, PAL["timber_b"], PAL["timber_t"], mat=mat_cel)
-    create_obj("Biblioplex_VerdigrisRoofs", bm_roof, col, PAL["verdigris_b"], PAL["verdigris_t"], mat=mat_cel, smooth=True, tex_slug="03_verdigris_bronze", tile_m=11.0)
+    create_obj("Biblioplex_VerdigrisRoofs", bm_roof, col, PAL["verdigris_b"], PAL["verdigris_t"], mat=mat_cel, smooth=True, tex_slug="03_verdigris_bronze", tile_m=10.5, uv_mode="polar_dome")
     create_obj("Biblioplex_GildedCrown", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
     create_obj("Biblioplex_GlowingWindows", bm_win, col, PAL["window_warm"], "#fff2c6", mat=mat_win, ao_base=0.0)
 
@@ -1434,6 +1461,27 @@ def build_bridges(col):
     build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (0.0, 62.0), (0.0, 114.0), width=6.4, deck_z0=7.4, deck_z1=15.0, arches=5, obelisks=True)
     # 5. QUANDRIX CREEK ARCHED BRIDGE (Stadium NE Rim -> Quandrix Geometry Rotunda, cleanly spanning riv_quand!)
     build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (70.8, 18.8), (84.8, 60.3), width=4.6, deck_z0=7.8, deck_z1=7.1, arches=4, obelisks=True)
+    # 6. WITHERBLOOM BAYOU 2-ARCH CANAL BRIDGE + OCTAGONAL OVERLOOK TOWER + DRY-BANK STONE STAIRCASE!
+    #    Replaces the old river-diving ramp between Student Union (64,-60) and Potion Hall (104,-54)!
+    build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (72.2, -59.8), (87.8, -56.8), width=4.0, deck_z0=7.5, deck_z1=5.4, arches=2, obelisks=True)
+    # Solid octagonal riverside landing tower grounding cleanly to riverbed (-15.0)
+    add_cyl(bm_trim,  3.6, 3.2, 20.5, 8, loc=(88.6, -56.6, -15.0))
+    add_cyl(bm_stone, 3.3, 3.3,  0.45, 8, loc=(88.6, -56.6, 5.4))
+    # Grand straight stepped stone staircase descending cleanly down the dry bank into Potion Hall plinth (96.0, -55.2, z=-4.8)!
+    st_p0 = Vector((89.6, -56.4, 5.4))
+    st_p1 = Vector((96.8, -55.0, -4.6))
+    st_dv = st_p1 - st_p0
+    st_ang = math.atan2(st_dv.y, st_dv.x)
+    st_nx, st_ny = -math.sin(st_ang), math.cos(st_ang)
+    n_st = 14
+    for si in range(n_st):
+        t = (si + 0.5) / n_st
+        sp = st_p0.lerp(st_p1, t)
+        add_box(bm_stone, st_dv.xy.length / n_st + 0.25, 3.4, 14.0, loc=(sp.x, sp.y, sp.z - 14.0), rot=(0, 0, st_ang))
+    st_pitch = math.atan2(st_dv.z, st_dv.xy.length)
+    st_mid = (st_p0 + st_p1) * 0.5
+    for side in (-1.0, 1.0):
+        add_box(bm_trim, st_dv.length + 0.6, 0.52, 1.4, loc=(st_mid.x + st_nx * side * 1.9, st_mid.y + st_ny * side * 1.9, st_mid.z + 0.35), rot=(0, -st_pitch, st_ang), center_z=True)
 
     create_obj("Viaduct_Bridges_Masonry", bm_stone, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=15.0, uv_band="limestone")
     create_obj("Viaduct_Bridges_Trim", bm_trim, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=13.0, uv_band="limestone")
@@ -1857,22 +1905,35 @@ def build_silverquill_college(col):
         add_cyl(bm_ivory, 2.2, 0.12, 36.0, 4, loc=(gx + sx, gy + 8.5, gz + 1.8), rot=(0, 0, math.pi * 0.25))
         add_cyl(bm_gold,  0.22, 0.02, 3.6, 6, loc=(gx + sx, gy + 8.5, gz + 37.6))
 
-    # Iconic Forecourt Fountain-Pen Nib Obelisk in Circular Ink Basin + Twin Rectangular Black-Ink Reflecting Pools!
-    ob_x, ob_y, ob_z = 0.0, 133.2, gz + 0.1
-    add_cyl(bm_ivory, 3.6, 3.5, 0.55, 24, loc=(ob_x, ob_y, ob_z))
-    add_cyl(bm_obs,   3.1, 3.1, 0.18, 24, loc=(ob_x, ob_y, ob_z + 0.48))
-    add_cyl(bm_gold,  3.25, 3.25, 0.14, 24, loc=(ob_x, ob_y, ob_z + 0.52))
-    # Tall slender shaft + sculpted diamond fountain-pen nib crown with glowing golden ink heart!
-    add_cyl(bm_ivory, 0.82, 0.62, 8.2, 4, loc=(ob_x, ob_y, ob_z + 0.55), rot=(0, 0, math.pi * 0.25))
-    add_box(bm_gold,  1.25, 1.25, 0.28, loc=(ob_x, ob_y, ob_z + 8.75))
-    add_cyl(bm_obs,   0.95, 0.05, 3.2, 4, loc=(ob_x, ob_y, ob_z + 9.0), rot=(0, 0, math.pi * 0.25))
-    add_cyl(bm_win,   0.26, 0.26, 0.55, 6, loc=(ob_x, ob_y, ob_z + 10.1), center_z=True)
-    # Twin rectangular bronze-trimmed still black-ink reflecting pools flanking the forecourt
-    for sx in (-12.5, 12.5):
-        py_pool = 124.2
-        pz_pool = sample_z(sx, py_pool)
-        add_box(bm_gold, 8.0, 4.4, 0.55, loc=(sx, py_pool, pz_pool - 0.1))
-        add_box(bm_obs,  7.2, 3.6, 0.22, loc=(sx, py_pool, pz_pool + 0.36))
+    # --- SILVERQUILL INK-MIRROR BACK GARDEN (Spacious Tranquil Rear Courtyard at y=176, clear of all walls!) ---
+    bg_x, bg_y, bg_z = 0.0, 177.0, gz
+    add_retaining_skirt_box(bm_ivory, 40.0, 24.0, bg_z + 1.2, depth=16.0, loc=(bg_x, bg_y))
+    add_box(bm_ivory, 38.0, 22.0, 0.55, loc=(bg_x, bg_y, bg_z + 1.15))
+    # Low sculpted obsidian-and-gold garden balustrade framing the quiet rear courtyard
+    add_box(bm_obs,  38.2, 0.65, 1.05, loc=(bg_x, bg_y + 10.8, bg_z + 1.65))
+    add_box(bm_gold, 38.4, 0.72, 0.18, loc=(bg_x, bg_y + 10.8, bg_z + 2.70))
+    for side in (-1.0, 1.0):
+        add_box(bm_obs,  0.65, 21.8, 1.05, loc=(bg_x + side * 18.8, bg_y, bg_z + 1.65))
+        add_box(bm_gold, 0.72, 22.0, 0.18, loc=(bg_x + side * 18.8, bg_y, bg_z + 2.70))
+    # Centerpiece Fountain-Pen Nib Obelisk rising serenely from a generous circular bronze-rimmed black-ink fountain!
+    add_cyl(bm_ivory, 4.8, 4.6, 0.60, 28, loc=(bg_x, bg_y, bg_z + 1.65))
+    add_cyl(bm_obs,   4.1, 4.1, 0.20, 28, loc=(bg_x, bg_y, bg_z + 2.18))
+    add_cyl(bm_gold,  4.3, 4.3, 0.14, 28, loc=(bg_x, bg_y, bg_z + 2.22))
+    add_cyl(bm_ivory, 0.92, 0.68, 9.6, 4, loc=(bg_x, bg_y, bg_z + 2.25), rot=(0, 0, math.pi * 0.25))
+    add_box(bm_gold,  1.38, 1.38, 0.30, loc=(bg_x, bg_y, bg_z + 11.85))
+    add_cyl(bm_obs,   1.05, 0.05, 3.6, 4, loc=(bg_x, bg_y, bg_z + 12.15), rot=(0, 0, math.pi * 0.25))
+    add_cyl(bm_win,   0.30, 0.30, 0.62, 6, loc=(bg_x, bg_y, bg_z + 13.45), center_z=True)
+    # Twin spacious rectangular bronze-framed black-ink reflecting pools + crimson rose urns flanking the rear garden!
+    for side in (-1.0, 1.0):
+        px_p = bg_x + side * 11.5
+        add_box(bm_gold, 8.8, 4.8, 0.50, loc=(px_p, bg_y, bg_z + 1.65))
+        add_box(bm_obs,  8.0, 4.0, 0.22, loc=(px_p, bg_y, bg_z + 2.05))
+        # Classical carved marble garden benches & sculpted ink-rose shrubs around the reflecting pools
+        add_box(bm_ivory, 3.4, 0.95, 0.72, loc=(px_p, bg_y + 5.6, bg_z + 1.65))
+        for rx_o in (-3.2, 3.2):
+            add_cyl(bm_obs, 0.72, 0.55, 0.95, 8, loc=(px_p + rx_o, bg_y - 5.2, bg_z + 1.65))
+            res_r = bmesh.ops.create_icosphere(bm_rose, subdivisions=1, radius=0.68)
+            bmesh.ops.translate(bm_rose, verts=res_r["verts"], vec=(px_p + rx_o, bg_y - 5.2, bg_z + 3.0))
 
     bmesh.ops.recalc_face_normals(bm_obs, faces=bm_obs.faces)
 
@@ -2456,19 +2517,84 @@ def build_prismari_college(col):
         eb.data.materials.append(mat_el)
         link_obj(eb, col)
 
-    # C. FURYGALE (-118, -160, z=23.0) — Ward-Pylon Bounded Elemental Dueling Plateau!
+    # C. FURYGALE (-118, -160, z=23.0) — WILD SHATTERED ELEMENTAL MAELSTROM CRATER!
+    #    Shattered tilted rim slabs, blast-bent & snapped levitating ward obelisks, counter-spinning
+    #    ice-vs-fire storm vortex whips, jagged elemental fangs, and floating shattered storm boulders!
     fx, fy, fz = -118.0, -160.0, 23.0
-    add_retaining_skirt_cyl(bm_bas, 16.5, fz + 0.4, depth=14.0, segs=24, loc=(fx, fy))
-    add_cyl(bm_bas, 15.6, 15.0, 0.8, 24, loc=(fx, fy, fz))
-    # 8 warning ward obelisks enclosing the volatile Furygale arena
+    add_retaining_skirt_cyl(bm_bas, 17.0, fz + 0.4, depth=15.0, segs=24, loc=(fx, fy))
+    add_cyl(bm_bas, 15.8, 14.8, 0.9, 24, loc=(fx, fy, fz))
+
+    # 1. Shattered erupting basalt crater-rim fracture slabs blasting outward at chaotic angles!
+    for k in range(12):
+        a = 2.0 * math.pi * k / 12 + (k % 3) * 0.11
+        r_sl = 14.6 + (k % 2) * 1.6
+        sx_s, sy_s = fx + math.cos(a) * r_sl, fy + math.sin(a) * r_sl
+        h_s = 2.6 + (k % 4) * 1.4
+        tilt_out = 0.36 + (k % 3) * 0.14
+        add_box(bm_bas, 3.8 + (k % 2) * 1.4, 2.2, h_s, loc=(sx_s, sy_s, fz - 0.6), rot=(math.sin(a) * -tilt_out, math.cos(a) * tilt_out, a + math.pi * 0.5))
+
+    # 2. Storm-blasted Ward Obelisks (leaning wildly, 3 snapped in half with gilded tips levitating in mid-air!)
     for k in range(8):
-        a = 2.0 * math.pi * k / 8
+        a = 2.0 * math.pi * k / 8 + 0.15
         px, py = fx + math.cos(a) * 14.0, fy + math.sin(a) * 14.0
-        add_cyl(bm_bas, 1.1, 0.45, 7.5, 6, loc=(px, py, fz + 0.5))
-        add_cyl(bm_gold, 0.52, 0.10, 1.8, 6, loc=(px, py, fz + 8.0))
-    # Clashing rogue glacial blades & magma vortex spires in the center of Furygale
-    for ox, oy, rot_e, is_ice in [(-4.2, 2.0, (0.28, -0.22, 0.5), True), (4.0, -2.5, (-0.25, 0.30, -0.4), False), (0.0, 4.8, (0.2, 0.25, 1.0), True), (-1.5, -5.0, (-0.3, -0.2, 0.8), False)]:
-        add_cyl(bm_ice if is_ice else bm_fire, 2.2, 0.08, 14.5, 6, loc=(fx + ox, fy + oy, fz + 0.6), rot=rot_e)
+        if k in (1, 4, 6):
+            # Snapped ward pylon: jagged tilted stump + levitating fractured upper half & golden finial!
+            add_cyl(bm_bas, 1.15, 0.72, 4.2, 6, loc=(px, py, fz + 0.4), rot=(math.sin(a) * -0.22, math.cos(a) * 0.22, a))
+            bm_tip = bmesh.new()
+            add_cyl(bm_tip, 0.68, 0.38, 3.2, 6, loc=(0, 0, -1.6), rot=(0.35, -0.28, a))
+            add_cyl(bm_tip, 0.48, 0.08, 1.8, 6, loc=(0, 0,  1.6), rot=(0.35, -0.28, a))
+            create_obj(f"FLOAT_Furygale_WardTip_{k}", bm_tip, col, PAL["basalt_bot"], PAL["gold_top"], mat=mat_cel, loc=(px + math.cos(a) * 0.8, py + math.sin(a) * 0.8, fz + 8.6 + (k % 2) * 1.6))
+        else:
+            tilt_w = (0.24 if k % 2 == 0 else -0.18)
+            add_cyl(bm_bas, 1.15, 0.42, 7.8 + (k % 3) * 0.8, 6, loc=(px, py, fz + 0.4), rot=(math.sin(a) * tilt_w, -math.cos(a) * tilt_w, a))
+            add_cyl(bm_gold, 0.52, 0.08, 1.9, 6, loc=(px + math.cos(a) * tilt_w * 5.0, py + math.sin(a) * tilt_w * 5.0, fz + 8.1), rot=(math.sin(a) * tilt_w, -math.cos(a) * tilt_w, a))
+
+    # 3. Violent Clashing Jagged Ice Fangs, Molten Spires & Branching Storm Lightning Cracks across the Arena!
+    clash_specs = [
+        (-5.5,  2.8, ( 0.46, -0.35, 0.5), 14.5, True),
+        ( 5.2, -3.2, (-0.42,  0.48, -0.4), 15.2, False),
+        (-1.2,  6.4, ( 0.38,  0.42, 1.1), 12.8, True),
+        ( 2.4, -6.2, (-0.48, -0.34, 0.8), 13.5, False),
+        (-7.8, -4.0, ( 0.58,  0.22, 2.1),  9.8, False),
+        ( 7.6,  4.4, (-0.54, -0.28, 1.4), 10.4, True),
+        (-3.2, -1.8, ( 0.25, -0.52, 0.2), 11.6, True),
+        ( 3.0,  2.2, (-0.30,  0.50, 2.5), 11.2, False),
+    ]
+    for ox, oy, rot_e, ch_h, is_ice in clash_specs:
+        add_cyl(bm_ice if is_ice else bm_fire, 1.95, 0.06, ch_h, 5, loc=(fx + ox, fy + oy, fz + 0.4), rot=rot_e)
+
+    # 4. COUNTER-SPINNING DUAL-ELEMENT MAELSTROM VORTEX FUNNELS (Smooth 26-step curved swirling ribbons!)
+    for v_idx, (v_mat, v_col_b, v_col_t, twist_dir, r_mult) in enumerate([
+        (mat_fire, "#d94e1f", PAL["prism_fire"],  1.0, 1.0),
+        (mat_ice,  "#37b8cf", PAL["prism_ice"],  -1.0, 1.18),
+    ]):
+        bm_vort = bmesh.new()
+        n_steps_v = 26
+        for arm in range(3):
+            a_start = 2.0 * math.pi * arm / 3.0 + v_idx * 0.55
+            for s in range(n_steps_v):
+                t0, t1 = s / n_steps_v, (s + 1) / n_steps_v
+                a0 = a_start + twist_dir * t0 * math.pi * 3.1
+                a1 = a_start + twist_dir * t1 * math.pi * 3.1
+                r0 = (2.1 + (t0 ** 1.15) * 8.6) * r_mult
+                r1 = (2.1 + (t1 ** 1.15) * 8.6) * r_mult
+                p0 = Vector((math.cos(a0) * r0, math.sin(a0) * r0, 0.8 + t0 * 21.5))
+                p1 = Vector((math.cos(a1) * r1, math.sin(a1) * r1, 0.8 + t1 * 21.5))
+                dv = p1 - p0
+                rot_q = dv.normalized().to_track_quat("Z", "Y").to_euler()
+                rad_w = 0.58 * (1.0 - t0 * 0.65) + 0.10
+                add_cyl(bm_vort, rad_w, rad_w * 0.90, dv.length + 0.18, 6, loc=(p0 + p1) * 0.5, rot=rot_q, center_z=True)
+        create_obj(f"SPIN_Furygale_Vortex_{v_idx+1}", bm_vort, col, v_col_b, v_col_t, mat=v_mat, smooth=True, loc=(fx, fy, fz + 0.8), ao_base=0.0)
+
+    # 5. Six Levitating Fractured Basalt Storm Boulders ripped upward around the Furygale Maelstrom!
+    for bi in range(6):
+        ba = 2.0 * math.pi * bi / 6.0 + 0.4
+        br = 9.8 + (bi % 2) * 3.4
+        bz = fz + 6.5 + (bi % 3) * 4.4
+        bm_bldr = build_sculpted_rock(2.6 + (bi % 2) * 1.1, 2.2, 2.4 + (bi % 3) * 0.8, seed=1900 + bi * 23, taper_top=0.22)
+        create_obj(f"FLOAT_Furygale_Rock_{bi+1}", bm_bldr, col, PAL["basalt_bot"], PAL["basalt_top"], mat=mat_cel,
+                   loc=(fx + math.cos(ba) * br, fy + math.sin(ba) * br, bz), rot=(0.4 * bi, -0.3 * bi, ba),
+                   tex_slug="02_star_arch_basalt", tile_m=8.0)
 
     # Clean carved basalt architecture for Conjurot Hall (reserve 02_star_arch_basalt for natural sculpted arches & rocks!)
     create_obj("Prismari_BasaltMasonry", bm_bas, col, PAL["basalt_bot"], PAL["basalt_top"], mat=mat_cel)
@@ -2753,7 +2879,7 @@ def build_markers(col):
         "Campus_Prismari":    {"poi": (-132.0, -96.0, 18.0), "cam": (-52.0,  -26.0, 68.0)},
         "ConjurotHall":       {"poi": (-146.0,-112.0, 32.0), "cam": (-86.0,  -58.0, 56.0)},
         "OpusWalk":           {"poi": ( -96.0, -78.0, 14.0), "cam": (-60.0,  -44.0, 30.0)},
-        "Furygale":           {"poi": (-118.0,-160.0, 28.0), "cam": (-78.0, -118.0, 46.0)},
+        "Furygale":           {"poi": (-118.0,-160.0, 31.0), "cam": (-72.0, -112.0, 50.0)},
         "PrismariTeach":      {"poi": (-122.0, -60.0, 19.0), "cam": (-108.0, -96.0, 29.0)},
         "PrismariDorms":      {"poi": (-176.0, -76.0, 26.0), "cam": (-158.0, -40.0, 34.0)},
         # --- 5. LOREHOLD (Overview + 5 Landmarks) ---

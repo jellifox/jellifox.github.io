@@ -194,10 +194,10 @@ def build_silverquill_character(col, api):
     bm_hedge = bmesh.new()
     bm_parch = bmesh.new()
 
-    # 1. Symmetrical Obsidian-Curbed Rose Parterre Beds & Slender Silver-Gold Heraldic Pennants flanking Grandloft Forecourt!
+    # 1. Clean, Uncluttered Silverquill Forecourt: 2 Symmetrical Rose Parterre Beds + 2 Noticeboards (Obelisk & Ink Pools moved to Rear Garden!)
     for side in (-1.0, 1.0):
-        # Formal obsidian-framed white & ink-crimson rose garden bed
-        bx, by = side * 12.5, 130.5
+        # Formal obsidian-framed white & ink-crimson rose garden bed set cleanly back from the stairs
+        bx, by = side * 14.2, 129.0
         bz = sample_z(bx, by)
         add_box(bm_obs,   6.8, 3.2, 0.55, loc=(bx, by, bz - 0.1))
         add_box(bm_hedge, 6.0, 2.4, 0.65, loc=(bx, by, bz + 0.35))
@@ -205,17 +205,16 @@ def build_silverquill_character(col, api):
             res = bmesh.ops.create_icosphere(bm_rose, subdivisions=1, radius=0.45)
             bmesh.ops.translate(bm_rose, verts=res["verts"], vec=(bx + rx_o, by, bz + 1.15))
 
-        # Paired tall slender silver-gold heraldic pennant flagpoles lining the Grand Stairway arrival!
-        for fy in (118.0, 128.0):
-            fx = side * 6.8
-            fz = sample_z(fx, fy)
-            add_cyl(bm_obs,  0.34, 0.24, 0.85, 8, loc=(fx, fy, fz - 0.1))
-            add_cyl(bm_gold, 0.08, 0.05, 6.2,  6, loc=(fx, fy, fz + 0.7))
-            add_box(bm_obs,  0.10, 1.05, 3.2,  loc=(fx + side * 0.55, fy, fz + 3.6))
-            add_box(bm_gold, 0.14, 1.15, 0.22, loc=(fx + side * 0.55, fy, fz + 6.75))
+        # Single pair of slender silver-gold heraldic pennant flagpoles framing the stairway entrance (no clutter!)
+        fx, fy = side * 7.6, 122.0
+        fz = sample_z(fx, fy)
+        add_cyl(bm_obs,  0.34, 0.24, 0.85, 8, loc=(fx, fy, fz - 0.1))
+        add_cyl(bm_gold, 0.08, 0.05, 6.2,  6, loc=(fx, fy, fz + 0.7))
+        add_box(bm_obs,  0.10, 1.05, 3.2,  loc=(fx + side * 0.55, fy, fz + 3.6))
+        add_box(bm_gold, 0.14, 1.15, 0.22, loc=(fx + side * 0.55, fy, fz + 6.75))
 
-        # Carved Obsidian-Framed Campus Debate Noticeboard Monoliths (with pinned parchment broadsheets!)
-        nx, ny = side * 19.5, 136.5
+        # Carved Obsidian-Framed Campus Debate Noticeboard Monoliths flanking the outer marble apron
+        nx, ny = side * 20.5, 134.5
         nz = sample_z(nx, ny)
         add_box(bm_obs,   2.6, 0.45, 3.2, loc=(nx, ny, nz - 0.1), rot=(0, 0, side * -0.25))
         add_box(bm_gold,  2.8, 0.55, 0.25, loc=(nx, ny, nz + 3.1), rot=(0, 0, side * -0.25))

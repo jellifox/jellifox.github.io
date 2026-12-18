@@ -308,11 +308,18 @@ def build_roads_and_terraces(col, api):
         step_m=2.2, lamps=True, lamp_every_m=12.0, hedges=True,
         cypress_pts=cypress_alley_pts, cypress_every_m=11.0,
     )
+    # Split cross-walkway cleanly at left/right curbs of the Grand Stairway so ZERO streetlamp ever stands inside the stairs!
     _add_3d_stone_road(
-        [(-43.5, 121.0), (-18.0, 117.5), (0.0, 115.5), (18.0, 117.5), (40.0, 121.5)],
+        [(-43.5, 121.0), (-18.0, 117.5), (-3.2, 115.5)],
         width=3.8, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.5, lamps=True, lamp_every_m=18.0,
+        step_m=2.5, lamps=True, lamp_every_m=20.0,
+    )
+    _add_3d_stone_road(
+        [(3.2, 115.5), (18.0, 117.5), (40.0, 121.5)],
+        width=3.8, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
+        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+        step_m=2.5, lamps=True, lamp_every_m=20.0,
     )
     # Connecting marble walkways from Grandloft Plaza to Silverquill Oratory Hall & Ink-Spire Dorms!
     _add_3d_stone_road(
@@ -342,13 +349,7 @@ def build_roads_and_terraces(col, api):
         step_m=2.5, lamps=False,
     )
 
-    # 3. Witherbloom Bayou Stone Descent (connects cleanly into Potion Hall; swamp boardwalk handled seamlessly by build_witherbloom_college!)
-    _add_3d_stone_road(
-        [(73.0, -59.5), (84.0, -57.0), (94.5, -55.0)],
-        width=3.4, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
-        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.4, lamps=True, lamp_every_m=16.0,
-    )
+    # 3. Witherbloom Bayou River Crossing is now spanned by a 2-arch stone bridge + octagonal tower + dry-bank stair in build_bridges()!
 
     # 4. Prismari Basalt Cliff Ascent (Firejolt West -> Opus Walk -> Atelier Studio & Conjurot Hall)
     _add_3d_stone_road(

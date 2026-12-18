@@ -811,14 +811,18 @@ function mountWorld(object, sourceLabel) {
         speed: isCrystal ? 1.1 : 0.65,
       });
     } else if (name.startsWith('SPIN_')) {
+      const isVortex = name.includes('Furygale_Vortex');
       const isYOnly =
+        isVortex ||
         name.includes('Quandrix_Torus') ||
         name.includes('RoseStage_Dais') ||
         name.includes('Astrolabe') ||
         name.includes('WindMobile');
       spinNodes.push({
         obj: child,
-        speedY: name.includes('WindMobile') ? 0.55 : (isYOnly ? 0.24 : (name.includes('Ring_2') ? -0.52 : 0.40)),
+        speedY: isVortex
+          ? (name.endsWith('_2') ? -0.95 : 1.25)
+          : (name.includes('WindMobile') ? 0.55 : (isYOnly ? 0.24 : (name.includes('Ring_2') ? -0.52 : 0.40))),
         speedX: isYOnly ? 0.0 : (name.includes('Ring') ? 0.18 : 0.10),
       });
     }
@@ -1438,5 +1442,5 @@ function animate() {
   composer.render();
 }
 
-loadCampusGLB('./assets/strixhaven_campus.glb?v=dark27', 'Blender 六区完整校园 · 阶梯台地/石板大道/海湾群山全实装', true);
+loadCampusGLB('./assets/strixhaven_campus.glb?v=dark29', 'Blender 六区完整校园 · 阶梯台地/石板大道/海湾群山全实装', true);
 animate();
