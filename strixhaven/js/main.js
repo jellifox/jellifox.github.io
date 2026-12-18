@@ -175,16 +175,35 @@ const bloomPass = new UnrealBloomPass(
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
+const isCoarsePointer = window.matchMedia?.('(pointer: coarse)')?.matches ?? false;
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
+controls.enableZoom = true;
+controls.zoomSpeed = isCoarsePointer ? 1.85 : 1.4;
 controls.maxPolarAngle = Math.PI * 0.455;
 controls.minPolarAngle = 0.12;
-controls.minDistance = 16;
-controls.maxDistance = 380;
+controls.minDistance = 10;
+controls.maxDistance = 440;
 controls.panSpeed = 0.85;
 controls.rotateSpeed = 0.65;
+controls.touches = {
+  ONE: THREE.TOUCH.ROTATE,
+  TWO: THREE.TOUCH.DOLLY_PAN,
+};
 controls.target.set(0, 18, 4);
+
+// Shield iOS Safari & trackpad pinch from zooming the DOM page instead of the 3D camera
+['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
+  renderer.domElement.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+});
+renderer.domElement.addEventListener(
+  'wheel',
+  (e) => {
+    if (e.ctrlKey) e.preventDefault();
+  },
+  { passive: false },
+);
 
 // ---------------------------------------------------------------------------
 // Zero-Cost O(1) Baked Terrain Heightmap Camera Guard (0 raycasts/frame!)
@@ -268,7 +287,7 @@ function enforceCameraBounds() {
   controls.target.y = THREE.MathUtils.clamp(controls.target.y, -4, 58);
 
   // Keep camera strictly above local terrain/mountain shell & well above ocean water
-  const minCamY = Math.max(4.0, sampleTerrainFloor(camera.position.x, camera.position.z) + 6.5);
+  const minCamY = Math.max(2.5, sampleTerrainFloor(camera.position.x, camera.position.z) + 4.5);
   if (camera.position.y < minCamY) {
     camera.position.y = minCamY;
   }
