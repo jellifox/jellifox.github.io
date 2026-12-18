@@ -17,6 +17,8 @@ const canvasWrap = document.getElementById('canvas-wrap');
 const markersLayer = document.getElementById('markers-layer');
 const introVeil = document.getElementById('intro-veil');
 const introProgressBar = document.getElementById('intro-progress-bar');
+const introPhase = document.getElementById('intro-phase');
+const introPct = document.getElementById('intro-pct');
 const campusStrip = document.getElementById('campus-strip');
 const landmarkStrip = document.getElementById('landmark-strip');
 const storyCard = document.getElementById('story-card');
@@ -958,8 +960,19 @@ function tickIntroLoader() {
   if (loadReady && 1.0 - loadShownPct < 0.008) {
     loadShownPct = 1.0;
   }
+  const clamped = Math.max(0, Math.min(1, loadShownPct));
   if (introProgressBar) {
-    introProgressBar.style.transform = `scaleX(${Math.max(0, Math.min(1, loadShownPct)).toFixed(4)})`;
+    introProgressBar.style.transform = `scaleX(${clamped.toFixed(4)})`;
+  }
+  const intPct = Math.round(clamped * 100);
+  if (introPct) {
+    introPct.textContent = `${String(intPct).padStart(2, '0')}%`;
+  }
+  if (introPhase) {
+    if (intPct < 32) introPhase.textContent = '校准星拱仪';
+    else if (intPct < 72) introPhase.textContent = '绘制六大校区';
+    else if (intPct < 98) introPhase.textContent = '点亮暮金灯火';
+    else introPhase.textContent = '踏入书院';
   }
 
   const minHoldMs = prefersReducedMotion ? 80 : 920;
