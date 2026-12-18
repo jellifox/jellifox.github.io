@@ -592,6 +592,40 @@ def build_roads_and_terraces(col, api):
         step_m=2.2, lamps=True, lamp_every_m=16.0,
     )
 
+    # 6. EAST INTER-COLLEGE CORRIDOR (Quandrix NE <-> Witherbloom SE Green-Mana Biomathematics Promenade!)
+    east_pad_z = _pad(120.0, 2.0, 4.2, api, bm_marble_pave, bm_curb)
+    _road(
+        [(125.0, 38.0), (123.0, 22.0), (120.4, 6.8)],
+        width=3.6, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=None,
+        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+        step_m=2.4, lamps=True, lamp_every_m=18.0,
+        cypress_pts=cypress_alley_pts, cypress_every_m=16.0, end_z=east_pad_z,
+    )
+    _road(
+        [(119.4, -2.8), (115.0, -18.0), (110.5, -35.0)],
+        width=3.6, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=None,
+        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+        step_m=2.4, lamps=True, lamp_every_m=18.0,
+        cypress_pts=cypress_alley_pts, cypress_every_m=16.0, start_z=east_pad_z,
+    )
+
+    # 7. WEST INTER-COLLEGE CORRIDOR (Prismari SW <-> Lorehold NW Red-Mana Artisan & Relic Pass!)
+    west_pad_z = _pad(-118.0, 0.0, 4.4, api, bm_red_pave, bm_curb)
+    _road(
+        [(-118.0, -44.0), (-118.0, -24.0), (-118.0, -5.0)],
+        width=3.8, api=api, bm_pave=bm_basalt_pave, bm_curb=bm_curb, bm_hedge=None,
+        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+        step_m=2.4, lamps=True, lamp_every_m=18.0,
+        cypress_pts=cypress_alley_pts, cypress_every_m=16.0, end_z=west_pad_z,
+    )
+    _road(
+        [(-118.0, 5.0), (-117.5, 24.0), (-116.5, 41.5)],
+        width=3.8, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
+        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+        step_m=2.4, lamps=True, lamp_every_m=18.0,
+        cypress_pts=cypress_alley_pts, cypress_every_m=16.0, start_z=west_pad_z,
+    )
+
     # Guarantee 100% outward-pointing normals on all continuous mitered road/curb ribbons for FrontSide WebGL!
     for bm_r in (bm_pave, bm_curb, bm_marble_pave, bm_red_pave, bm_basalt_pave, bm_hedge):
         if len(bm_r.faces):
@@ -935,6 +969,13 @@ def build_architectural_foliage(col, api, cypress_alley_pts):
         # Prismari & Lorehold cozy mid-slope cushions
         ([(-94.0, -116.0), (-112.0, -138.0), (-136.0, -142.0)], 11.0, 16),
         ([(-108.0, 36.0), (-128.0, 40.0), (-150.0, 58.0)], 11.0, 16),
+        # --- NEW EAST & WEST INTER-COLLEGE CORRIDOR WOODLAND CUSHIONS ---
+        # East Corridor (Quandrix <-> Witherbloom coastal botanical groves!)
+        ([(100.0, -28.0), (102.0, 0.0), (104.0, 28.0)], 10.0, 16),
+        ([(138.0, -26.0), (144.0, 0.0), (142.0, 26.0)], 11.0, 18),
+        # West Corridor (Prismari <-> Lorehold highland valley groves!)
+        ([(-100.0, -34.0), (-98.0, 0.0), (-100.0, 32.0)], 10.0, 16),
+        ([(-144.0, -38.0), (-156.0, -4.0), (-148.0, 36.0)], 12.0, 22),
     ]
 
     placed_trees = []
@@ -994,6 +1035,9 @@ def build_architectural_foliage(col, api, cypress_alley_pts):
         ( 98.0,  78.0, 26.0, 14),
         (-112.0, -82.0, 26.0, 12),
         (-106.0,  72.0, 26.0, 12),
+        # East & West Inter-College Corridor flowering lawns
+        ( 122.0,   0.0, 28.0, 18),
+        (-126.0,   0.0, 30.0, 18),
     ]
     placed_shrubs = []
     for zx, zy, zrad, scount in shrub_zones:
