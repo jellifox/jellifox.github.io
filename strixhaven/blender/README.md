@@ -1,27 +1,25 @@
-# 斯翠海文 · Blender 建模协作说明
+# 斯翠海文 · Blender 建模与导出说明
 
-## 1. 首次生成 `.blend` 和 `.glb`
-把下面命令里的 `/path/to/blender` 换成你电脑上 Blender 可执行文件的路径即可：
-
+## 一键生成 `.blend` 与 `.glb`
 ```bash
-/path/to/blender --background --python strixhaven/blender/build_central_campus.py
+"/Users/changshuang/Library/Application Support/Steam/steamapps/common/Blender/Blender.app/Contents/MacOS/Blender" \
+  --background --python strixhaven/blender/build_full_campus.py
 ```
 
 运行后会生成：
-- `strixhaven/blender/strixhaven_central.blend`：分好 7 个集合（Collection）的可编辑工程文件；
-- `strixhaven/assets/central_campus.glb`：网页自动加载的轻量化 3D 场景。
+- `strixhaven/blender/strixhaven_campus.blend`：完整六大校区可编辑工程文件；
+- `strixhaven/assets/strixhaven_campus.glb`：Draco 压缩后的网页端 3D 场景。
 
-## 2. 在 Blender 里手工微调后的同步方式
-你在 Blender 里随便移动建筑、修改尖塔、微调机位后，有两种方式同步到网页：
-1. **一键命令行导出**：保存 `strixhaven_central.blend` 后运行（或让我帮你跑）：
-   ```bash
-   /path/to/blender strixhaven/blender/strixhaven_central.blend --background --python strixhaven/blender/export_glb.py
-   ```
-2. **手动导出 / 拖拽预览**：在 Blender 里 `File → Export → glTF 2.0 (.glb)` 覆盖到 `strixhaven/assets/central_campus.glb`；或者直接把导出的 `.glb` **拖进打开的浏览器页面**就能即时预览效果！
+## 模块结构
+- `build_full_campus.py`：主入口、地形与水系、中心校区、五大学院标志建筑与导出；
+- `build_campus_life_and_halls.py`：中央三一教学楼、巴洛克宿舍、集市与五院教学楼/宿舍；
+- `build_landscape_and_roads.py`：连续斜接道路与石阶、6 处圆形枢纽广场、海港/水渠边界与林带；
+- `build_college_character.py`：各学院专属建筑周边生活细节；
+- `build_park_details.py`：全岛 13 处学院主题空地小景（12 个静态合批网格）；
+- `generate_material_swatches.py`：生成 `assets/materials/` 下的 6 套风格化材质贴图。
 
-## 3. 命名即交互规范（网页自动识别）
-在大纲视图（Outliner）里保留这些前缀，网页端会自动绑定动画与交互：
-- `POI_<名称>`：景点卡片的锚点位置（如 `POI_Biblioplex`、`POI_Stadium`）
-- `CAM_<名称>`：点击该景点时相机的理想落点（如 `CAM_Biblioplex`）
-- `FLOAT_<名称>`：自动缓慢上下呼吸悬浮（晨曦之弓浮石、浮云、竞技场悬浮塔、火炬火焰）
-- `SPIN_<名称>`：自动缓慢自转（大图书馆核心的 Snarl 与黄金星环）
+## 命名即交互规范（网页自动识别）
+- `POI_<名称>` / `CAM_<名称>`：景点卡片锚点与镜头落点；
+- `FLOAT_<名称>`：缓慢悬浮动画（晨曦之弓浮石、狂风怒区碎石等）；
+- `SPIN_<名称>`：缓慢自转动画（Snarl 核心、量析浮环、狂风气旋等）；
+- `WATERFALL_<名称>`：动态瀑布着色器。
