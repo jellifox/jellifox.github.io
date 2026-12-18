@@ -448,18 +448,21 @@ function createCelLagoonMaterial() {
 }
 
 // ---------------------------------------------------------------------------
-// Arcane Golden Motes (Snarl) + Emerald Spores (Witherbloom Bayou)
+// Arcane Golden Motes (Snarl) + Emerald Spores (Witherbloom) + Ice/Fire Embers (Prismari)
 // ---------------------------------------------------------------------------
-const moteCount = 150;
+const moteCount = 210;
 const moteGeo = new THREE.BufferGeometry();
 const motePos = new Float32Array(moteCount * 3);
 const motePhase = new Float32Array(moteCount);
 const moteCol = new Float32Array(moteCount * 3);
 const goldC = new THREE.Color('#ffe89e');
 const sporeC = new THREE.Color('#5ef0d4');
+const prismIceC = new THREE.Color('#78f0ff');
+const prismFireC = new THREE.Color('#ff984f');
 
 for (let i = 0; i < moteCount; i++) {
-  if (i < 90) {
+  if (i < 85) {
+    // Central Biblioplex Snarl golden motes
     const rad = 3 + Math.random() * 16;
     const ang = Math.random() * Math.PI * 2;
     motePos[i * 3] = Math.cos(ang) * rad;
@@ -468,13 +471,23 @@ for (let i = 0; i < moteCount; i++) {
     moteCol[i * 3] = goldC.r;
     moteCol[i * 3 + 1] = goldC.g;
     moteCol[i * 3 + 2] = goldC.b;
-  } else {
+  } else if (i < 150) {
+    // Witherbloom SE Bayou glowing emerald spores
     motePos[i * 3] = 95 + Math.random() * 90;
     motePos[i * 3 + 1] = -6 + Math.random() * 14;
     motePos[i * 3 + 2] = 45 + Math.random() * 95;
     moteCol[i * 3] = sporeC.r;
     moteCol[i * 3 + 1] = sporeC.g;
     moteCol[i * 3 + 2] = sporeC.b;
+  } else {
+    // Prismari SW Cliffside mad-artist elemental ice & fire embers
+    motePos[i * 3] = -182 + Math.random() * 88;
+    motePos[i * 3 + 1] = 16 + Math.random() * 20;
+    motePos[i * 3 + 2] = 56 + Math.random() * 106;
+    const c = i % 2 === 0 ? prismIceC : prismFireC;
+    moteCol[i * 3] = c.r;
+    moteCol[i * 3 + 1] = c.g;
+    moteCol[i * 3 + 2] = c.b;
   }
   motePhase[i] = Math.random() * Math.PI * 2;
 }
@@ -519,6 +532,66 @@ const motes = new THREE.Points(
 scene.add(motes);
 
 // ---------------------------------------------------------------------------
+// Localized Ground-Hugging Swamp Mist (Strictly Witherbloom SE Bayou ONLY!)
+// ---------------------------------------------------------------------------
+const bayouMistMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  uniforms: {
+    uTime: shaderTime,
+    uMistColor: { value: new THREE.Color('#8ec2b4') },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform vec3 uMistColor;
+    varying vec2 vUv;
+    float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p); vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
+        mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x),
+        f.y
+      );
+    }
+    void main() {
+      float d = length(vUv - vec2(0.5)) * 2.0;
+      float radial = smoothstep(1.0, 0.18, d);
+      float wisp = vnoise(vUv * 4.2 + vec2(uTime * 0.055, -uTime * 0.035)) * 0.65
+                 + vnoise(vUv * 8.5 + vec2(-uTime * 0.04, uTime * 0.045)) * 0.35;
+      float alpha = radial * smoothstep(0.28, 0.82, wisp) * 0.25;
+      if (alpha < 0.005) discard;
+      gl_FragColor = vec4(uMistColor, alpha);
+    }
+  `,
+});
+
+const bayouMistMeshes = [];
+for (const [mx, my, mz, rad] of [
+  [158, -7.8, 56, 38],
+  [168, -7.2, 72, 42],
+  [142, -7.6, 82, 36],
+  [124, -7.4, 96, 34],
+  [156, -6.9, 108, 40],
+  [114, -7.9, 64, 30],
+]) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(rad, rad), bayouMistMat);
+  m.rotation.x = -Math.PI * 0.5;
+  m.position.set(mx, my, mz);
+  scene.add(m);
+  bayouMistMeshes.push(m);
+}
+
+// ---------------------------------------------------------------------------
 // State: Loaded World, Anchors & Two-Level 6-Campus Navigation
 // ---------------------------------------------------------------------------
 let worldRoot = null;
@@ -526,7 +599,7 @@ const floatNodes = [];
 const spinNodes = [];
 const emissiveMats = [];
 const waterMaterials = [];
-const excludeFromOutline = [skyDome, motes];
+const excludeFromOutline = [skyDome, motes, ...bayouMistMeshes];
 const anchors = new Map();
 
 let activeCampusId = 'all';
@@ -589,7 +662,7 @@ function mountWorld(object, sourceLabel) {
   emissiveMats.length = 0;
   waterMaterials.length = 0;
   excludeFromOutline.length = 0;
-  excludeFromOutline.push(skyDome, motes);
+  excludeFromOutline.push(skyDome, motes, ...bayouMistMeshes);
   resetDefaultAnchors();
 
   const waterfallMat = createCelWaterfallMaterial();
@@ -634,11 +707,15 @@ function mountWorld(object, sourceLabel) {
         speed: isCrystal ? 1.1 : 0.65,
       });
     } else if (name.startsWith('SPIN_')) {
-      const isTorus = name.includes('Quandrix_Torus') || name.includes('RoseStage_Dais') || name.includes('Astrolabe');
+      const isYOnly =
+        name.includes('Quandrix_Torus') ||
+        name.includes('RoseStage_Dais') ||
+        name.includes('Astrolabe') ||
+        name.includes('WindMobile');
       spinNodes.push({
         obj: child,
-        speedY: isTorus ? 0.24 : (name.includes('Ring_2') ? -0.52 : 0.40),
-        speedX: isTorus ? 0.0 : (name.includes('Ring') ? 0.18 : 0.10),
+        speedY: name.includes('WindMobile') ? 0.55 : (isYOnly ? 0.24 : (name.includes('Ring_2') ? -0.52 : 0.40)),
+        speedX: isYOnly ? 0.0 : (name.includes('Ring') ? 0.18 : 0.10),
       });
     }
 
@@ -1230,5 +1307,5 @@ function animate() {
   composer.render();
 }
 
-loadCampusGLB('./assets/strixhaven_campus.glb?v=dark17', 'Blender 六区完整校园 · 阶梯台地/石板大道/海湾群山全实装', true);
+loadCampusGLB('./assets/strixhaven_campus.glb?v=dark20', 'Blender 六区完整校园 · 阶梯台地/石板大道/海湾群山全实装', true);
 animate();
