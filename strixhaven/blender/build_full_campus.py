@@ -911,6 +911,11 @@ def build_full_terrain_and_hydrology(col):
         + list(np.linspace(144.0, 252.0, 30))
     )
 
+    # 2 watertight outer cliff-back rings sealing NW/SW/N mountain rims cleanly down below WATER_LEVEL!
+    # (+448 verts total = 0% perf cost; eliminates hollow terrain shell when orbiting behind outer mountains!)
+    n_core_rings = len(radii)
+    radii = radii + [265.0, 280.0]
+
     xs_list = [0.0]
     ys_list = [0.0]
     for rad in radii:
@@ -923,6 +928,15 @@ def build_full_terrain_and_hydrology(col):
     yy = np.array(ys_list, dtype=np.float32)[:, None]
     zz, biome_w = evaluate_terrain(xx, yy)
     zz = zz[:, 0]
+
+    # Taper the 2 outer skirt rings smoothly from the r=252 crest straight down below sea floor (-14.5m)
+    crest_start = 1 + (n_core_rings - 1) * segs
+    mid_start = 1 + n_core_rings * segs
+    bot_start = 1 + (n_core_rings + 1) * segs
+    for s in range(segs):
+        z_crest = float(zz[crest_start + s])
+        zz[mid_start + s] = min(z_crest, max(WATER_LEVEL - 5.5, z_crest * 0.42 - 3.5))
+        zz[bot_start + s] = WATER_LEVEL - 5.5
 
     bm = bmesh.new()
     v_center = bm.verts.new((0.0, 0.0, float(zz[0])))

@@ -178,13 +178,101 @@ composer.addPass(new OutputPass());
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
-controls.maxPolarAngle = Math.PI * 0.478;
+controls.maxPolarAngle = Math.PI * 0.455;
 controls.minPolarAngle = 0.12;
 controls.minDistance = 16;
 controls.maxDistance = 380;
 controls.panSpeed = 0.85;
 controls.rotateSpeed = 0.65;
 controls.target.set(0, 18, 4);
+
+// ---------------------------------------------------------------------------
+// Zero-Cost O(1) Baked Terrain Heightmap Camera Guard (0 raycasts/frame!)
+// ---------------------------------------------------------------------------
+const TH_GRID_N = 96;
+const TH_HALF = 290;
+const TH_SPAN = TH_HALF * 2;
+const TH_BASE = -9.0;
+const terrainHeightGrid = new Float32Array(TH_GRID_N * TH_GRID_N).fill(TH_BASE);
+let hasTerrainGrid = false;
+
+function bakeTerrainHeightGrid(root) {
+  terrainHeightGrid.fill(TH_BASE);
+  root.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  let found = false;
+
+  root.traverse((child) => {
+    if (!child.isMesh || !child.geometry?.attributes?.position) return;
+    if (!child.name.includes('Terrain')) return;
+    found = true;
+    const pos = child.geometry.attributes.position;
+    const mat = child.matrixWorld;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(mat);
+      const gx = Math.floor(((v.x + TH_HALF) / TH_SPAN) * TH_GRID_N);
+      const gz = Math.floor(((v.z + TH_HALF) / TH_SPAN) * TH_GRID_N);
+      if (gx >= 0 && gx < TH_GRID_N && gz >= 0 && gz < TH_GRID_N) {
+        const idx = gz * TH_GRID_N + gx;
+        if (v.y > terrainHeightGrid[idx]) terrainHeightGrid[idx] = v.y;
+      }
+    }
+  });
+
+  if (found) {
+    // 1 fast 3x3 max-dilation pass (~8m lateral cliff buffer) so camera never grazes cliff shells
+    const src = new Float32Array(terrainHeightGrid);
+    for (let gz = 0; gz < TH_GRID_N; gz++) {
+      for (let gx = 0; gx < TH_GRID_N; gx++) {
+        let m = src[gz * TH_GRID_N + gx];
+        for (let dz = -1; dz <= 1; dz++) {
+          const nz = gz + dz;
+          if (nz < 0 || nz >= TH_GRID_N) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = gx + dx;
+            if (nx < 0 || nx >= TH_GRID_N) continue;
+            const val = src[nz * TH_GRID_N + nx];
+            if (val > m) m = val;
+          }
+        }
+        terrainHeightGrid[gz * TH_GRID_N + gx] = m;
+      }
+    }
+  }
+  hasTerrainGrid = found;
+}
+
+function sampleTerrainFloor(wx, wz) {
+  if (!hasTerrainGrid) return TH_BASE;
+  const fx = ((wx + TH_HALF) / TH_SPAN) * (TH_GRID_N - 1);
+  const fz = ((wz + TH_HALF) / TH_SPAN) * (TH_GRID_N - 1);
+  if (fx < 0 || fx >= TH_GRID_N - 1 || fz < 0 || fz >= TH_GRID_N - 1) return TH_BASE;
+  const x0 = Math.floor(fx);
+  const z0 = Math.floor(fz);
+  const tx = fx - x0;
+  const tz = fz - z0;
+  const i00 = z0 * TH_GRID_N + x0;
+  const h00 = terrainHeightGrid[i00];
+  const h10 = terrainHeightGrid[i00 + 1];
+  const h01 = terrainHeightGrid[i00 + TH_GRID_N];
+  const h11 = terrainHeightGrid[i00 + TH_GRID_N + 1];
+  const hx0 = h00 + (h10 - h00) * tx;
+  const hx1 = h01 + (h11 - h01) * tx;
+  return hx0 + (hx1 - hx0) * tz;
+}
+
+function enforceCameraBounds() {
+  // Prevent panning target underground or off the island
+  controls.target.x = THREE.MathUtils.clamp(controls.target.x, -190, 190);
+  controls.target.z = THREE.MathUtils.clamp(controls.target.z, -190, 190);
+  controls.target.y = THREE.MathUtils.clamp(controls.target.y, -4, 58);
+
+  // Keep camera strictly above local terrain/mountain shell & well above ocean water
+  const minCamY = Math.max(4.0, sampleTerrainFloor(camera.position.x, camera.position.z) + 6.5);
+  if (camera.position.y < minCamY) {
+    camera.position.y = minCamY;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Dark-Academia Twilight Sky Dome
@@ -796,7 +884,7 @@ function mountWorld(object, sourceLabel) {
           normalMap: normalTex,
           normalScale: new THREE.Vector2(0.38, 0.38),
           gradientMap: celGradientMap,
-          side: isTerrain ? THREE.DoubleSide : THREE.FrontSide,
+          side: THREE.FrontSide,
         });
         child.castShadow = !isTerrain;
         child.receiveShadow = true;
@@ -808,6 +896,7 @@ function mountWorld(object, sourceLabel) {
   if (snarlObj) snarlObj.getWorldPosition(snarlLight.position);
 
   scene.add(worldRoot);
+  bakeTerrainHeightGrid(worldRoot);
   modelBadge.textContent = sourceLabel;
 }
 
@@ -1302,10 +1391,11 @@ function animate() {
   }
 
   controls.update();
+  enforceCameraBounds();
   updatePins();
   renderNormalDepthPass();
   composer.render();
 }
 
-loadCampusGLB('./assets/strixhaven_campus.glb?v=dark20', 'Blender 六区完整校园 · 阶梯台地/石板大道/海湾群山全实装', true);
+loadCampusGLB('./assets/strixhaven_campus.glb?v=dark21', 'Blender 六区完整校园 · 阶梯台地/石板大道/海湾群山全实装', true);
 animate();
