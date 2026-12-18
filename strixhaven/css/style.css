@@ -151,24 +151,24 @@ button:focus-visible {
   transform: translateY(-10px);
 }
 
-/* Single minimal 1px-stroke Star-Arch line monogram (draws cleanly once) */
+/* Minimalist wide spread-winged Strixhaven owl colophon (0% tombstone!) */
 .intro-mark {
-  width: 22px;
-  height: 25px;
+  width: 40px;
+  height: 22px;
   color: #8c6d3b;
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
-.intro-mark-arch {
-  stroke-dasharray: 64;
-  stroke-dashoffset: 64;
-  animation: drawArch 0.95s var(--ease-out) 0.08s forwards;
+.intro-mark-wings path {
+  stroke-dasharray: 42;
+  stroke-dashoffset: 42;
+  animation: drawOwl 0.92s var(--ease-out) 0.06s forwards;
 }
 
 .intro-mark-star {
-  transform-origin: 14px 17px;
+  transform-origin: 24px 3.8px;
   opacity: 0;
-  animation: starAppear 0.65s var(--ease-out) 0.42s forwards;
+  animation: starAppear 0.65s var(--ease-out) 0.36s forwards;
 }
 
 /* Editorial Garamond Italic Wordmark */
@@ -203,7 +203,7 @@ button:focus-visible {
   will-change: transform;
 }
 
-@keyframes drawArch {
+@keyframes drawOwl {
   to {
     stroke-dashoffset: 0;
   }
@@ -857,7 +857,7 @@ body[data-mood='dawn'] .stop-btn.is-active {
 
 /* ---------- Accessibility ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .intro-mark-arch,
+  .intro-mark-wings path,
   .intro-mark-star,
   .intro-wordmark {
     animation: none !important;
