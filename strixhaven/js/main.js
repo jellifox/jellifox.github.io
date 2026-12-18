@@ -216,39 +216,102 @@ renderer.domElement.addEventListener(
 
 // ---------------------------------------------------------------------------
 // Zero-Cost O(1) Baked Terrain Heightmap Camera Guard (0 raycasts/frame!)
+// Covers both Strixhaven_Full_Terrain and Continent_WesternRange up to ±640m
+// via load-time triangle rasterization so low-poly outer mountains never clip.
 // ---------------------------------------------------------------------------
-const TH_GRID_N = 96;
-const TH_HALF = 290;
+const TH_GRID_N = 192;
+const TH_HALF = 640;
 const TH_SPAN = TH_HALF * 2;
+const TH_CELL = TH_SPAN / TH_GRID_N;
 const TH_BASE = -9.0;
 const terrainHeightGrid = new Float32Array(TH_GRID_N * TH_GRID_N).fill(TH_BASE);
 let hasTerrainGrid = false;
 
+function splatTerrainPoint(wx, wy, wz) {
+  const gx = Math.floor(((wx + TH_HALF) / TH_SPAN) * TH_GRID_N);
+  const gz = Math.floor(((wz + TH_HALF) / TH_SPAN) * TH_GRID_N);
+  if (gx >= 0 && gx < TH_GRID_N && gz >= 0 && gz < TH_GRID_N) {
+    const idx = gz * TH_GRID_N + gx;
+    if (wy > terrainHeightGrid[idx]) terrainHeightGrid[idx] = wy;
+  }
+}
+
+function rasterizeTerrainTriangle(a, b, c) {
+  splatTerrainPoint(a.x, a.y, a.z);
+  splatTerrainPoint(b.x, b.y, b.z);
+  splatTerrainPoint(c.x, c.y, c.z);
+
+  const minX = Math.min(a.x, b.x, c.x);
+  const maxX = Math.max(a.x, b.x, c.x);
+  const minZ = Math.min(a.z, b.z, c.z);
+  const maxZ = Math.max(a.z, b.z, c.z);
+
+  const gx0 = Math.max(0, Math.floor(((minX + TH_HALF) / TH_SPAN) * TH_GRID_N));
+  const gx1 = Math.min(TH_GRID_N - 1, Math.floor(((maxX + TH_HALF) / TH_SPAN) * TH_GRID_N));
+  const gz0 = Math.max(0, Math.floor(((minZ + TH_HALF) / TH_SPAN) * TH_GRID_N));
+  const gz1 = Math.min(TH_GRID_N - 1, Math.floor(((maxZ + TH_HALF) / TH_SPAN) * TH_GRID_N));
+  if (gx0 > gx1 || gz0 > gz1) return;
+
+  const denom = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+  if (Math.abs(denom) < 1e-6) return;
+  const invDenom = 1.0 / denom;
+  const maxY = Math.max(a.y, b.y, c.y);
+
+  for (let gz = gz0; gz <= gz1; gz++) {
+    const wz = -TH_HALF + (gz + 0.5) * TH_CELL;
+    const rowOff = gz * TH_GRID_N;
+    for (let gx = gx0; gx <= gx1; gx++) {
+      const wx = -TH_HALF + (gx + 0.5) * TH_CELL;
+      const w0 = ((b.z - c.z) * (wx - c.x) + (c.x - b.x) * (wz - c.z)) * invDenom;
+      if (w0 < -0.06) continue;
+      const w1 = ((c.z - a.z) * (wx - c.x) + (a.x - c.x) * (wz - c.z)) * invDenom;
+      if (w1 < -0.06) continue;
+      const w2 = 1.0 - w0 - w1;
+      if (w2 < -0.06) continue;
+      const y = Math.min(maxY, w0 * a.y + w1 * b.y + w2 * c.y);
+      const idx = rowOff + gx;
+      if (y > terrainHeightGrid[idx]) terrainHeightGrid[idx] = y;
+    }
+  }
+}
+
 function bakeTerrainHeightGrid(root) {
   terrainHeightGrid.fill(TH_BASE);
   root.updateMatrixWorld(true);
-  const v = new THREE.Vector3();
+  const vA = new THREE.Vector3();
+  const vB = new THREE.Vector3();
+  const vC = new THREE.Vector3();
   let found = false;
 
   root.traverse((child) => {
     if (!child.isMesh || !child.geometry?.attributes?.position) return;
-    if (!child.name.includes('Terrain')) return;
+    const isGround = child.name.includes('Terrain') || child.name.includes('Continent');
+    if (!isGround) return;
     found = true;
     const pos = child.geometry.attributes.position;
+    const index = child.geometry.index;
     const mat = child.matrixWorld;
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(mat);
-      const gx = Math.floor(((v.x + TH_HALF) / TH_SPAN) * TH_GRID_N);
-      const gz = Math.floor(((v.z + TH_HALF) / TH_SPAN) * TH_GRID_N);
-      if (gx >= 0 && gx < TH_GRID_N && gz >= 0 && gz < TH_GRID_N) {
-        const idx = gz * TH_GRID_N + gx;
-        if (v.y > terrainHeightGrid[idx]) terrainHeightGrid[idx] = v.y;
+    if (index) {
+      const count = index.count;
+      for (let i = 0; i + 2 < count; i += 3) {
+        vA.fromBufferAttribute(pos, index.getX(i)).applyMatrix4(mat);
+        vB.fromBufferAttribute(pos, index.getX(i + 1)).applyMatrix4(mat);
+        vC.fromBufferAttribute(pos, index.getX(i + 2)).applyMatrix4(mat);
+        rasterizeTerrainTriangle(vA, vB, vC);
+      }
+    } else {
+      const count = pos.count;
+      for (let i = 0; i + 2 < count; i += 3) {
+        vA.fromBufferAttribute(pos, i).applyMatrix4(mat);
+        vB.fromBufferAttribute(pos, i + 1).applyMatrix4(mat);
+        vC.fromBufferAttribute(pos, i + 2).applyMatrix4(mat);
+        rasterizeTerrainTriangle(vA, vB, vC);
       }
     }
   });
 
   if (found) {
-    // 1 fast 3x3 max-dilation pass (~8m lateral cliff buffer) so camera never grazes cliff shells
+    // 1 fast 3x3 max-dilation pass (~7-10m lateral cliff buffer) so camera near-plane never grazes slopes
     const src = new Float32Array(terrainHeightGrid);
     for (let gz = 0; gz < TH_GRID_N; gz++) {
       for (let gx = 0; gx < TH_GRID_N; gx++) {
@@ -272,13 +335,12 @@ function bakeTerrainHeightGrid(root) {
 
 function sampleTerrainFloor(wx, wz) {
   if (!hasTerrainGrid) return TH_BASE;
-  const fx = ((wx + TH_HALF) / TH_SPAN) * (TH_GRID_N - 1);
-  const fz = ((wz + TH_HALF) / TH_SPAN) * (TH_GRID_N - 1);
-  if (fx < 0 || fx >= TH_GRID_N - 1 || fz < 0 || fz >= TH_GRID_N - 1) return TH_BASE;
-  const x0 = Math.floor(fx);
-  const z0 = Math.floor(fz);
-  const tx = fx - x0;
-  const tz = fz - z0;
+  const fx = ((wx + TH_HALF) / TH_SPAN) * TH_GRID_N - 0.5;
+  const fz = ((wz + TH_HALF) / TH_SPAN) * TH_GRID_N - 0.5;
+  const x0 = Math.max(0, Math.min(TH_GRID_N - 2, Math.floor(fx)));
+  const z0 = Math.max(0, Math.min(TH_GRID_N - 2, Math.floor(fz)));
+  const tx = Math.max(0, Math.min(1, fx - x0));
+  const tz = Math.max(0, Math.min(1, fz - z0));
   const i00 = z0 * TH_GRID_N + x0;
   const h00 = terrainHeightGrid[i00];
   const h10 = terrainHeightGrid[i00 + 1];
@@ -291,14 +353,20 @@ function sampleTerrainFloor(wx, wz) {
 
 function enforceCameraBounds() {
   // Prevent panning target underground or off the island
-  controls.target.x = THREE.MathUtils.clamp(controls.target.x, -190, 190);
-  controls.target.z = THREE.MathUtils.clamp(controls.target.z, -190, 190);
-  controls.target.y = THREE.MathUtils.clamp(controls.target.y, -4, 58);
+  const tx = THREE.MathUtils.clamp(controls.target.x, -190, 190);
+  const tz = THREE.MathUtils.clamp(controls.target.z, -190, 190);
+  const ty = THREE.MathUtils.clamp(controls.target.y, -4, 58);
+  let adjusted = tx !== controls.target.x || ty !== controls.target.y || tz !== controls.target.z;
+  controls.target.set(tx, ty, tz);
 
-  // Keep camera strictly above local terrain/mountain shell & well above ocean water
-  const minCamY = Math.max(2.5, sampleTerrainFloor(camera.position.x, camera.position.z) + 4.5);
+  // Keep camera strictly above local terrain + western continental mountain shell & ocean water
+  const minCamY = Math.max(2.5, sampleTerrainFloor(camera.position.x, camera.position.z) + 6.5);
   if (camera.position.y < minCamY) {
     camera.position.y = minCamY;
+    adjusted = true;
+  }
+  if (adjusted) {
+    camera.lookAt(controls.target);
   }
 }
 
@@ -894,7 +962,7 @@ function mountWorld(object, sourceLabel) {
         child.receiveShadow = false;
       } else {
         const hasVC = Boolean(child.geometry.attributes.color);
-        const isTerrain = name.includes('Terrain');
+        const isTerrain = name.includes('Terrain') || name.includes('Continent');
         const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
         const mapTex = origMat?.map || null;
         const normalTex = origMat?.normalMap || null;
