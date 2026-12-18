@@ -16,7 +16,6 @@ import { buildProceduralCampus } from './proceduralCampus.js';
 const canvasWrap = document.getElementById('canvas-wrap');
 const markersLayer = document.getElementById('markers-layer');
 const introVeil = document.getElementById('intro-veil');
-const modelBadge = document.getElementById('model-badge');
 const campusStrip = document.getElementById('campus-strip');
 const landmarkStrip = document.getElementById('landmark-strip');
 const storyCard = document.getElementById('story-card');
@@ -24,16 +23,14 @@ const cardEn = document.getElementById('card-en');
 const cardTitle = document.getElementById('card-title');
 const cardDesc = document.getElementById('card-desc');
 const cardNote = document.getElementById('card-note');
-const btnHome = document.getElementById('btn-home');
+const btnMood = document.getElementById('btn-mood');
 const btnTour = document.getElementById('btn-tour');
 const btnZen = document.getElementById('btn-zen');
 const btnExitZen = document.getElementById('btn-exit-zen');
 const btnCloseCard = document.getElementById('btn-close-card');
 const btnPrev = document.getElementById('btn-prev');
 const btnNext = document.getElementById('btn-next');
-const fileInput = document.getElementById('glb-file-input');
 const dropOverlay = document.getElementById('drop-overlay');
-const moodButtons = [...document.querySelectorAll('.mood-btn')];
 
 // ---------------------------------------------------------------------------
 // Scene, Camera & Renderer (Dark-Academia Golden-Dusk × Ligne Claire Pseudo-2D)
@@ -916,7 +913,6 @@ function mountWorld(object, sourceLabel) {
 
   scene.add(worldRoot);
   bakeTerrainHeightGrid(worldRoot);
-  modelBadge.textContent = sourceLabel;
 }
 
 // ---------------------------------------------------------------------------
@@ -941,8 +937,6 @@ function loadCampusGLB(url, label, allowFallback = false) {
         mountWorld(buildProceduralCampus(), '预览白模 · 等待导出 Blender GLB');
         selectCampus('all', false);
         dismissIntro();
-      } else {
-        modelBadge.textContent = 'GLB 解析失败，请检查模型文件';
       }
     },
   );
@@ -959,6 +953,16 @@ const campusButtons = new Map();
 const campusPinMap = new Map();
 const landmarkPinMap = new Map();
 
+const COMPACT_CAMPUS_LABELS = {
+  all: '全景',
+  central: '中心',
+  silverquill: '银毫',
+  quandrix: '量析',
+  witherbloom: '靡华',
+  prismari: '粹丽',
+  lorehold: '衡鉴',
+};
+
 // Build Row 1: Global Overview + 6 Equal Peer Campuses
 CAMPUSES.forEach((campus, idx) => {
   if (idx === 1) {
@@ -967,12 +971,13 @@ CAMPUSES.forEach((campus, idx) => {
     div.setAttribute('aria-hidden', 'true');
     campusStrip.appendChild(div);
   }
+  const label = COMPACT_CAMPUS_LABELS[campus.id] || campus.shortName;
   const btn = document.createElement('button');
   btn.className = 'stop-btn' + (campus.id === 'all' ? ' is-active' : '');
   btn.innerHTML =
     campus.id === 'all'
-      ? `<span>${campus.shortName}</span>`
-      : `<span class="campus-dot" style="background:${campus.color}"></span><span>${campus.shortName}</span>`;
+      ? `<span>${label}</span>`
+      : `<span class="campus-dot" style="background:${campus.color}"></span><span>${label}</span>`;
   btn.addEventListener('click', () => {
     stopTour();
     selectCampus(campus.id, campus.id !== 'all');
@@ -1013,17 +1018,11 @@ function renderLandmarkStrip(campusId) {
     landmarkStrip.classList.add('is-hidden');
     return;
   }
-  const campus = CAMPUSES.find((c) => c.id === campusId);
   const items = LANDMARKS.filter((l) => l.campusId === campusId);
-
-  const prefix = document.createElement('span');
-  prefix.className = 'landmark-prefix';
-  prefix.textContent = campus ? `${campus.shortName}地标` : '地标';
-  landmarkStrip.appendChild(prefix);
 
   const ovBtn = document.createElement('button');
   ovBtn.className = 'stop-btn landmark-btn' + (activeLandmarkId === null ? ' is-active' : '');
-  ovBtn.textContent = '校区总览';
+  ovBtn.textContent = '总览';
   ovBtn.addEventListener('click', () => {
     stopTour();
     selectCampus(campusId, true);
@@ -1119,13 +1118,23 @@ controls.addEventListener('start', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Mood Switching (Dusk / Dawn / Starlight)
+// Single-Icon Mood Cycling (Dawn / Dusk / Starlight)
 // ---------------------------------------------------------------------------
+const MOOD_ORDER = ['dawn', 'dusk', 'starlight'];
+const MOOD_LABELS = { dawn: '晨曦', dusk: '暮金', starlight: '星夜' };
+let activeMoodKey = 'dusk';
+
 function setMood(moodKey) {
   const target = MOODS[moodKey];
   if (!target) return;
+  activeMoodKey = moodKey;
   document.body.dataset.mood = moodKey;
-  moodButtons.forEach((b) => b.classList.toggle('is-active', b.dataset.mood === moodKey));
+  if (btnMood) {
+    btnMood.dataset.mood = moodKey;
+    const label = MOOD_LABELS[moodKey] || moodKey;
+    btnMood.setAttribute('aria-label', `切换光线：${label}`);
+    btnMood.title = `当前：${label}（点击切换早/暮/夜）`;
+  }
 
   moodLerp.active = true;
   moodLerp.target = target;
@@ -1146,7 +1155,12 @@ function setMood(moodKey) {
   moodLerp.sunPos.set(...target.sunPos);
 }
 
-moodButtons.forEach((btn) => btn.addEventListener('click', () => setMood(btn.dataset.mood)));
+if (btnMood) {
+  btnMood.addEventListener('click', () => {
+    const nextIdx = (MOOD_ORDER.indexOf(activeMoodKey) + 1) % MOOD_ORDER.length;
+    setMood(MOOD_ORDER[nextIdx]);
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Guided Tour & Keyboard Shortcuts
@@ -1167,10 +1181,6 @@ function stopTour() {
 }
 
 btnTour.addEventListener('click', toggleTour);
-btnHome.addEventListener('click', () => {
-  stopTour();
-  selectCampus('all', false);
-});
 btnCloseCard.addEventListener('click', () => storyCard.classList.add('is-hidden'));
 btnPrev.addEventListener('click', () => {
   stopTour();
@@ -1209,17 +1219,12 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------------------------------------------------------------------------
-// Local Blender .glb Preview (Picker + Drag & Drop)
+// Silent Local Blender .glb Drag & Drop Preview
 // ---------------------------------------------------------------------------
 function loadLocalFile(file) {
   if (!file) return;
   loadCampusGLB(URL.createObjectURL(file), `本地预览 · ${file.name}`, false);
 }
-
-fileInput.addEventListener('change', (e) => {
-  loadLocalFile(e.target.files?.[0]);
-  fileInput.value = '';
-});
 
 let dragDepth = 0;
 window.addEventListener('dragenter', (e) => {
