@@ -963,7 +963,24 @@ const COMPACT_CAMPUS_LABELS = {
   lorehold: '衡鉴',
 };
 
-// Build Row 1: Global Overview + 6 Equal Peer Campuses
+// Authentic Minimalist SVG Emblems based on Official Strixhaven University Owl & 5 College Crests
+const CAMPUS_CREST_SVGS = {
+  // Strixhaven Spread-Winged Owl Crest (University Symbol)
+  all: `<svg class="campus-crest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8v16.4M3.8 12h16.4"/><path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6" opacity="0.45"/></svg>`,
+  central: `<svg class="campus-crest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6.5L12 8.5l2.5-2"/><path d="M12 8.5c-2.2 0-3.4 1.6-3.2 4.1.2 2.4 1.5 4.4 3.2 6.2 1.7-1.8 3-3.8 3.2-6.2.2-2.5-1-4.1-3.2-4.1Z"/><path d="M8.8 10.6C6.4 9.5 4.2 8.2 2.8 6.8c.3 3.2 2.1 5.6 5.4 6.7"/><path d="M15.2 10.6c2.4-1.1 4.6-2.4 6-3.8-.3 3.2-2.1 5.6-5.4 6.7"/><circle cx="10.8" cy="11.2" r="0.65" fill="currentColor"/><circle cx="13.2" cy="11.2" r="0.65" fill="currentColor"/></svg>`,
+  // Silverquill — Sharp Double-Winged Calligraphy Pen Nib & Ink Spine
+  silverquill: `<svg class="campus-crest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5L16.2 12L12 21.5L7.8 12Z"/><path d="M12 2.5V12"/><circle cx="12" cy="13.2" r="1.2" fill="currentColor"/><path d="M7.8 12C5.2 10.5 3.6 8.2 3.2 5.4c2.4 1 4.2 2.4 5.5 4.1"/><path d="M16.2 12c2.6-1.5 4.2-3.8 4.6-6.6-2.4 1-4.2 2.4-5.5 4.1"/></svg>`,
+  // Quandrix — Ringed Mathematical Hourglass & Fractal Knot
+  quandrix: `<svg class="campus-crest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6.8"/><path d="M6.8 4.2h10.4L7.2 19.8h9.6Z"/><path d="M12 2.6v3.2M12 18.2v3.2"/></svg>`,
+  // Witherbloom — Twin Curling Swamp Fronds Cradling Life-Essence Vessel
+  witherbloom: `<svg class="campus-crest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.2c-2.5 3.2-3.6 5.8-3.6 8.2a3.6 3.6 0 0 0 7.2 0c0-2.4-1.1-5-3.6-8.2Z"/><path d="M8.4 13.8C5.4 13.4 3.5 11.2 3.6 8.2c.1-2.2 1.8-3.6 3.8-3.2"/><path d="M15.6 13.8c3-.4 4.9-2.6 4.8-5.6-.1-2.2-1.8-3.6-3.8-3.2"/><path d="M12 16v4.6M9.6 18.8h4.8"/></svg>`,
+  // Prismari — Interlocking Elemental Wave Swirl & Forked Flame
+  prismari: `<svg class="campus-crest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 3.2c2.6 2.6 4.4 5.4 3.4 8.6-.8 2.4-3.2 3.6-5.2 2.4-1.6-1-1.6-3.1-.1-4.1"/><path d="M10.8 20.8c-3.4-1.8-5.4-5.2-4.6-8.8.7-3.1 3.3-5.2 6.4-4.8"/><path d="M13.5 19.8c2.6-1 4.8-3.4 5-6.4"/></svg>`,
+  // Lorehold — Eight-Pointed Archaeological Star Enclosing Open Tome
+  lorehold: `<svg class="campus-crest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2.4 14.7 6.3 19.3 5.2 18.2 9.8 21.6 12 18.2 14.2 19.3 18.8 14.7 17.7 12 21.6 9.3 17.7 4.7 18.8 5.8 14.2 2.4 12 5.8 9.8 4.7 5.2 9.3 6.3"/><path d="M8.4 10.2c1.2-.5 2.5-.3 3.6.5 1.1-.8 2.4-1 3.6-.5v4.6c-1.2-.5-2.5-.3-3.6.5-1.1-.8-2.4-1-3.6-.5Z"/><path d="M12 10.7v4.6"/></svg>`,
+};
+
+// Build Row 1: Global Overview + 6 Equal Peer Campuses (with authentic college crest SVGs!)
 CAMPUSES.forEach((campus, idx) => {
   if (idx === 1) {
     const div = document.createElement('span');
@@ -972,12 +989,11 @@ CAMPUSES.forEach((campus, idx) => {
     campusStrip.appendChild(div);
   }
   const label = COMPACT_CAMPUS_LABELS[campus.id] || campus.shortName;
+  const crestSvg = CAMPUS_CREST_SVGS[campus.id] || '';
   const btn = document.createElement('button');
-  btn.className = 'stop-btn' + (campus.id === 'all' ? ' is-active' : '');
-  btn.innerHTML =
-    campus.id === 'all'
-      ? `<span>${label}</span>`
-      : `<span class="campus-dot" style="background:${campus.color}"></span><span>${label}</span>`;
+  btn.className = 'stop-btn campus-btn' + (campus.id === 'all' ? ' is-active' : '');
+  btn.style.setProperty('--crest-col', campus.color);
+  btn.innerHTML = `<span class="crest-wrap">${crestSvg}</span><span>${label}</span>`;
   btn.addEventListener('click', () => {
     stopTour();
     selectCampus(campus.id, campus.id !== 'all');
@@ -988,7 +1004,8 @@ CAMPUSES.forEach((campus, idx) => {
   if (campus.showOverviewPin) {
     const pin = document.createElement('button');
     pin.className = 'poi-pin';
-    pin.innerHTML = `<span class="poi-diamond" style="background:${campus.color}"></span><span>${campus.shortName}</span>`;
+    pin.style.setProperty('--crest-col', campus.color);
+    pin.innerHTML = `<span class="crest-wrap is-pin">${crestSvg}</span><span>${campus.shortName}</span>`;
     pin.addEventListener('click', () => {
       stopTour();
       selectCampus(campus.id, true);
@@ -1421,5 +1438,5 @@ function animate() {
   composer.render();
 }
 
-loadCampusGLB('./assets/strixhaven_campus.glb?v=dark25', 'Blender 六区完整校园 · 阶梯台地/石板大道/海湾群山全实装', true);
+loadCampusGLB('./assets/strixhaven_campus.glb?v=dark27', 'Blender 六区完整校园 · 阶梯台地/石板大道/海湾群山全实装', true);
 animate();

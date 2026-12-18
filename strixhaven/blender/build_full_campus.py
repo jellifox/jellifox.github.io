@@ -1104,135 +1104,160 @@ def build_biblioplex_and_dawnbow(col):
     bm_win   = bmesh.new()
 
     # Deep island retaining foundation skirt extending solidly into chasm rock
-    add_retaining_skirt_cyl(bm_trim, 20.2, z0 + 1.2, depth=12.0, segs=32, loc=(0, 0))
-    add_cyl(bm_stone, 17.6, 17.2, 1.8, 32, loc=(0, 0, z0 + 1.1))
+    add_retaining_skirt_cyl(bm_trim, 20.6, z0 + 1.2, depth=12.0, segs=32, loc=(0, 0))
+    add_cyl(bm_stone, 18.6, 18.2, 1.8, 32, loc=(0, 0, z0 + 1.1))
 
-    # Grand Gothic Arched Circular Nave with REAL framed mullioned lancets!
+    # --- CANONICAL BIBLIOPLEX (Piotr Dura official art):
+    #     1. Wide 16-bay Gothic pointed-arch colonnade rotunda with wavy scalloped verdigris eave skirt!
+    #     2. Pointed-arch clerestory drum with delicate Gothic gablet crown!
+    #     3. Monumental Verdigris Great Dome wrapped in 10 sweeping SPIRALING gilded bronze ribs! ---
     drum_z = z0 + 2.8
-    add_cyl(bm_stone, 14.6, 14.4, 9.0, 32, loc=(0, 0, drum_z))
-    num_bays = 24
+    # Inner recessed sanctuary nave wall with tall warm mullioned lancet windows
+    add_cyl(bm_stone, 15.2, 15.0, 9.6, 32, loc=(0, 0, drum_z))
+    num_bays = 16
     for i in range(num_bays):
         ang = 2.0 * math.pi * i / num_bays
-        if abs(((ang + math.pi * 0.5 + math.pi) % (2 * math.pi)) - math.pi) < 0.24:
-            continue
-        bx, by = math.cos(ang) * 14.95, math.sin(ang) * 14.95
-        add_box(bm_trim, 0.76, 1.30, 9.4, loc=(bx, by, drum_z), rot=(0, 0, ang))
-        w_ang = ang + math.pi / num_bays
-        # Local -Y points outward along (cos(w_ang), sin(w_ang)) => rot_z = w_ang + pi/2
-        wx, wy = math.cos(w_ang) * 14.52, math.sin(w_ang) * 14.52
-        add_framed_window(bm_trim, bm_frame, bm_win, (wx, wy, drum_z + 1.5), w_ang + math.pi * 0.5, 1.25, 3.2, arched=True, cols=2, rows=2)
-        add_framed_window(bm_trim, bm_frame, bm_win, (wx, wy, drum_z + 5.4), w_ang + math.pi * 0.5, 1.10, 2.5, arched=True, cols=2, rows=2)
+        is_cardinal = any(abs(((ang - ca + math.pi) % (2 * math.pi)) - math.pi) < 0.08 for ca in (0, math.pi * 0.5, math.pi, -math.pi * 0.5))
+        # Outer stately pointed-arch colonnade ring (r = 16.8)
+        arch_r = 17.6 if is_cardinal else 16.5
+        ax, ay = math.cos(ang) * arch_r, math.sin(ang) * arch_r
+        add_pointed_arch(bm_stone, 6.2 if is_cardinal else 5.6, 10.6 if is_cardinal else 9.6, 0.72, 1.35, segs=10, loc=(ax, ay, drum_z), rot_z=ang + math.pi * 0.5)
+        # Slender fluted exterior buttress pier with miniature verdigris turret cap between bays
+        p_ang = ang + math.pi / num_bays
+        px, py = math.cos(p_ang) * 17.2, math.sin(p_ang) * 17.2
+        add_cyl(bm_trim, 0.78, 0.64, 10.8, 8, loc=(px, py, drum_z))
+        add_cyl(bm_roof, 1.05, 0.08, 2.8, 8, loc=(px, py, drum_z + 10.8))
+        add_cyl(bm_gold, 0.14, 0.02, 1.0, 6, loc=(px, py, drum_z + 13.5))
 
-    add_cyl(bm_trim, 15.6, 15.6, 0.90, 32, loc=(0, 0, drum_z + 8.8))
-    add_cyl(bm_roof, 15.3, 13.5, 2.3, 32, loc=(0, 0, drum_z + 9.6))
-
-    # Soaring Cruciform Gothic Cathedral Wings with REAL Arched Oak Portals & Rose Lancets!
-    for wx, wy, rz, is_main in [
-        (0.0, -12.0, 0.0, True),
-        (0.0,  12.0, math.pi, False),
-        (12.0,  0.0, math.pi * 0.5, False),
-        (-12.0, 0.0, -math.pi * 0.5, False),
-    ]:
-        w_len = 11.6 if is_main else 9.8
-        w_wid = 10.0 if is_main else 8.6
-        w_h   = 14.4 if is_main else 12.6
-        add_box(bm_stone, w_wid, w_len, w_h, loc=(wx, wy, drum_z), rot=(0, 0, rz))
-        add_gable_roof(bm_roof, w_len + 1.0, w_wid + 1.2, 6.4 if is_main else 5.4,
-                       loc=(wx, wy, drum_z + w_h - 0.1), rot_z=rz + math.pi * 0.5)
-        add_box(bm_gold, 0.30, w_len + 0.8, 0.48, loc=(wx, wy, drum_z + w_h + (6.3 if is_main else 5.3)), rot=(0, 0, rz))
-
-        fwd = Vector((math.sin(rz), -math.cos(rz), 0.0))
-        front_p = Vector((wx, wy, drum_z)) + fwd * (w_len * 0.5)
-        if is_main:
-            # REAL grand carved gothic portal with recessed oak double doors + arched fanlight!
-            add_arched_portal(bm_trim, bm_wood, bm_gold, bm_win, front_p, rz, width=4.4, height=7.6)
-            # Tall triple-mullioned Gothic lancet above main portal
-            add_framed_window(bm_trim, bm_frame, bm_win, front_p + Vector((0, 0, 8.6)), rz, width=3.0, height=4.6, arched=True, cols=3, rows=3)
+        if is_cardinal:
+            # Cardinal grand hooded Gothic entrance porch facing each of the 4 chasm viaducts!
+            portal_rot = ang + math.pi * 0.5
+            px_d, py_d = math.cos(ang) * 15.15, math.sin(ang) * 15.15
+            add_arched_portal(bm_trim, bm_wood, bm_gold, bm_win, (px_d, py_d, drum_z), portal_rot, width=4.0, height=7.2)
+            # Sweeping arched entrance canopy porch hood
+            px_h, py_h = math.cos(ang) * 18.2, math.sin(ang) * 18.2
+            add_cyl(bm_roof, 3.6, 0.6, 3.2, 12, loc=(px_h, py_h, drum_z + 9.2))
+            add_cyl(bm_gold, 3.7, 3.7, 0.25, 12, loc=(px_h, py_h, drum_z + 9.1))
         else:
-            add_arched_portal(bm_trim, bm_wood, bm_gold, bm_win, front_p, rz, width=3.2, height=5.8)
-            add_framed_window(bm_trim, bm_frame, bm_win, front_p + Vector((0, 0, 6.8)), rz, width=2.4, height=4.0, arched=True, cols=2, rows=2)
+            wx, wy = math.cos(ang) * 15.12, math.sin(ang) * 15.12
+            add_framed_window(bm_trim, bm_frame, bm_win, (wx, wy, drum_z + 1.8), ang + math.pi * 0.5, 1.9, 5.4, arched=True, cols=2, rows=3)
 
-    # Flying Buttresses & Outer Needle Turrets (dv = p_in - p_out points INWARD along ang + pi!)
-    for i in range(8):
-        ang = math.radians(i * 45 + 22.5)
-        p_out = Vector((math.cos(ang) * 15.2, math.sin(ang) * 15.2, drum_z + 9.4))
-        p_in  = Vector((math.cos(ang) * 8.4,  math.sin(ang) * 8.4,  drum_z + 18.6))
-        dv = p_in - p_out
-        pitch = math.atan2(dv.z, math.hypot(dv.x, dv.y))
-        add_box(bm_trim, dv.length, 0.76, 1.30, loc=(p_out + p_in) * 0.5, rot=(0, -pitch, ang + math.pi), center_z=True)
-        add_box(bm_stone, 2.0, 2.0, 5.6, loc=(p_out.x, p_out.y, drum_z + 9.0), rot=(0, 0, ang))
-        add_cyl(bm_roof, 1.48, 0.05, 7.0, 4, loc=(p_out.x, p_out.y, drum_z + 14.5), rot=(0, 0, ang + math.pi * 0.25))
-        add_cyl(bm_gold, 0.16, 0.02, 1.5, 6, loc=(p_out.x, p_out.y, drum_z + 21.4))
+    # Sweeping wavy scalloped verdigris copper lower colonnade roof skirt (canonical undulating eaves!)
+    n_rad_s, n_ring_s = 48, 5
+    skirt_rings = []
+    for ri in range(n_ring_s):
+        t = ri / (n_ring_s - 1)
+        r_cur = 18.2 * (1.0 - t) + 12.1 * t
+        z_base = drum_z + 9.6 + (t ** 0.82) * 4.4
+        wave_amp = (1.0 - t) * 0.92
+        ring = []
+        for si in range(n_rad_s):
+            a = 2.0 * math.pi * si / n_rad_s
+            zw = z_base + math.cos(a * 4.0) * wave_amp
+            ring.append(bm_roof.verts.new((math.cos(a) * r_cur, math.sin(a) * r_cur, zw)))
+        skirt_rings.append(ring)
+    for ri in range(n_ring_s - 1):
+        r0, r1 = skirt_rings[ri], skirt_rings[ri + 1]
+        for si in range(n_rad_s):
+            sn = (si + 1) % n_rad_s
+            bm_roof.faces.new((r0[si], r0[sn], r1[sn], r1[si]))
+    # Gilded wave trim hugging the scalloped eave lip
+    for si in range(n_rad_s):
+        a0 = 2.0 * math.pi * si / n_rad_s
+        a1 = 2.0 * math.pi * (si + 1) / n_rad_s
+        p0 = Vector((math.cos(a0) * 18.25, math.sin(a0) * 18.25, drum_z + 9.65 + math.cos(a0 * 4.0) * 0.92))
+        p1 = Vector((math.cos(a1) * 18.25, math.sin(a1) * 18.25, drum_z + 9.65 + math.cos(a1 * 4.0) * 0.92))
+        dv = p1 - p0
+        rot_q = dv.normalized().to_track_quat("X", "Z").to_euler()
+        add_box(bm_gold, dv.length + 0.12, 0.34, 0.36, loc=(p0 + p1) * 0.5, rot=rot_q, center_z=True)
 
-    # Four Colossal Verdigris Corner Spires with REAL Framed Gothic Lancets
-    for sx, sy in [(-10.0, -10.0), (10.0, -10.0), (-10.0, 10.0), (10.0, 10.0)]:
-        add_box(bm_stone, 4.4, 4.4, 21.2, loc=(sx, sy, drum_z))
-        add_box(bm_trim,  5.0, 5.0, 0.90, loc=(sx, sy, drum_z + 21.0))
-        for side_ang in [0, math.pi * 0.5, math.pi, -math.pi * 0.5]:
-            wx, wy = sx + math.cos(side_ang) * 2.20, sy + math.sin(side_ang) * 2.20
-            w_rot = side_ang + math.pi * 0.5
-            add_framed_window(bm_trim, bm_frame, bm_win, (wx, wy, drum_z + 14.5), w_rot, 1.25, 4.4, arched=True, cols=2, rows=3)
-            add_framed_window(bm_trim, bm_frame, bm_win, (wx, wy, drum_z + 9.0),  w_rot, 1.15, 3.2, arched=True, cols=2, rows=2)
-        add_cyl(bm_roof, 3.3, 0.06, 15.0, 4, loc=(sx, sy, drum_z + 21.8), rot=(0, 0, math.pi * 0.25))
-        add_cyl(bm_gold, 0.20, 0.02, 3.0, 6, loc=(sx, sy, drum_z + 36.6))
-
-    # Central Crossing Drum & Sleek Gilded Filigree Dome
-    cross_z = drum_z + 11.2
-    add_cyl(bm_stone, 8.9, 8.6, 11.0, 24, loc=(0, 0, cross_z))
+    # Soaring Pointed-Arch Clerestory Drum + Gothic Gablet Crown
+    cross_z = drum_z + 13.4
+    add_cyl(bm_stone, 12.2, 11.9, 7.6, 32, loc=(0, 0, cross_z))
     for i in range(16):
         ang = 2.0 * math.pi * i / 16
-        add_framed_window(bm_trim, bm_frame, bm_win, (math.cos(ang) * 8.75, math.sin(ang) * 8.75, cross_z + 3.4), ang + math.pi * 0.5, 1.35, 4.5, arched=True, cols=2, rows=3)
-    add_cyl(bm_gold, 9.4, 9.4, 0.82, 24, loc=(0, 0, cross_z + 10.9))
+        wx, wy = math.cos(ang) * 12.05, math.sin(ang) * 12.05
+        add_framed_window(bm_trim, bm_frame, bm_win, (wx, wy, cross_z + 1.4), ang + math.pi * 0.5, 1.9, 4.6, arched=True, cols=2, rows=3)
+        # Carved white-limestone Gothic gablet pinnacle crest crowning the drum base of the great dome
+        gx_p, gy_p = math.cos(ang) * 12.15, math.sin(ang) * 12.15
+        add_cyl(bm_trim, 1.35, 0.08, 2.4, 4, loc=(gx_p, gy_p, cross_z + 7.4), rot=(0, 0, ang + math.pi * 0.25))
+    add_cyl(bm_trim, 12.45, 12.45, 0.72, 32, loc=(0, 0, cross_z + 7.2))
 
-    dome_z = cross_z + 11.6
-    for i in range(12):
-        ang = 2.0 * math.pi * i / 12
-        add_cyl(bm_gold, 0.36, 0.32, 5.4, 8, loc=(math.cos(ang) * 7.3, math.sin(ang) * 7.3, dome_z))
+    # MONUMENTAL VERDIGRIS GREAT DOME WITH 10 SWEEPING SPIRAL GILDED RIBS (Iconic Canonical Silhouette!)
+    dome_z = cross_z + 7.8
+    dome_r = 11.8
+    dome_h = 16.8
+    n_seg_d, n_lat_d = 32, 14
+    dome_rings = []
+    for li in range(n_lat_d + 1):
+        t = li / n_lat_d
+        phi = t * math.pi * 0.495
+        # Graceful ogival/pointed dome profile matching Piotr Dura's Biblioplex dome!
+        r_cur = max(0.35, dome_r * (math.cos(phi) ** 0.92))
+        z_cur = dome_z + dome_h * (math.sin(phi) ** 0.95)
+        ring = []
+        for si in range(n_seg_d):
+            a = 2.0 * math.pi * si / n_seg_d
+            ring.append(bm_roof.verts.new((math.cos(a) * r_cur, math.sin(a) * r_cur, z_cur)))
+        dome_rings.append(ring)
+    for li in range(n_lat_d):
+        r0, r1 = dome_rings[li], dome_rings[li + 1]
+        for si in range(n_seg_d):
+            sn = (si + 1) % n_seg_d
+            bm_roof.faces.new((r0[si], r0[sn], r1[sn], r1[si]))
+    bm_roof.faces.new(dome_rings[-1])
+
+    # 10 Bold Sweeping Spiral Gilded Bronze Ribs twisting ~115° from dome base to cupola!
+    n_ribs = 10
+    for ri in range(n_ribs):
+        a_base = 2.0 * math.pi * ri / n_ribs
         for s in range(14):
-            a0, a1 = (s / 14.0) * math.pi * 0.49, ((s + 1) / 14.0) * math.pi * 0.49
-            p0 = Vector((math.cos(ang) * math.cos(a0) * 7.3, math.sin(ang) * math.cos(a0) * 7.3, dome_z + 5.3 + math.sin(a0) * 8.4))
-            p1 = Vector((math.cos(ang) * math.cos(a1) * 7.3, math.sin(ang) * math.cos(a1) * 7.3, dome_z + 5.3 + math.sin(a1) * 8.4))
+            t0, t1 = s / 14.0, (s + 1) / 14.0
+            phi0, phi1 = t0 * math.pi * 0.485, t1 * math.pi * 0.485
+            a0 = a_base + t0 * math.radians(115)
+            a1 = a_base + t1 * math.radians(115)
+            r0 = (dome_r + 0.24) * (math.cos(phi0) ** 0.92)
+            r1 = (dome_r + 0.24) * (math.cos(phi1) ** 0.92)
+            p0 = Vector((math.cos(a0) * r0, math.sin(a0) * r0, dome_z + dome_h * (math.sin(phi0) ** 0.95)))
+            p1 = Vector((math.cos(a1) * r1, math.sin(a1) * r1, dome_z + dome_h * (math.sin(phi1) ** 0.95)))
             dv = p1 - p0
             rot_q = dv.normalized().to_track_quat("Z", "Y").to_euler()
-            add_cyl(bm_gold, 0.24, 0.24, dv.length + 0.14, 6, loc=(p0 + p1) * 0.5, rot=rot_q, center_z=True)
+            rib_r = 0.34 * (1.0 - t0 * 0.45)
+            add_cyl(bm_gold, rib_r, rib_r * 0.94, dv.length + 0.16, 6, loc=(p0 + p1) * 0.5, rot=rot_q, center_z=True)
 
-    for r_lat, z_lat in [(7.32, dome_z + 5.35), (6.1, dome_z + 9.6), (3.5, dome_z + 12.6)]:
-        for i in range(28):
-            a0, a1 = 2.0 * math.pi * i / 28, 2.0 * math.pi * (i + 1) / 28
-            p0 = Vector((math.cos(a0) * r_lat, math.sin(a0) * r_lat, z_lat))
-            p1 = Vector((math.cos(a1) * r_lat, math.sin(a1) * r_lat, z_lat))
-            dv = p1 - p0
-            add_box(bm_gold, dv.length + 0.08, 0.24, 0.24, loc=(p0 + p1) * 0.5, rot=(0, 0, math.atan2(dv.y, dv.x)), center_z=True)
-    add_cyl(bm_gold, 1.5, 0.85, 2.2, 12, loc=(0, 0, dome_z + 13.4))
-    add_cyl(bm_gold, 0.42, 0.03, 5.2, 8, loc=(0, 0, dome_z + 15.2))
+    # Crown Cupola Lantern & Delicate Gilded Finial
+    cup_z = dome_z + dome_h - 0.3
+    add_cyl(bm_stone, 2.5, 2.3, 2.2, 16, loc=(0, 0, cup_z))
+    add_cyl(bm_roof,  2.8, 0.3, 2.4, 16, loc=(0, 0, cup_z + 2.1))
+    add_cyl(bm_gold,  0.35, 0.03, 3.6, 8, loc=(0, 0, cup_z + 4.4))
 
-    # ONE dedicated embossed Mystical-Archive gold filigree frieze ring on the crossing drum & main cornice!
+    # ONE dedicated embossed Mystical-Archive gold filigree frieze ring on the clerestory drum!
     bm_frieze = bmesh.new()
-    add_cyl(bm_frieze, 9.05, 9.05, 1.55, 32, loc=(0, 0, cross_z + 9.25))
-    add_cyl(bm_frieze, 15.32, 15.32, 1.15, 32, loc=(0, 0, drum_z + 8.15))
+    add_cyl(bm_frieze, 12.28, 12.28, 1.35, 32, loc=(0, 0, cross_z + 6.0))
 
+    bmesh.ops.recalc_face_normals(bm_roof, faces=bm_roof.faces)
     create_obj("Biblioplex_Masonry", bm_stone, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=14.0, uv_band="limestone")
     create_obj("Biblioplex_Trim", bm_trim, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=12.0, uv_band="limestone")
     create_obj("Biblioplex_GoldFrieze", bm_frieze, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=10.0, uv_band="filigree")
     create_obj("Biblioplex_Mullions", bm_frame, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)
     create_obj("Biblioplex_OakDoors", bm_wood, col, PAL["timber_b"], PAL["timber_t"], mat=mat_cel)
-    create_obj("Biblioplex_VerdigrisRoofs", bm_roof, col, PAL["verdigris_b"], PAL["verdigris_t"], mat=mat_cel, tex_slug="03_verdigris_bronze", tile_m=9.5)
+    create_obj("Biblioplex_VerdigrisRoofs", bm_roof, col, PAL["verdigris_b"], PAL["verdigris_t"], mat=mat_cel, smooth=True, tex_slug="03_verdigris_bronze", tile_m=11.0)
     create_obj("Biblioplex_GildedCrown", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
     create_obj("Biblioplex_GlowingWindows", bm_win, col, PAL["window_warm"], "#fff2c6", mat=mat_win, ao_base=0.0)
 
-    # THE SNARL
-    snarl_z = dome_z + 6.2
+    # THE SNARL (Luminous Arcane Core crowning the Biblioplex spire tip!)
+    snarl_z = cup_z + 8.6
     bm_snarl = bmesh.new()
-    bmesh.ops.create_icosphere(bm_snarl, subdivisions=2, radius=2.7)
+    bmesh.ops.create_icosphere(bm_snarl, subdivisions=2, radius=2.1)
     create_obj("SPIN_Snarl_Core", bm_snarl, col, PAL["snarl_core"], "#ffffff",
-               mat=get_emissive_mat("Mat_Snarl_Core", PAL["snarl_core"], strength=1.50),
+               mat=get_emissive_mat("Mat_Snarl_Core", PAL["snarl_core"], strength=1.45),
                smooth=True, loc=(0, 0, snarl_z), ao_base=0.0)
 
-    ring_mat = get_emissive_mat("Mat_Snarl_Ring", PAL["rune_gold"], strength=1.15)
+    ring_mat = get_emissive_mat("Mat_Snarl_Ring", PAL["rune_gold"], strength=1.10)
     for idx, (rmaj, rmin, tilt) in enumerate([
-        (4.4, 0.15, (0.55, 0.25, 0.0)),
-        (5.4, 0.11, (-0.48, 0.72, 0.35)),
-        (6.2, 0.08, (0.85, -0.45, 0.2)),
+        (3.4, 0.12, (0.55, 0.25, 0.0)),
+        (4.2, 0.10, (-0.48, 0.72, 0.35)),
+        (4.9, 0.08, (0.85, -0.45, 0.2)),
     ]):
         bpy.ops.mesh.primitive_torus_add(
             major_radius=rmaj, minor_radius=rmin,
@@ -1423,57 +1448,82 @@ def build_archway_commons(col):
     cx, cy, z0 = 0.0, -64.0, 5.5
     mat_cel = get_cel_mat()
     mat_flame = get_emissive_mat("Mat_Torch_Flame", PAL["torch_flame"], strength=1.02)
-    bm_stone, bm_trim, bm_gold, bm_flame = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    mat_pool = get_emissive_mat("Mat_Quandrix_Pool", "#429ca6", strength=0.38)
+    bm_stone, bm_trim, bm_gold, bm_flame, bm_pool, bm_hedge, bm_stat = (
+        bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    )
 
-    add_retaining_skirt_cyl(bm_trim, 17.4, z0 + 0.65, depth=10.0, segs=48, loc=(cx, cy))
-    add_cyl(bm_stone, 17.2, 16.8, 0.9, 48, loc=(cx, cy, z0 - 0.1))
-    add_cyl(bm_trim,  14.0, 13.8, 0.32, 48, loc=(cx, cy, z0 + 0.65))
-    add_cyl(bm_gold,   8.2,  8.2, 0.14, 36, loc=(cx, cy, z0 + 0.92))
-    add_cyl(bm_stone,  7.5,  7.5, 0.16, 36, loc=(cx, cy, z0 + 0.93))
-    add_cyl(bm_gold,   3.2,  3.2, 0.18, 24, loc=(cx, cy, z0 + 0.95))
+    add_retaining_skirt_cyl(bm_trim, 17.6, z0 + 0.65, depth=10.0, segs=48, loc=(cx, cy))
+    add_cyl(bm_stone, 17.4, 17.0, 0.9, 48, loc=(cx, cy, z0 - 0.1))
+    add_cyl(bm_trim,  14.4, 14.2, 0.32, 48, loc=(cx, cy, z0 + 0.65))
+
+    # Canonical Archway Commons: Circular Reflecting Fountain + Cloaked Sage Statue + Radial Star-Arch Halo!
+    add_cyl(bm_trim, 6.2, 6.0, 0.65, 32, loc=(cx, cy, z0 + 0.85))
+    add_cyl(bm_pool, 5.4, 5.4, 0.14, 32, loc=(cx, cy, z0 + 1.38))
+    add_cyl(bm_stone, 1.85, 1.55, 1.25, 12, loc=(cx, cy, z0 + 1.35))
+    # Sculpted dark-stone Cloaked Founder Sage Statue holding arcane orb
+    add_cyl(bm_stat, 1.15, 0.62, 3.6, 10, loc=(cx, cy, z0 + 2.55))
+    add_cyl(bm_stat, 0.55, 0.45, 1.05, 10, loc=(cx, cy, z0 + 6.1))
+    add_cyl(bm_gold, 0.10, 0.08, 4.6, 6, loc=(cx + 0.95, cy - 0.2, z0 + 2.6))
+    add_cyl(bm_flame, 0.28, 0.28, 0.28, 8, loc=(cx + 0.95, cy - 0.2, z0 + 7.25), center_z=True)
+
+    # Radial Sunburst Halo of 11 Floating Dark-Stone Star-Arch Shards behind the Sage Statue!
+    for i in range(11):
+        t = i / 10.0
+        ang = math.radians(170 - t * 160)
+        sh_r = 4.9 + (0.6 if i % 2 == 0 else 0.0)
+        ex = cx + math.cos(ang) * sh_r
+        ey = cy + 0.6
+        ez = z0 + 3.8 + math.sin(ang) * sh_r
+        sh_len = 1.9 if i == 5 else (1.55 if i % 2 == 0 else 1.05)
+        bm_echo = build_sculpted_rock(0.68, 0.55, sh_len, seed=610 + i * 11, taper_top=0.22)
+        rot_e = Vector((math.cos(ang), 0.0, math.sin(ang))).normalized().to_track_quat("Z", "Y").to_euler()
+        create_obj(f"FLOAT_Commons_EchoArch_{i+1}", bm_echo, col, PAL["dawnbow_bot"], PAL["dawnbow_top"], mat=mat_cel, loc=(ex, ey, ez), rot=rot_e, tex_slug="02_star_arch_basalt", tile_m=7.0)
+
+    # Symmetrical formal clipped boxwood parterre hedges framing the South approach (official Archway Commons art!)
+    for side in (-1.0, 1.0):
+        hx, hy = cx + side * 8.4, cy - 8.2
+        add_box(bm_hedge, 4.8, 0.55, 0.80, loc=(hx, hy + 2.0, z0 + 0.82))
+        add_box(bm_hedge, 4.8, 0.55, 0.80, loc=(hx, hy - 2.0, z0 + 0.82))
+        add_box(bm_hedge, 0.55, 4.0, 0.80, loc=(hx - 2.2, hy, z0 + 0.82))
+        add_box(bm_hedge, 0.55, 4.0, 0.80, loc=(hx + 2.2, hy, z0 + 0.82))
+        add_box(bm_hedge, 2.2, 1.8, 0.65, loc=(hx, hy, z0 + 0.82))
 
     for i in range(12):
         ang = 2.0 * math.pi * i / 12 + math.pi / 12
         if abs(ang - math.pi * 0.5) < 0.35 or abs(ang - math.pi) < 0.35:
             continue
-        bx, by = cx + math.cos(ang) * 15.6, cy + math.sin(ang) * 15.6
+        bx, by = cx + math.cos(ang) * 15.8, cy + math.sin(ang) * 15.8
         add_cyl(bm_trim,  0.62, 0.52, 1.5, 8, loc=(bx, by, z0 + 0.65))
         add_cyl(bm_gold,  0.42, 0.54, 0.45, 8, loc=(bx, by, z0 + 2.15))
         add_cyl(bm_flame, 0.32, 0.06, 0.85, 6, loc=(bx, by, z0 + 2.60))
 
-    for side_start, side_end in [(-158, -112), (-68, -22)]:
+    for side_start, side_end in [(-158, -118), (-62, -22)]:
         for i in range(4):
             ang = math.radians(side_start + (side_end - side_start) * (i + 0.5) / 4.0)
-            ax, ay = cx + math.cos(ang) * 14.8, cy + math.sin(ang) * 14.8
+            ax, ay = cx + math.cos(ang) * 15.0, cy + math.sin(ang) * 15.0
             add_pointed_arch(bm_stone, 3.8, 5.6, 0.56, 1.0, segs=10, loc=(ax, ay, z0 + 0.65), rot_z=ang + math.pi * 0.5)
             add_box(bm_trim, 4.2, 1.15, 0.52, loc=(ax, ay, z0 + 6.25), rot=(0, 0, ang + math.pi * 0.5))
 
     for st in range(6):
         add_box(bm_stone, 3.2, 5.8, 0.42, loc=(cx - 17.5 - st * 1.4, cy + 3.0 + st * 0.5, z0 + 0.35 - st * 0.14), rot=(0, 0, math.radians(-18)))
 
-    # Canon Floating Sculpted Stone Echo Star Arch!
-    for i in range(5):
-        t = (i + 0.5) / 5.0
-        ang = math.pi * (0.82 - t * 0.64)
-        ex = cx + math.cos(ang) * 9.8
-        ey = cy - 3.5
-        ez = z0 + 4.0 + math.sin(ang) * 8.4
-        bm_echo = build_sculpted_rock(1.75, 1.35, 2.9, seed=610 + i * 11, taper_top=0.2)
-        rot_e = Vector((math.sin(ang) * 9.8, 0.0, math.cos(ang) * 8.4)).normalized().to_track_quat("Z", "Y").to_euler()
-        create_obj(f"FLOAT_Commons_EchoArch_{i+1}", bm_echo, col, PAL["dawnbow_bot"], PAL["dawnbow_top"], mat=mat_cel, loc=(ex, ey, ez), rot=rot_e, tex_slug="02_star_arch_basalt", tile_m=7.0)
-
     create_obj("Archway_Commons_Plaza", bm_stone, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=14.0, uv_band="limestone")
     create_obj("Archway_Commons_Trim", bm_trim, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=12.0, uv_band="limestone")
     create_obj("Archway_Commons_Gold", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
+    create_obj("Archway_Commons_Sage", bm_stat, col, PAL["dawnbow_bot"], PAL["dawnbow_top"], mat=mat_cel)
+    create_obj("Archway_Commons_Hedges", bm_hedge, col, PAL["lawn_quad_b"], PAL["lawn_quad_t"], mat=mat_cel)
+    create_obj("Archway_Commons_Pool", bm_pool, col, "#2d7c87", "#67c7cc", mat=mat_pool, ao_base=0.0)
     create_obj("Archway_Commons_Braziers", bm_flame, col, PAL["torch_flame"], "#ffffff", mat=mat_flame, ao_base=0.0)
 
 
 def build_stadium(col):
     sx, sy, z0 = 66.0, 4.0, 7.5
     rot_z = math.radians(-16)
+    s_rm = Matrix.Rotation(rot_z, 3, "Z")
     mat_cel = get_cel_mat()
-    mat_cry = get_emissive_mat("Mat_Stadium_Crystal", PAL["crystal_top"], strength=1.08)
-    bm_stone, bm_trim = bmesh.new(), bmesh.new()
+    mat_flame = get_emissive_mat("Mat_Torch_Flame", PAL["torch_flame"], strength=1.08)
+    bm_stone, bm_trim, bm_gold, bm_flame = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
 
     # Deep cliff retaining foundation skirt
     add_retaining_skirt_cyl(bm_trim, 16.0, z0 + 0.2, depth=12.0, segs=32, loc=(sx, sy))
@@ -1489,17 +1539,70 @@ def build_stadium(col):
             mid = (p0 + p1) * 0.5
             seg_len = (p1 - p0).length
             seg_ang = math.atan2(p1.y - p0.y, p1.x - p0.x)
-            w_mid = Matrix.Rotation(rot_z, 3, "Z") @ mid + Vector((sx, sy, z0 + tier_z))
+            w_mid = s_rm @ mid + Vector((sx, sy, z0 + tier_z))
             add_pointed_arch(bm_stone, seg_len * 0.96, tier_h, 0.48, 2.0, segs=8, loc=w_mid, rot_z=seg_ang + rot_z)
             add_box(bm_trim, seg_len * 1.04, 2.25, 0.54, loc=(w_mid.x, w_mid.y, z0 + tier_z + tier_h - 0.1), rot=(0, 0, seg_ang + rot_z))
 
+    # Canonical Twin Sweeping White-Limestone Arch-Rib Roof Canopies soaring over West & East grandstands (Piotr Dura official art!)
+    for side_x in (-1.0, 1.0):
+        n_arc = 14
+        prev_ring = None
+        for ai in range(n_arc + 1):
+            t = ai / n_arc
+            ang_a = (t - 0.5) * math.pi * 0.78  # spans front-to-back along grandstand curve
+            # Outer rim sits on stadium crown (z0 + 7.8), rising dramatically to z0 + 16.2 at apex!
+            lift = math.cos(ang_a * 1.28)
+            lx_out = side_x * (15.4 - (1.0 - lift) * 1.0)
+            lx_in  = side_x * (10.4 + (1.0 - lift) * 2.2)
+            ly_cur = math.sin(ang_a) * 10.6
+            z_cur  = z0 + 7.8 + max(0.0, lift) * 7.6
+            # Sweeping curved roof slab cross-section (outer edge + inner overhanging edge)
+            p_out_b = s_rm @ Vector((lx_out, ly_cur, z_cur - 0.45)) + Vector((sx, sy, 0.0))
+            p_out_t = s_rm @ Vector((lx_out, ly_cur, z_cur + 0.35)) + Vector((sx, sy, 0.0))
+            p_in_t  = s_rm @ Vector((lx_in,  ly_cur, z_cur + 0.85)) + Vector((sx, sy, 0.0))
+            p_in_b  = s_rm @ Vector((lx_in,  ly_cur, z_cur + 0.15)) + Vector((sx, sy, 0.0))
+            ring = [bm_stone.verts.new(p) for p in (p_out_b, p_out_t, p_in_t, p_in_b)]
+            if prev_ring is not None:
+                for k in range(4):
+                    kn = (k + 1) % 4
+                    bm_stone.faces.new((prev_ring[k], prev_ring[kn], ring[kn], ring[k]))
+            else:
+                bm_stone.faces.new(ring[::-1])
+            if ai == n_arc:
+                bm_stone.faces.new(ring)
+            # Ribbed arch support struts tying canopy cleanly down to grandstand rim
+            if ai in (2, 5, 7, 9, 12):
+                foot = s_rm @ Vector((side_x * 14.8, ly_cur, z0 + 7.7)) + Vector((sx, sy, 0.0))
+                dv = p_out_b - foot
+                if dv.length > 0.6:
+                    rot_q = dv.normalized().to_track_quat("Z", "Y").to_euler()
+                    add_cyl(bm_trim, 0.32, 0.24, dv.length + 0.3, 6, loc=(foot + p_out_b) * 0.5, rot=rot_q, center_z=True)
+            prev_ring = ring
+
+    # Canonical Twin Gilded Openwork Mage Tower Goal Spires rising inside opposite ends of the emerald pitch!
+    for side_x in (-6.2, 6.2):
+        wp = s_rm @ Vector((side_x, 0.0, 0.0)) + Vector((sx, sy, z0 + 2.15))
+        # Tripod tapered golden lattice base + mid-tier ring + glowing golden mascot beacon!
+        for k in range(4):
+            la = k * math.pi * 0.5 + rot_z
+            add_cyl(bm_gold, 0.14, 0.09, 5.2, 6, loc=(wp.x + math.cos(la) * 0.9, wp.y + math.sin(la) * 0.9, wp.z), rot=(math.sin(la) * 0.16, -math.cos(la) * 0.16, 0.0))
+        add_cyl(bm_gold, 1.35, 1.35, 0.22, 12, loc=(wp.x, wp.y, wp.z + 2.8))
+        add_cyl(bm_gold, 0.85, 0.55, 3.8, 8, loc=(wp.x, wp.y, wp.z + 4.8))
+        add_cyl(bm_gold, 1.10, 1.10, 0.28, 12, loc=(wp.x, wp.y, wp.z + 8.6))
+        add_cyl(bm_flame, 0.48, 0.12, 1.4, 8, loc=(wp.x, wp.y, wp.z + 8.9))
+
     add_cyl(bm_trim, 12.8, 13.8, 2.4, 32, loc=(sx, sy, z0 - 0.3))
+    # Golden boundary ring around the lush green circular Mage Tower pitch
+    add_cyl(bm_gold, 10.9, 10.9, 0.24, 32, loc=(sx, sy, z0 + 2.02))
     bm_p = bmesh.new()
     bmesh.ops.create_circle(bm_p, cap_ends=True, radius=1.0, segments=32)
     bmesh.ops.scale(bm_p, verts=bm_p.verts, vec=(10.5, 7.2, 1.0))
+    bmesh.ops.recalc_face_normals(bm_stone, faces=bm_stone.faces)
     create_obj("Stadium_Pitch", bm_p, col, PAL["tree_bot"], PAL["tree_top"], mat=mat_cel, loc=(sx, sy, z0 + 2.15), rot=(0, 0, rot_z))
     create_obj("Stadium_Colosseum", bm_stone, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=13.0, uv_band="limestone")
     create_obj("Stadium_Trim", bm_trim, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=12.0, uv_band="limestone")
+    create_obj("Stadium_MageTowersGold", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
+    create_obj("Stadium_MageTowerFlames", bm_flame, col, PAL["torch_flame"], "#ffffff", mat=mat_flame, ao_base=0.0)
     # Single decorative gold filigree frieze wrapping the Stadium upper cornice rim!
     bm_sf = bmesh.new()
     for i in range(24):
@@ -1507,17 +1610,9 @@ def build_stadium(col):
         a_next = 2.0 * math.pi * (i + 1) / 24
         p0 = Vector((math.cos(ang) * 15.0, math.sin(ang) * 11.1, 0))
         p1 = Vector((math.cos(a_next) * 15.0, math.sin(a_next) * 11.1, 0))
-        w_mid = Matrix.Rotation(rot_z, 3, "Z") @ ((p0 + p1) * 0.5) + Vector((sx, sy, z0 + 7.65))
+        w_mid = s_rm @ ((p0 + p1) * 0.5) + Vector((sx, sy, z0 + 7.65))
         add_box(bm_sf, (p1 - p0).length * 1.04, 2.38, 0.85, loc=w_mid, rot=(0, 0, math.atan2(p1.y - p0.y, p1.x - p0.x) + rot_z))
     create_obj("Stadium_GoldFrieze", bm_sf, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=9.0, uv_band="filigree")
-
-    for idx, (lx, ly) in enumerate([(-7.2, 3.0), (-7.2, -3.0), (7.2, 3.0), (7.2, -3.0)]):
-        wx = sx + lx * math.cos(rot_z) - ly * math.sin(rot_z)
-        wy = sy + lx * math.sin(rot_z) + ly * math.cos(rot_z)
-        bm_c = bmesh.new()
-        add_cyl(bm_c, 1.45, 0.06, 9.2, 6, loc=(0, 0, 2.5))
-        add_cyl(bm_c, 0.06, 1.45, 2.5, 6, loc=(0, 0, 0.0))
-        create_obj(f"FLOAT_Stadium_Crystal_{idx+1}", bm_c, col, PAL["crystal_bot"], PAL["crystal_top"], mat=mat_cry, loc=(wx, wy, z0 + 6.4), ao_base=0.0)
 
 
 def build_campus_life(col):
@@ -1665,29 +1760,121 @@ def build_silverquill_college(col):
         bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     )
 
-    # A. GRANDLOFT HALL (0, +148, z=18.0) — Grand Classical-Gothic Station Cathedral + Deep Retaining Skirt!
-    gx, gy, gz = 0.0, 148.0, 18.0
-    add_retaining_skirt_box(bm_ivory, 40.0, 28.0, gz + 1.8, depth=15.0, loc=(gx, gy))
-    add_box(bm_ivory, 32.0, 19.0, 15.0, loc=(gx, gy, gz + 1.8))
-    add_gable_roof(bm_obs, 33.4, 20.4, 9.2, loc=(gx, gy, gz + 16.7))
-    # Central soaring obsidian Gothic needle spire
-    add_box(bm_ivory, 10.8, 10.8, 25.5, loc=(gx, gy + 1.0, gz + 1.8))
-    add_cyl(bm_obs,   7.0, 0.12, 26.5, 4, loc=(gx, gy + 1.0, gz + 27.1), rot=(0, 0, math.pi * 0.25))
-    add_cyl(bm_gold,  0.30, 0.03, 5.2, 6, loc=(gx, gy + 1.0, gz + 53.4))
+    # A. GRANDLOFT HALL (0, +151, z=18.0) — Canonical Titus Lunter Silverquill Campus!
+    #    1. Sweeping 2-story semicircular marble colonnade rotunda opening south onto the forecourt!
+    #    2. Dramatic dark-indigo/obsidian blooming petal dome cradling a luminous glass cupola!
+    #    3. Twin razor-slender ultra-tall quill-needle obelisk spires flanking the rear!
+    #    4. Iconic Forecourt Fountain-Pen Nib Obelisk in circular ink basin + twin rectangular ink reflecting pools!
+    gx, gy, gz = 0.0, 151.5, 18.0
+    add_retaining_skirt_box(bm_ivory, 44.0, 32.0, gz + 1.8, depth=15.0, loc=(gx, gy))
+    # Rear flanking symmetrical classical colonnade wings
+    for sx in (-17.5, 17.5):
+        add_box(bm_ivory, 11.0, 14.0, 12.2, loc=(gx + sx, gy + 1.5, gz + 1.8))
+        add_gable_roof(bm_obs, 11.8, 14.8, 4.4, loc=(gx + sx, gy + 1.5, gz + 13.9))
+        for wx_o in (-2.8, 2.8):
+            add_framed_window(bm_obs, bm_frame, bm_win, (gx + sx + wx_o, gy - 5.52, gz + 4.8), 0.0, 1.9, 5.2, arched=True, cols=2, rows=3)
 
-    for sx in (-14.0, 14.0):
-        add_box(bm_ivory, 6.4, 6.4, 21.5, loc=(gx + sx, gy - 4.0, gz + 1.8))
-        add_cyl(bm_obs,   4.4, 0.08, 20.0, 4, loc=(gx + sx, gy - 4.0, gz + 23.1), rot=(0, 0, math.pi * 0.25))
-        add_cyl(bm_gold,  0.22, 0.02, 3.4, 6, loc=(gx + sx, gy - 4.0, gz + 43.0))
-        add_framed_window(bm_ivory, bm_frame, bm_win, (gx + sx, gy - 7.22, gz + 11.2), 0.0, 1.8, 6.2, arched=True, cols=2, rows=3)
-    for sx in (-20.0, 20.0):
-        add_box(bm_ivory, 4.8, 4.8, 15.5, loc=(gx + sx, gy + 2.0, gz + 1.8))
-        add_cyl(bm_obs,   3.2, 0.08, 14.5, 4, loc=(gx + sx, gy + 2.0, gz + 17.1), rot=(0, 0, math.pi * 0.25))
+    # Central Sweeping Circular Rotunda Drum + 2-Tier Semicircular Ivory Colonnade!
+    add_cyl(bm_ivory, 13.8, 13.6, 13.6, 28, loc=(gx, gy, gz + 1.8))
+    for i in range(13):
+        ang = math.radians(-168 + i * 13.0)
+        if abs(ang + math.pi * 0.5) < 0.18:
+            continue
+        ax_c, ay_c = gx + math.cos(ang) * 14.9, gy + math.sin(ang) * 14.9
+        # Lower & upper slender arched gallery bays wrapping the sweeping facade
+        add_pointed_arch(bm_ivory, 3.25, 6.2, 0.42, 1.15, segs=8, loc=(ax_c, ay_c, gz + 1.8), rot_z=ang + math.pi * 0.5)
+        add_pointed_arch(bm_ivory, 3.25, 5.6, 0.40, 1.10, segs=8, loc=(ax_c, ay_c, gz + 8.4), rot_z=ang + math.pi * 0.5)
+        # Warm glowing gallery windows set behind the outer colonnade
+        wx_c, wy_c = gx + math.cos(ang) * 13.72, gy + math.sin(ang) * 13.72
+        add_framed_window(bm_obs, bm_frame, bm_win, (wx_c, wy_c, gz + 3.4), ang + math.pi * 0.5, 1.45, 3.6, arched=True, cols=2, rows=2)
+        add_framed_window(bm_obs, bm_frame, bm_win, (wx_c, wy_c, gz + 9.2), ang + math.pi * 0.5, 1.45, 3.4, arched=True, cols=2, rows=2)
+    add_cyl(bm_ivory, 15.6, 15.6, 0.85, 28, loc=(gx, gy, gz + 14.2))
+    add_cyl(bm_gold,  15.8, 15.8, 0.28, 28, loc=(gx, gy, gz + 15.05))
+    # Grand arched central entrance portico facing straight South (cleanly inset into colonnade, ZERO blank blocking box!)
+    add_pointed_arch(bm_ivory, 7.6, 11.4, 1.05, 1.85, segs=10, loc=(gx, gy - 14.9, gz + 1.8), rot_z=0.0)
+    add_arched_portal(bm_obs, bm_wood, bm_gold, bm_win, (gx, gy - 14.3, gz + 1.8), 0.0, width=5.4, height=9.2)
 
-    # REAL Grand Portal + Tall Gothic Clerestory Windows facing Central Campus!
-    add_arched_portal(bm_obs, bm_wood, bm_gold, bm_win, (gx, gy - 9.52, gz + 1.8), 0.0, width=5.6, height=9.2)
-    for lx in (-9.6, -5.8, 5.8, 9.6):
-        add_framed_window(bm_obs, bm_frame, bm_win, (gx + lx, gy - 9.52, gz + 5.6), 0.0, 1.9, 7.6, arched=True, cols=2, rows=4)
+    # Upper Clerestory Drum + Luminous Dome + 8 Sculpted Blooming Obsidian Petal / Folded-Wing Crown Fins!
+    up_z = gz + 15.3
+    add_cyl(bm_ivory, 10.6, 10.3, 6.4, 24, loc=(gx, gy, up_z))
+    for i in range(12):
+        ang = 2.0 * math.pi * i / 12
+        add_framed_window(bm_obs, bm_frame, bm_win, (gx + math.cos(ang) * 10.45, gy + math.sin(ang) * 10.45, up_z + 1.2), ang + math.pi * 0.5, 2.0, 4.2, arched=True, cols=2, rows=3)
+    # Inner smooth dome shell (dark steel-obsidian)
+    dome_z_sq = up_z + 6.2
+    n_sq_s, n_sq_l = 24, 9
+    sq_rings = []
+    for li in range(n_sq_l + 1):
+        t = li / n_sq_l
+        phi = t * math.pi * 0.49
+        rc = max(0.35, 9.4 * math.cos(phi))
+        zc = dome_z_sq + 8.2 * math.sin(phi)
+        sq_rings.append([bm_obs.verts.new((gx + math.cos(2 * math.pi * si / n_sq_s) * rc, gy + math.sin(2 * math.pi * si / n_sq_s) * rc, zc)) for si in range(n_sq_s)])
+    for li in range(n_sq_l):
+        r0, r1 = sq_rings[li], sq_rings[li + 1]
+        for si in range(n_sq_s):
+            sn = (si + 1) % n_sq_s
+            bm_obs.faces.new((r0[si], r0[sn], r1[sn], r1[si]))
+    bm_obs.faces.new(sq_rings[-1])
+
+    # 8 Dramatic Sweeping Obsidian Blooming Petal / Wing Crest Fins hugging & flaring out from the dome!
+    for pi in range(8):
+        ang = 2.0 * math.pi * pi / 8 + math.pi / 8
+        ca, sa = math.cos(ang), math.sin(ang)
+        tx, ty = -sa, ca
+        p_rings = []
+        for s in range(6):
+            t = s / 5.0
+            # Curves gently inward up the dome, then flares sharply outward at the pointed petal tip!
+            r_in  = 9.8 * (1.0 - t * 0.42) + (t ** 2.6) * 2.2
+            r_out = r_in + 0.9 * (1.0 - t * 0.65)
+            w_p   = 2.6 * math.sin(t * math.pi * 0.85 + 0.15) * (1.0 - t * 0.72) + 0.12
+            z_p   = dome_z_sq - 0.3 + t * 9.8 + (t ** 2.0) * 1.4
+            p_rings.append([
+                bm_obs.verts.new((gx + ca * r_in  - tx * w_p, gy + sa * r_in  - ty * w_p, z_p)),
+                bm_obs.verts.new((gx + ca * r_in  + tx * w_p, gy + sa * r_in  + ty * w_p, z_p)),
+                bm_obs.verts.new((gx + ca * r_out + tx * w_p * 0.7, gy + sa * r_out + ty * w_p * 0.7, z_p - 0.15)),
+                bm_obs.verts.new((gx + ca * r_out - tx * w_p * 0.7, gy + sa * r_out - ty * w_p * 0.7, z_p - 0.15)),
+            ])
+        for s in range(5):
+            r0, r1 = p_rings[s], p_rings[s + 1]
+            for k in range(4):
+                kn = (k + 1) % 4
+                bm_obs.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+        bm_obs.faces.new(p_rings[0][::-1])
+        bm_obs.faces.new(p_rings[-1])
+    # Central gilded finial atop the blooming petal dome
+    add_cyl(bm_gold, 0.32, 0.03, 4.4, 6, loc=(gx, gy, dome_z_sq + 8.0))
+
+    # Rear Square Classical Belfries (with tall arched belfry windows & stepped obsidian pyramid caps!) + Twin Razor-Slender Quill-Needle Spires!
+    for sx in (-13.5, 13.5):
+        add_box(bm_ivory, 5.2, 5.2, 22.5, loc=(gx + sx, gy + 7.5, gz + 1.8))
+        add_framed_window(bm_obs, bm_frame, bm_win, (gx + sx, gy + 4.88, gz + 16.5), 0.0, 2.1, 4.6, arched=True, cols=2, rows=2)
+        add_cyl(bm_obs,   3.9, 0.12, 6.2, 4, loc=(gx + sx, gy + 7.5, gz + 24.3), rot=(0, 0, math.pi * 0.25))
+        add_cyl(bm_gold,  0.18, 0.02, 2.4, 6, loc=(gx + sx, gy + 7.5, gz + 30.4))
+    for sx in (-20.5, 20.5):
+        # Razor-slender ultra-tall tapered ivory-and-obsidian needle spires rising cleanly behind Grandloft!
+        add_cyl(bm_ivory, 2.2, 0.12, 36.0, 4, loc=(gx + sx, gy + 8.5, gz + 1.8), rot=(0, 0, math.pi * 0.25))
+        add_cyl(bm_gold,  0.22, 0.02, 3.6, 6, loc=(gx + sx, gy + 8.5, gz + 37.6))
+
+    # Iconic Forecourt Fountain-Pen Nib Obelisk in Circular Ink Basin + Twin Rectangular Black-Ink Reflecting Pools!
+    ob_x, ob_y, ob_z = 0.0, 133.2, gz + 0.1
+    add_cyl(bm_ivory, 3.6, 3.5, 0.55, 24, loc=(ob_x, ob_y, ob_z))
+    add_cyl(bm_obs,   3.1, 3.1, 0.18, 24, loc=(ob_x, ob_y, ob_z + 0.48))
+    add_cyl(bm_gold,  3.25, 3.25, 0.14, 24, loc=(ob_x, ob_y, ob_z + 0.52))
+    # Tall slender shaft + sculpted diamond fountain-pen nib crown with glowing golden ink heart!
+    add_cyl(bm_ivory, 0.82, 0.62, 8.2, 4, loc=(ob_x, ob_y, ob_z + 0.55), rot=(0, 0, math.pi * 0.25))
+    add_box(bm_gold,  1.25, 1.25, 0.28, loc=(ob_x, ob_y, ob_z + 8.75))
+    add_cyl(bm_obs,   0.95, 0.05, 3.2, 4, loc=(ob_x, ob_y, ob_z + 9.0), rot=(0, 0, math.pi * 0.25))
+    add_cyl(bm_win,   0.26, 0.26, 0.55, 6, loc=(ob_x, ob_y, ob_z + 10.1), center_z=True)
+    # Twin rectangular bronze-trimmed still black-ink reflecting pools flanking the forecourt
+    for sx in (-12.5, 12.5):
+        py_pool = 124.2
+        pz_pool = sample_z(sx, py_pool)
+        add_box(bm_gold, 8.0, 4.4, 0.55, loc=(sx, py_pool, pz_pool - 0.1))
+        add_box(bm_obs,  7.2, 3.6, 0.22, loc=(sx, py_pool, pz_pool + 0.36))
+
+    bmesh.ops.recalc_face_normals(bm_obs, faces=bm_obs.faces)
 
     # B. THE ROSE STAGE (52, +122, z=14.0) — Rotating Circular Stage + Ink-Rose Acoustic Backdrop!
     rx, ry, rz = 52.0, 122.0, 14.0
@@ -1796,32 +1983,106 @@ def build_quandrix_college(col):
     create_obj("Quandrix_Gold", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
     create_obj("Quandrix_FractalPools", bm_pool, col, "#2d7c87", "#67c7cc", mat=mat_pool, ao_base=0.0)
 
-    # C. TORUS HALL (+164, +138, z=18.5) — Iconic Levitating Antique Gilded-Bronze Torus!
-    tx, ty, tz = 164.0, 138.0, 18.5
-    bpy.ops.mesh.primitive_torus_add(
-        major_radius=14.0, minor_radius=3.3,
-        major_segments=48, minor_segments=16,
-        location=(tx, ty, tz),
-        rotation=(math.radians(78), 0.0, math.radians(-38))
-    )
-    torus = bpy.context.active_object
-    torus.name = "SPIN_Quandrix_Torus"
-    for p in torus.data.polygons:
-        p.use_smooth = True
-    apply_vc_gradient(torus.data, PAL["gold_bot"], PAL["gold_top"], ao_base=0.08)
-    torus.data.materials.append(mat_cel)
-    link_obj(torus, col)
+    # C. TORUS HALL (+164, +138) — Canonical Piotr Dura Quandrix Campus!
+    #    1. Steep rock-pillar central sanctuary island crowned by a soaring PURE-WHITE SPIRAL-TERRACED NEEDLE SPIRE!
+    #    2. 3 slender satellite white spiral pinnacle towers on rock pillars joined by delicate geometric footbridges!
+    #    3. Levitating solid cyan water-cube pouring a sheer waterfall into Torus Bay + sweeping cyan sky water-arcs!
+    tx, ty = 164.0, 138.0
+    t_top_z = 7.8
+    bm_qrock, bm_qgrass, bm_qwhite, bm_qcyan = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
 
-    bpy.ops.mesh.primitive_torus_add(
-        major_radius=8.8, minor_radius=0.35,
-        major_segments=40, minor_segments=8,
-        location=(tx, ty, tz),
-        rotation=(math.radians(78), 0.0, math.radians(-38))
-    )
-    t_ring = bpy.context.active_object
-    t_ring.name = "SPIN_Quandrix_Ring_2"
-    t_ring.data.materials.append(get_emissive_mat("Mat_Quandrix_Glow", "#5ce6d0", strength=1.12))
-    link_obj(t_ring, col)
+    # Central steep dark-rock chasm island pillar rising cleanly from sea bed (-15.0) to lush emerald cap (7.8)
+    add_cyl(bm_qrock,  18.8, 16.4, t_top_z + 15.0, 24, loc=(tx, ty, -15.0))
+    add_cyl(bm_qgrass, 16.5, 15.8, 0.9, 24, loc=(tx, ty, t_top_z - 0.2))
+    add_cyl(bm_qwhite, 13.8, 13.2, 1.2, 24, loc=(tx, ty, t_top_z + 0.5))
+
+    # SOARING PURE-WHITE HYPERBOLIC NEEDLE SPIRE (r=10.6 -> razor needle tip at +41m!)
+    sp_z0 = t_top_z + 1.5
+    sp_h  = 41.0
+    n_qseg, n_qlvl = 24, 14
+    q_rings = []
+    for li in range(n_qlvl + 1):
+        t = li / n_qlvl
+        # Sleek concave mathematical hyperbolic curve (wide terraced base tapering sharply to a slender needle!)
+        rc = max(0.14, 10.6 * ((1.0 - t) ** 1.48))
+        zc = sp_z0 + t * sp_h
+        q_rings.append([bm_qwhite.verts.new((tx + math.cos(2 * math.pi * si / n_qseg) * rc, ty + math.sin(2 * math.pi * si / n_qseg) * rc, zc)) for si in range(n_qseg)])
+    for li in range(n_qlvl):
+        r0, r1 = q_rings[li], q_rings[li + 1]
+        for si in range(n_qseg):
+            sn = (si + 1) % n_qseg
+            bm_qwhite.faces.new((r0[si], r0[sn], r1[sn], r1[si]))
+    bm_qwhite.faces.new(q_rings[-1])
+
+    # Ascending Golden-Ratio Spiral White Terrace Walkways starting cleanly from base platform (t=0 -> 0.72)!
+    for s in range(44):
+        t0, t1 = s / 44.0, (s + 1) / 44.0
+        if t0 > 0.72:
+            break
+        a0 = -math.pi * 0.65 + t0 * math.pi * 4.2
+        a1 = -math.pi * 0.65 + t1 * math.pi * 4.2
+        r0 = 10.6 * ((1.0 - t0) ** 1.48) + 0.95 * (1.0 - t0 * 0.6)
+        r1 = 10.6 * ((1.0 - t1) ** 1.48) + 0.95 * (1.0 - t1 * 0.6)
+        p0 = Vector((tx + math.cos(a0) * r0, ty + math.sin(a0) * r0, sp_z0 + t0 * sp_h * 0.88))
+        p1 = Vector((tx + math.cos(a1) * r1, ty + math.sin(a1) * r1, sp_z0 + t1 * sp_h * 0.88))
+        dv = p1 - p0
+        rot_q = dv.normalized().to_track_quat("X", "Z").to_euler()
+        w_ter = 2.2 * (1.0 - t0 * 0.65)
+        add_box(bm_qwhite, dv.length + 0.35, w_ter, 0.72, loc=(p0 + p1) * 0.5, rot=rot_q, center_z=True)
+        add_box(bm_qgrass, dv.length + 0.25, w_ter * 0.48, 0.42, loc=(p0 + p1) * 0.5 + Vector((0, 0, 0.50)), rot=rot_q, center_z=True)
+        if s % 2 == 0:
+            add_box(bm_qcyan, dv.length + 0.25, 0.24, 0.30, loc=(p0 + p1) * 0.5 + Vector((0, 0, -0.32)), rot=rot_q, center_z=True)
+
+    # 3 Slender Satellite White Spiral Pinnacle Towers on Steep Rock Pillars + Delicate Connecting Footbridges!
+    sat_specs = [
+        (math.radians(-18), 25.0, 5.8, 19.5),
+        (math.radians( 86), 24.5, 6.2, 21.0),
+        (math.radians(176), 24.0, 5.4, 17.5),
+    ]
+    for s_ang, s_dist, s_z, s_h in sat_specs:
+        sx_t = tx + math.cos(s_ang) * s_dist
+        sy_t = ty + math.sin(s_ang) * s_dist
+        add_cyl(bm_qrock,  6.2, 5.2, s_z + 15.0, 14, loc=(sx_t, sy_t, -15.0))
+        add_cyl(bm_qgrass, 5.4, 5.0, 0.65, 14, loc=(sx_t, sy_t, s_z - 0.1))
+        add_cyl(bm_qwhite, 3.3, 0.10, s_h, 14, loc=(sx_t, sy_t, s_z + 0.5))
+        # Clean continuous tilted cyan-gold mathematical collar rings encircling each satellite spire!
+        for z_frac, tilt_r in [(0.24, 0.18), (0.48, -0.18)]:
+            r_ring = 3.35 * (1.0 - z_frac) + 0.22
+            add_cyl(bm_qcyan, r_ring, r_ring, 0.30, 16, loc=(sx_t, sy_t, s_z + 0.5 + s_h * z_frac), rot=(tilt_r, 0.0, s_ang), center_z=True)
+        # Delicate slender white mathematical footbridge linking satellite rock pillar to central spire island!
+        p_a = Vector((tx + math.cos(s_ang) * 14.5, ty + math.sin(s_ang) * 14.5, t_top_z + 0.4))
+        p_b = Vector((tx + math.cos(s_ang) * (s_dist - 4.4), ty + math.sin(s_ang) * (s_dist - 4.4), s_z + 0.5))
+        dv = p_b - p_a
+        rot_b = dv.normalized().to_track_quat("X", "Z").to_euler()
+        add_box(bm_qwhite, dv.length + 0.8, 1.55, 0.48, loc=(p_a + p_b) * 0.5, rot=rot_b, center_z=True)
+
+    # 2 Sweeping Translucent Cyan Aerial Water-Arcs framing the Quandrix Skyline (official Quandrix Campus motif!)
+    for a_cx, a_cy, a_rot, a_span, a_rise in [
+        (178.0, 152.0, math.radians(-35), 24.0, 18.0),
+        (148.0, 158.0, math.radians( 22), 20.0, 15.0),
+    ]:
+        a_rm = Matrix.Rotation(a_rot, 3, "Z")
+        for s in range(14):
+            t0, t1 = s / 14.0, (s + 1) / 14.0
+            th0, th1 = math.pi * (1.0 - t0), math.pi * (1.0 - t1)
+            lp0 = a_rm @ Vector((math.cos(th0) * a_span, 0.0, -6.0 + math.sin(th0) * a_rise)) + Vector((a_cx, a_cy, 0.0))
+            lp1 = a_rm @ Vector((math.cos(th1) * a_span, 0.0, -6.0 + math.sin(th1) * a_rise)) + Vector((a_cx, a_cy, 0.0))
+            dv = lp1 - lp0
+            rot_q = dv.normalized().to_track_quat("Z", "Y").to_euler()
+            add_cyl(bm_qcyan, 0.62, 0.62, dv.length + 0.25, 8, loc=(lp0 + lp1) * 0.5, rot=rot_q, center_z=True)
+
+    # Levitating Cyan Water-Cube in open Torus Bay water (well clear of all 3 satellite spires!) pouring a sheer cascade!
+    cb_x, cb_y, cb_z = 166.0, 114.5, 13.0
+    bm_bcube = bmesh.new()
+    add_box(bm_bcube, 5.2, 5.2, 5.2, loc=(0, 0, 0), rot=(0.55, 0.45, 0.25), center_z=True)
+    create_obj("FLOAT_Quandrix_BayCube", bm_bcube, col, "#2f9eb0", PAL["water_cube"], mat=mat_cube, loc=(cb_x, cb_y, cb_z), ao_base=0.0)
+    add_waterfall_ribbon("WATERFALL_Quandrix_Cube", col, get_emissive_mat("Mat_Waterfall", PAL["waterfall"], strength=0.62), (cb_x, cb_y, cb_z - 2.2), 21.0, 4.2, math.radians(-135))
+
+    bmesh.ops.recalc_face_normals(bm_qwhite, faces=bm_qwhite.faces)
+    create_obj("Quandrix_TorusRockPillars", bm_qrock, col, PAL["retaining_b"], PAL["retaining_t"], mat=mat_cel)
+    create_obj("Quandrix_TorusLawnCaps", bm_qgrass, col, PAL["lawn_quad_b"], PAL["lawn_quad_t"], mat=mat_cel)
+    create_obj("Quandrix_WhiteSpiralSpires", bm_qwhite, col, "#cdd4cc", "#f5f7f2", mat=mat_cel, smooth=True)
+    create_obj("Quandrix_CyanWaterArcs", bm_qcyan, col, "#3fb8c4", "#8cf0f5", mat=mat_cube, ao_base=0.0)
 
 
 # ---------------------------------------------------------------------------
@@ -1864,25 +2125,117 @@ def build_witherbloom_college(col):
                 add_cyl(bm_wood, 0.12, 0.10, 2.2, 5, loc=(lx, ly, bw_z + 0.3))
                 add_cyl(bm_win,  0.22, 0.12, 0.42, 6, loc=(lx, ly, bw_z + 2.5))
 
-    # A. WIDDERSHINS HALL (+134, -114) — Interconnected Wooden Swamp Pods with REAL Framed Windows!
-    for px, py, rad, h in [
-        (134.0, -114.0, 8.4, 7.0),
-        (119.0, -105.0, 5.6, 5.4),
-        (147.0, -103.0, 6.0, 5.8),
-        (138.0, -129.0, 5.2, 5.0),
-    ]:
-        pz = WATER_LEVEL + 2.4
-        for k in range(8):
-            a = 2.0 * math.pi * k / 8
-            add_cyl(bm_wood, 0.45, 0.38, 8.8, 6, loc=(px + math.cos(a) * (rad * 0.85), py + math.sin(a) * (rad * 0.85), pz - 7.0))
-        add_cyl(bm_wood, rad + 1.2, rad + 1.0, 0.75, 12, loc=(px, py, pz))
-        add_cyl(bm_wood, rad * 0.88, rad * 0.82, h, 10, loc=(px, py, pz + 0.7))
-        add_cyl(bm_roof, rad * 1.20, rad * 0.45, h * 0.65, 10, loc=(px, py, pz + h + 0.5))
-        add_cyl(bm_roof, rad * 0.56, 0.12, h * 0.62, 10, loc=(px, py, pz + h * 1.6))
+    # A. WIDDERSHINS HALL (+134, -114) — Canonical Alayna Danner Witherbloom Bayou Sanctuary!
+    #    Colossal gnarled ancient swamp banyan/cypress great trees cradling CLUSTERS OF GLOWING WARM-AMBER
+    #    WOVEN POD CHAMBERS nestled organically inside trunks & boughs, linked by twisted root arches!
+    def _add_woven_amber_pod(px, py, pz, rx, rz_h, yaw=0.0, tilt=0.0):
+        # Smooth warm-glowing oval/cocoon lantern pod chamber
+        res = bmesh.ops.create_icosphere(bm_win, subdivisions=2, radius=1.0)
+        bmesh.ops.scale(bm_win, verts=res["verts"], vec=(rx, rx * 0.92, rz_h))
+        if tilt:
+            bmesh.ops.rotate(bm_win, verts=res["verts"], cent=(0, 0, 0), matrix=Euler((tilt, 0.0, yaw), "XYZ").to_matrix())
+        bmesh.ops.translate(bm_win, verts=res["verts"], vec=(px, py, pz))
+        # Crisp dark-wood organic woven rib cage cradling the glowing pod!
         for k in range(6):
-            a = 2.0 * math.pi * k / 6
-            wx, wy = px + math.cos(a) * (rad * 0.84), py + math.sin(a) * (rad * 0.84)
-            add_framed_window(bm_wood, bm_frame, bm_win, (wx, wy, pz + 2.2), a + math.pi * 0.5, 1.35, 2.2, arched=True, cols=2, rows=2)
+            a = yaw + 2.0 * math.pi * k / 6.0
+            for s in range(5):
+                phi0 = -math.pi * 0.44 + (s / 5.0) * math.pi * 0.88
+                phi1 = -math.pi * 0.44 + ((s + 1) / 5.0) * math.pi * 0.88
+                p0 = Vector((px + math.cos(a) * math.cos(phi0) * (rx + 0.14), py + math.sin(a) * math.cos(phi0) * (rx + 0.14), pz + math.sin(phi0) * (rz_h + 0.14)))
+                p1 = Vector((px + math.cos(a) * math.cos(phi1) * (rx + 0.14), py + math.sin(a) * math.cos(phi1) * (rx + 0.14), pz + math.sin(phi1) * (rz_h + 0.14)))
+                dv = p1 - p0
+                rot_q = dv.normalized().to_track_quat("Z", "Y").to_euler()
+                add_cyl(bm_wood, 0.14, 0.14, dv.length + 0.12, 5, loc=(p0 + p1) * 0.5, rot=rot_q, center_z=True)
+        # Mossy leaf-cap hood sheltering the top of the pod
+        add_cyl(bm_roof, rx * 1.15, 0.12, rz_h * 0.65, 8, loc=(px, py, pz + rz_h * 0.62), rot=(tilt, 0.0, yaw))
+
+    def _add_ancient_pod_tree(tx, ty, trunk_r, trunk_h, bough_cnt, pod_specs):
+        # Sweeping gnarled buttress root arches anchoring giant trunk into the dark marsh water!
+        for k in range(bough_cnt + 2):
+            ra = 2.0 * math.pi * k / (bough_cnt + 2) + 0.25
+            for s in range(5):
+                t0, t1 = s / 5.0, (s + 1) / 5.0
+                r0 = trunk_r * 0.65 + t0 * trunk_r * 1.65
+                r1 = trunk_r * 0.65 + t1 * trunk_r * 1.65
+                z0 = WATER_LEVEL + 4.8 * (1.0 - t0) ** 1.3 - 1.2 * t0
+                z1 = WATER_LEVEL + 4.8 * (1.0 - t1) ** 1.3 - 1.2 * t1
+                p0 = Vector((tx + math.cos(ra) * r0, ty + math.sin(ra) * r0, z0))
+                p1 = Vector((tx + math.cos(ra) * r1, ty + math.sin(ra) * r1, z1))
+                dv = p1 - p0
+                rot_q = dv.normalized().to_track_quat("Z", "Y").to_euler()
+                rr = max(0.32, trunk_r * 0.36 * (1.0 - t0 * 0.55))
+                add_cyl(bm_wood, rr, rr * 0.85, dv.length + 0.4, 6, loc=(p0 + p1) * 0.5, rot=rot_q, center_z=True)
+        # Massive gnarled slightly curving ancient trunk rising out of the bayou
+        add_cyl(bm_wood, trunk_r * 1.08, trunk_r * 0.78, trunk_h * 0.55, 10, loc=(tx, ty, WATER_LEVEL - 2.5))
+        add_cyl(bm_wood, trunk_r * 0.78, trunk_r * 0.52, trunk_h * 0.52, 9,  loc=(tx + 0.4, ty - 0.3, WATER_LEVEL - 2.5 + trunk_h * 0.50), rot=(0.06, -0.05, 0.2))
+        # Sweeping arched ancient boughs & airy elevated moss-emerald canopy clouds (leaving all amber pods sunlit & open!)
+        top_z = WATER_LEVEL - 2.5 + trunk_h + 2.8
+        add_cyl(bm_wood, trunk_r * 0.52, trunk_r * 0.36, 3.2, 8, loc=(tx + 0.4, ty - 0.3, WATER_LEVEL - 2.5 + trunk_h - 0.3))
+        for bi in range(bough_cnt):
+            ba = 2.0 * math.pi * bi / bough_cnt + 0.35
+            blen = trunk_r * 2.2 + (bi % 2) * 1.8
+            p_start = Vector((tx, ty, top_z - 2.2))
+            p_end   = Vector((tx + math.cos(ba) * blen, ty + math.sin(ba) * blen, top_z + 2.4 + (bi % 2) * 1.2))
+            dv = p_end - p_start
+            rot_q = dv.normalized().to_track_quat("Z", "Y").to_euler()
+            add_cyl(bm_wood, trunk_r * 0.26, trunk_r * 0.11, dv.length, 6, loc=(p_start + p_end) * 0.5, rot=rot_q, center_z=True)
+            # Airy smooth moss foliage canopy cluster crowning each bough (doesn't swallow the glowing pods below!)
+            res = bmesh.ops.create_icosphere(bm_roof, subdivisions=2, radius=trunk_r * 0.92)
+            bmesh.ops.scale(bm_roof, verts=res["verts"], vec=(1.22, 1.12, 0.48))
+            bmesh.ops.translate(bm_roof, verts=res["verts"], vec=p_end + Vector((0, 0, 1.4)))
+        # Central broad crown canopy over the great tree
+        res_c = bmesh.ops.create_icosphere(bm_roof, subdivisions=2, radius=trunk_r * 1.38)
+        bmesh.ops.scale(bm_roof, verts=res_c["verts"], vec=(1.25, 1.18, 0.48))
+        bmesh.ops.translate(bm_roof, verts=res_c["verts"], vec=(tx, ty, top_z + 3.4))
+        # Nest warm glowing woven amber pod chambers right into trunk alcoves & forks!
+        for ox, oy, oz_rel, prx, prz, pyaw, ptilt in pod_specs:
+            _add_woven_amber_pod(tx + ox, ty + oy, WATER_LEVEL + oz_rel, prx, prz, yaw=pyaw, tilt=ptilt)
+
+    # 1. Central Colossal Widdershins Great Pod-Tree (+134, -114) — 7 clustered glowing amber pods!
+    _add_ancient_pod_tree(
+        134.0, -114.0, trunk_r=4.6, trunk_h=21.5, bough_cnt=6,
+        pod_specs=[
+            ( 0.0,  3.8,  4.8, 3.0, 3.6, 0.0,  0.08),
+            (-4.2,  2.2,  7.4, 2.4, 3.0, 0.6,  0.14),
+            ( 4.4,  1.8,  7.8, 2.5, 3.1, -0.5, 0.12),
+            (-3.2, -3.5,  6.2, 2.6, 3.2, 2.4,  0.10),
+            ( 3.5, -3.2,  6.8, 2.3, 2.8, -2.2, 0.14),
+            (-1.8,  4.8, 11.4, 2.1, 2.6, 0.3,  0.18),
+            ( 2.4,  3.6, 12.0, 2.0, 2.5, -0.4, 0.16),
+        ],
+    )
+    # 2. West Companion Ancient Pod-Tree (+119, -105) — 4 glowing amber pods!
+    _add_ancient_pod_tree(
+        119.0, -105.0, trunk_r=3.2, trunk_h=16.5, bough_cnt=5,
+        pod_specs=[
+            ( 1.8,  2.4, 4.4, 2.2, 2.7, 0.4,  0.10),
+            (-2.5,  1.5, 6.2, 2.0, 2.5, 1.2,  0.14),
+            ( 0.5, -2.6, 5.4, 2.1, 2.6, 2.8,  0.12),
+            ( 2.2,  0.6, 8.8, 1.7, 2.2, -0.3, 0.16),
+        ],
+    )
+    # 3. East Companion Ancient Pod-Tree (+147.5, -103.5) — 4 glowing amber pods!
+    _add_ancient_pod_tree(
+        147.5, -103.5, trunk_r=3.3, trunk_h=17.2, bough_cnt=5,
+        pod_specs=[
+            (-2.0,  2.2, 4.6, 2.3, 2.8, -0.5, 0.10),
+            ( 2.4,  1.6, 6.6, 2.0, 2.5, -1.2, 0.14),
+            (-0.8, -2.8, 5.6, 2.1, 2.6, 2.6,  0.12),
+            (-1.5,  1.8, 9.2, 1.8, 2.2, 0.4,  0.16),
+        ],
+    )
+    # Organic arched gnarled root-bridge spans gracefully linking the Great Tree to its companion pod-trees!
+    for p_a, p_b in [
+        (Vector((122.0, -106.8, WATER_LEVEL + 2.4)), Vector((130.5, -111.5, WATER_LEVEL + 3.0))),
+        (Vector((137.8, -111.5, WATER_LEVEL + 3.0)), Vector((144.8, -105.5, WATER_LEVEL + 2.4))),
+    ]:
+        for s in range(6):
+            t0, t1 = s / 6.0, (s + 1) / 6.0
+            a0 = p_a.lerp(p_b, t0) + Vector((0, 0, math.sin(t0 * math.pi) * 1.4))
+            a1 = p_a.lerp(p_b, t1) + Vector((0, 0, math.sin(t1 * math.pi) * 1.4))
+            dv = a1 - a0
+            rot_q = dv.normalized().to_track_quat("X", "Z").to_euler()
+            add_box(bm_wood, dv.length + 0.25, 2.1, 0.42, loc=(a0 + a1) * 0.5, rot=rot_q, center_z=True)
 
     # B. SEDGEMOOR CONSERVATORY (+104, -92, z=-5.2) — Octagonal Botanical Glasshouse & Bubbling Cauldron!
     cx, cy, cz = 104.0, -92.0, -5.2
@@ -1963,31 +2316,140 @@ def build_prismari_college(col):
         add_cyl(bm_bas, 2.2, 1.8, 2.6, 8, loc=(ox, oy, oz - 0.8))
         add_cyl(bm_ice if is_ice else bm_fire, 1.2, 0.08, 6.2, 6, loc=(ox, oy, oz + 1.8), rot=(0.18, -0.15, 0.4))
 
-    # B. CONJUROT HALL (-146, -112, z=18.0) — Seated on Huge Flattened 27m Terrace + Deep Retaining Skirt!
+    # B. CONJUROT HALL (-146, -112, z=18.0) — Canonical Adam Paquette Prismari Campus!
+    #    1. Gravity-defying TWISTING ELEMENTAL SPIRAL SPIRE (swirling basalt & copper-crimson strata + flaring fins!)
+    #    2. Sweeping cantilevered curved volcanic wave-arch reaching dramatically out over the SW gorge!
     cx, cy, cz = -146.0, -112.0, 18.0
-    add_retaining_skirt_cyl(bm_bas, 23.0, cz + 0.5, depth=16.0, segs=32, loc=(cx, cy))
-    add_cyl(bm_cop, 17.5, 16.5, 4.4, 32, loc=(cx, cy, cz + 0.5))
-    for i in range(16):
-        ang = math.radians(-165 + i * 19)
-        px, py = cx + math.cos(ang) * 19.6, cy + math.sin(ang) * 19.6
-        add_pointed_arch(bm_bas, 4.8, 9.2, 0.68, 1.6, segs=10, loc=(px, py, cz + 0.5), rot_z=ang + math.pi * 0.5)
-        add_box(bm_gold, 5.2, 1.7, 0.58, loc=(px, py, cz + 9.7), rot=(0, 0, ang + math.pi * 0.5))
+    add_retaining_skirt_cyl(bm_bas, 22.5, cz + 0.5, depth=16.0, segs=32, loc=(cx, cy))
+    # Stepped irregular terraced obsidian-and-copper amphitheater base
+    add_cyl(bm_bas, 19.8, 18.2, 2.2, 24, loc=(cx, cy, cz + 0.5))
+    add_cyl(bm_cop, 15.2, 13.8, 2.6, 20, loc=(cx, cy, cz + 2.5))
+    # Dynamic asymmetrical open-air gallery arches curving around the amphitheater deck
+    for i in range(14):
+        ang = math.radians(-165 + i * 21)
+        px, py = cx + math.cos(ang) * 18.2, cy + math.sin(ang) * 18.2
+        ah = 7.4 + math.sin(i * 0.85) * 1.8
+        add_pointed_arch(bm_bas, 4.6, ah, 0.65, 1.45, segs=10, loc=(px, py, cz + 0.6), rot_z=ang + math.pi * 0.5)
 
-    # Soaring Conjurot Observation Spire with real framed windows + spinning elemental bands!
-    add_cyl(bm_cop, 9.6, 7.2, 13.0, 16, loc=(cx, cy, cz + 4.8))
-    for i in range(8):
-        a = 2.0 * math.pi * i / 8
-        add_framed_window(bm_gold, bm_frame, bm_win, (cx + math.cos(a) * 8.4, cy + math.sin(a) * 8.4, cz + 8.0), a + math.pi * 0.5, 1.8, 5.0, arched=True, cols=2, rows=3)
-    add_cyl(bm_gold, 7.4, 0.20, 12.0, 16, loc=(cx, cy, cz + 17.6))
-    add_cyl(bm_ice,  2.6, 0.08, 18.5, 6, loc=(cx - 12.5, cy + 9.5, cz + 4.5), rot=(0.12, 0.18, 0.3))
-    add_cyl(bm_fire, 2.6, 0.08, 18.5, 6, loc=(cx + 12.5, cy - 9.5, cz + 4.5), rot=(-0.12, -0.18, 0.3))
+    # TWISTING SCULPTURAL SPIRAL SPIRE (swept 24-level twisted asymmetrical organic cross-section!)
+    spire_z0 = cz + 4.5
+    spire_h = 33.0
+    n_lvl = 18
+    n_sec = 10
+    tw_rings = []
+    for li in range(n_lvl + 1):
+        t = li / n_lvl
+        # Slight organic S-sway as the sculptural spire twists 210° upward!
+        sway_x = math.sin(t * math.pi * 1.35) * 2.2 * (1.0 - t * 0.35)
+        sway_y = math.cos(t * math.pi * 1.15) * 1.6 * t
+        twist  = t * math.radians(215)
+        # Fluted asymmetrical wave-blade profile tapering sharply to a curved crescent pinnacle!
+        base_r = 9.4 * ((1.0 - t) ** 0.72) + 0.35
+        zc = spire_z0 + t * spire_h
+        ring = []
+        for si in range(n_sec):
+            a = 2.0 * math.pi * si / n_sec
+            # 3 bold spiraling elemental wing-ridges around the spire
+            lobe = 1.0 + 0.36 * math.cos(3.0 * a) + 0.16 * math.sin(2.0 * a)
+            rr = base_r * lobe
+            wa = a + twist
+            ring.append(bm_bas.verts.new((cx + sway_x + math.cos(wa) * rr, cy + sway_y + math.sin(wa) * rr, zc)))
+        tw_rings.append(ring)
+    for li in range(n_lvl):
+        r0, r1 = tw_rings[li], tw_rings[li + 1]
+        for si in range(n_sec):
+            sn = (si + 1) % n_sec
+            bm_bas.faces.new((r0[si], r0[sn], r1[sn], r1[si]))
+    bm_bas.faces.new(tw_rings[-1])
 
-    # Orbiting Ice & Fire Elemental Energy Ribbons encircling Conjurot Spire!
+    # Sweeping Flaring Iridescent Copper-Crimson Spiral Blade Ribbons & Glowing Studio Cutouts!
+    for rib_i in range(3):
+        a0_rib = 2.0 * math.pi * rib_i / 3.0
+        prev_r = None
+        for s in range(15):
+            t = s / 14.0
+            sway_x = math.sin(t * math.pi * 1.35) * 2.2 * (1.0 - t * 0.35)
+            sway_y = math.cos(t * math.pi * 1.15) * 1.6 * t
+            wa = a0_rib + t * math.radians(215)
+            r_in = (9.4 * ((1.0 - t) ** 0.72) + 0.35) * 1.24
+            # Dramatic sculptural wing flare mid-tower!
+            flare = 1.8 + 4.4 * math.sin(t * math.pi * 1.15) * (1.0 - t * 0.35)
+            r_out = r_in + flare
+            zc = spire_z0 + t * (spire_h + 2.5)
+            ca, sa = math.cos(wa), math.sin(wa)
+            tx, ty = -sa, ca
+            th = 0.45 * (1.0 - t * 0.55) + 0.10
+            ring = [
+                bm_cop.verts.new((cx + sway_x + ca * r_in  - tx * th, cy + sway_y + sa * r_in  - ty * th, zc - 0.55)),
+                bm_cop.verts.new((cx + sway_x + ca * r_in  + tx * th, cy + sway_y + sa * r_in  + ty * th, zc + 0.55)),
+                bm_cop.verts.new((cx + sway_x + ca * r_out + tx * th * 0.4, cy + sway_y + sa * r_out + ty * th * 0.4, zc + 1.45)),
+                bm_cop.verts.new((cx + sway_x + ca * r_out - tx * th * 0.4, cy + sway_y + sa * r_out - ty * th * 0.4, zc + 0.45)),
+            ]
+            if prev_r is not None:
+                for k in range(4):
+                    kn = (k + 1) % 4
+                    bm_cop.faces.new((prev_r[k], prev_r[kn], ring[kn], ring[k]))
+            else:
+                bm_cop.faces.new(ring[::-1])
+            if s == 14:
+                bm_cop.faces.new(ring)
+            prev_r = ring
+            # Spiraling glowing arched studio windows & elemental crystal flecks along the spire!
+            if s in (2, 5, 8, 11):
+                wx = cx + sway_x + math.cos(wa + 0.55) * (r_in * 0.88)
+                wy = cy + sway_y + math.sin(wa + 0.55) * (r_in * 0.88)
+                add_framed_window(bm_gold, bm_frame, bm_win, (wx, wy, zc), wa + 0.55 + math.pi * 0.5, 1.55, 3.2, arched=True, cols=2, rows=2)
+
+    # Glassed-In Observation Pinnacle & Twin Elemental Energy Spires
+    add_cyl(bm_ice,  1.8, 0.12, 6.2, 8, loc=(cx + 0.2, cy - 0.8, spire_z0 + spire_h - 1.5), rot=(0.12, -0.10, 0.3))
+    add_cyl(bm_ice,  2.2, 0.08, 16.5, 6, loc=(cx - 12.2, cy + 9.2, cz + 4.2), rot=(0.22, 0.24, 0.3))
+    add_cyl(bm_fire, 2.2, 0.08, 16.5, 6, loc=(cx + 12.2, cy - 9.2, cz + 4.2), rot=(-0.22, -0.24, 0.3))
+
+    # DRAMATIC CANTILEVERED ELEMENTAL WAVE-HORN ARCHES sweeping out from the cliff beside Conjurot (Adam Paquette official art!)
+    for horn_i, (hx0, hy0, h_yaw, h_len, h_rise) in enumerate([
+        (-161.0, -104.0, math.radians(-22), 20.0, 15.5),
+        (-164.0, -112.0, math.radians(-42), 16.5, 10.5),
+    ]):
+        hz0 = sample_z(hx0, hy0) - 2.0
+        prev_h = None
+        for s in range(11):
+            t = s / 10.0
+            # Sweeps boldly outward and arches upward like a frozen cresting basalt-and-crystal wave!
+            fwd = t * h_len
+            up  = math.sin(t * math.pi * 0.72) * h_rise + (t ** 1.4) * 3.5
+            w_h = (3.4 * (1.0 - t * 0.88) + 0.18)
+            th_h = (2.6 * (1.0 - t * 0.84) + 0.16)
+            ca, sa = math.cos(h_yaw), math.sin(h_yaw)
+            tx, ty = -sa, ca
+            px_h = hx0 + ca * fwd
+            py_h = hy0 + sa * fwd
+            pz_h = hz0 + up
+            target_bm = bm_bas if horn_i == 0 else bm_cop
+            ring = [
+                target_bm.verts.new((px_h - tx * w_h, py_h - ty * w_h, pz_h - th_h * 0.5)),
+                target_bm.verts.new((px_h + tx * w_h, py_h + ty * w_h, pz_h - th_h * 0.5)),
+                target_bm.verts.new((px_h + tx * w_h * 0.65, py_h + ty * w_h * 0.65, pz_h + th_h * 0.7)),
+                target_bm.verts.new((px_h - tx * w_h * 0.65, py_h - ty * w_h * 0.65, pz_h + th_h * 0.7)),
+            ]
+            if prev_h is not None:
+                for k in range(4):
+                    kn = (k + 1) % 4
+                    target_bm.faces.new((prev_h[k], prev_h[kn], ring[kn], ring[k]))
+            else:
+                target_bm.faces.new(ring[::-1])
+            if s == 10:
+                target_bm.faces.new(ring)
+            prev_h = ring
+
+    bmesh.ops.recalc_face_normals(bm_bas, faces=bm_bas.faces)
+    bmesh.ops.recalc_face_normals(bm_cop, faces=bm_cop.faces)
+
+    # Orbiting Ice & Fire Elemental Energy Ribbons cleanly encircling OUTSIDE the flaring Conjurot Spire!
     for idx, (mat_el, tilt) in enumerate([(mat_ice, (0.48, 0.22, 0.0)), (mat_fire, (-0.42, 0.55, 0.3))]):
         bpy.ops.mesh.primitive_torus_add(
-            major_radius=12.5, minor_radius=0.42,
+            major_radius=15.8, minor_radius=0.38,
             major_segments=44, minor_segments=8,
-            location=(cx, cy, cz + 21.0), rotation=tilt
+            location=(cx, cy, cz + 25.5), rotation=tilt
         )
         eb = bpy.context.active_object
         eb.name = f"SPIN_Prismari_Ring_{idx+1}"
@@ -2130,6 +2592,14 @@ def build_lorehold_college(col):
     # Clean symmetrical courtyard ruins flanking the approach (clear of Effigy Row!)
     for lx, ly, ph in [(-9.2, -9.2, 6.8), (9.2, -9.2, 7.6)]:
         add_cyl(bm_terra, 1.25, 0.95, ph, 8, loc=pp_l(lx, ly, -1.0))
+    # Stacked upper cliff-carved temple pediment & colossal weathered ancient stone guardian visage (Titus Lunter Lorehold art!)
+    add_box(bm_terra, 11.5, 6.2, 6.2, loc=pp_l(0.0, 2.2, 13.0), rot=(0, 0, p_rot))
+    add_gable_roof(bm_stone, 6.8, 12.6, 2.8, loc=pp_l(0.0, 2.2, 19.1), rot_z=p_rot + math.pi * 0.5)
+    for lx_u in (-4.4, -1.5, 1.5, 4.4):
+        add_cyl(bm_stone, 0.52, 0.42, 6.0, 8, loc=pp_l(lx_u, -1.2, 13.0))
+    # Monumental carved cliffside ancient guardian bust emerging from the red sandstone crag beside Pillardrop!
+    add_box(bm_stone, 4.2, 3.6, 5.2, loc=pp_l(-10.5, 3.8, 12.8), rot=(0.08, 0.0, p_rot - 0.15))
+    add_box(bm_gold,  4.4, 3.8, 0.65, loc=pp_l(-10.5, 3.8, 17.6), rot=(0.08, 0.0, p_rot - 0.15))
 
     # Carved warm terracotta architectural masonry for Kollema Hall & Effigy Row
     create_obj("Lorehold_Sandstone", bm_terra, col, PAL["lore_terra_b"], PAL["lore_terra_t"], mat=mat_cel)
@@ -2249,7 +2719,7 @@ def build_markers(col):
         "Overview":           {"poi": (  0.0,  -40.0, 12.0), "cam": (-12.0, -256.0, 108.0)},
         # --- 0. CENTRAL CAMPUS (Overview + 9 Landmarks: Classics + Trinity Quad + Baroque Dorms + Student Life!) ---
         "Campus_Central":     {"poi": (  0.0,  -42.0, 14.0), "cam": (-22.0, -162.0, 66.0)},
-        "Biblioplex":         {"poi": (  0.0,    0.0, 26.0), "cam": (-44.0,  -66.0, 42.0)},
+        "Biblioplex":         {"poi": (  0.0,    0.0, 26.5), "cam": (-48.0,  -76.0, 46.0)},
         "GrandBridge":        {"poi": (  0.0,  -24.0, 13.0), "cam": (  0.0,  -74.0, 19.0)},
         "ArchwayCommons":     {"poi": (  0.0,  -64.0,  7.5), "cam": (-26.0,  -96.0, 24.0)},
         "TrinityQuad":        {"poi": (-38.0, -100.0, 10.0), "cam": (-62.0,  -52.0, 56.0)},
@@ -2267,21 +2737,21 @@ def build_markers(col):
         "SilverquillDorms":   {"poi": ( 40.0,  162.0, 26.0), "cam": ( 18.0,  124.0, 38.0)},
         # --- 2. QUANDRIX (Overview + 5 Landmarks) ---
         "Campus_Quandrix":    {"poi": (122.0,   98.0, 10.0), "cam": ( 48.0,   28.0, 68.0)},
-        "TorusHall":          {"poi": (164.0,  138.0, 18.5), "cam": (106.0,   84.0, 40.0)},
+        "TorusHall":          {"poi": (164.0,  138.0, 22.0), "cam": ( 92.0,   72.0, 46.0)},
         "Arithmodrome":       {"poi": ( 88.0,  132.0, 15.0), "cam": ( 52.0,   92.0, 30.0)},
         "FractalGardens":     {"poi": (126.0,  106.0,  4.0), "cam": (166.0,   62.0, 44.0)},
         "QuandrixTeach":      {"poi": ( 88.0,   70.0, 14.0), "cam": ( 56.0,   38.0, 28.0)},
         "QuandrixDorms":      {"poi": (132.0,   52.0, 10.0), "cam": (104.0,   18.0, 26.0)},
         # --- 3. WITHERBLOOM (Overview + 5 Landmarks) ---
         "Campus_Witherbloom": {"poi": (134.0,  -94.0, -2.0), "cam": ( 62.0,  -30.0, 54.0)},
-        "WiddershinsHall":    {"poi": (134.0, -114.0, -1.0), "cam": ( 92.0,  -72.0, 24.0)},
+        "WiddershinsHall":    {"poi": (134.0, -114.0,  2.5), "cam": (118.0,  -72.0, 16.5)},
         "Conservatory":       {"poi": (104.0,  -92.0,  2.0), "cam": ( 68.0,  -62.0, 20.0)},
         "DetentionBog":       {"poi": (168.0,  -62.0, -5.0), "cam": (122.0,  -34.0, 22.0)},
         "WitherbloomTeach":   {"poi": (104.0,  -54.0,  0.0), "cam": ( 78.0,  -26.0, 18.0)},
         "WitherbloomDorms":   {"poi": (166.0, -118.0, -2.5), "cam": (136.0, -142.0, 15.0)},
         # --- 4. PRISMARI (Overview + 5 Landmarks) ---
         "Campus_Prismari":    {"poi": (-132.0, -96.0, 18.0), "cam": (-52.0,  -26.0, 68.0)},
-        "ConjurotHall":       {"poi": (-146.0,-112.0, 28.0), "cam": (-96.0,  -68.0, 48.0)},
+        "ConjurotHall":       {"poi": (-146.0,-112.0, 32.0), "cam": (-86.0,  -58.0, 56.0)},
         "OpusWalk":           {"poi": ( -96.0, -78.0, 14.0), "cam": (-60.0,  -44.0, 30.0)},
         "Furygale":           {"poi": (-118.0,-160.0, 28.0), "cam": (-78.0, -118.0, 46.0)},
         "PrismariTeach":      {"poi": (-122.0, -60.0, 19.0), "cam": (-108.0, -96.0, 29.0)},
@@ -2377,13 +2847,10 @@ def build_campus_micro_details(col):
         add_box(target_b, 1.5, 0.10, 1.15, loc=(px + math.cos(a + s_rot) * 0.8, py + math.sin(a + s_rot) * 0.8, sz + 11.2), rot=(0, 0, a + s_rot))
 
     # --- B. SILVERQUILL (NORTH) MICRO-DETAILS ---
-    # Tall dramatic obsidian-gold heraldic banners flanking Grandloft Hall + Rose Stage orator podium & benches!
-    for lx in (-11.8, -3.9, 3.9, 11.8):
-        add_box(bm_banner_b, 1.15, 0.14, 6.2, loc=(lx, 138.2, 23.5))
-        add_box(bm_gold,     1.25, 0.18, 0.22, loc=(lx, 138.2, 29.6))
-    for lx in (-8.5, 8.5):
-        add_cyl(bm_stone, 0.85, 0.65, 1.8, 8, loc=(lx, 135.8, 19.6))
-        add_cyl(bm_glow_a, 0.45, 0.10, 1.1, 6, loc=(lx, 135.8, 21.4))
+    # Flanking arrival braziers & Rose Stage orator podium (flat-wall banners removed for new curved Grandloft rotunda!)
+    for lx in (-9.2, 9.2):
+        add_cyl(bm_stone, 0.85, 0.65, 1.8, 8, loc=(lx, 134.8, 19.6))
+        add_cyl(bm_glow_a, 0.45, 0.10, 1.1, 6, loc=(lx, 134.8, 21.4))
     # Rose Stage orator's gilded lectern on central dais
     add_cyl(bm_gold, 0.55, 0.32, 1.8, 6, loc=(52.0, 122.0, 18.4))
     add_box(bm_gold, 1.15, 0.72, 0.16, loc=(52.0, 122.0, 20.2), rot=(0.25, 0, 0))

@@ -439,6 +439,40 @@ body {
   margin-right: 3px;
 }
 
+.crest-wrap {
+  display: inline-grid;
+  place-items: center;
+  color: var(--crest-col, var(--accent));
+  opacity: 0.88;
+  transition: transform 0.2s ease, opacity 0.2s ease, filter 0.2s ease;
+}
+
+.campus-crest {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.crest-wrap.is-pin .campus-crest {
+  width: 14px;
+  height: 14px;
+}
+
+.stop-btn:hover .crest-wrap,
+.stop-btn.is-active .crest-wrap {
+  opacity: 1;
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--crest-col, var(--accent)) 55%, transparent));
+}
+
+body[data-mood='dawn'] .campus-btn {
+  --crest-shadow: none;
+}
+
+body[data-mood='dawn'] .crest-wrap {
+  filter: brightness(0.76) saturate(1.15);
+}
+
 .campus-dot {
   width: 7px;
   height: 7px;
@@ -570,6 +604,10 @@ body[data-mood='dawn'] .hint-line {
     padding: 5px 7px;
     gap: 4px;
     flex-shrink: 0;
+  }
+  .campus-crest {
+    width: 14px;
+    height: 14px;
   }
   .campus-dot {
     width: 6px;
