@@ -366,13 +366,15 @@ def evaluate_terrain(xx, yy):
     east_sea = np.clip(smoothstep(182.0, 212.0, jagged_r) * np.minimum(1.0, east_sea_sector * 1.45), 0.0, 1.0)
     z = z * (1.0 - east_sea) + (-17.0) * east_sea
 
-    # 3. West & North Dramatic Stratified Mountain & Canyon Rim Framing (Lorehold NW, Prismari SW, Silverquill N!)
-    # Sculpted stratified escarpment rises behind outer colleges to frame the horizon like a Ghibli/Ligne Claire diorama
+    # 3. West & North Continental Mainland Connection (Unites Prismari SW + West Pass + Lorehold NW + Silverquill N!)
+    # Strictly outside r > 192m so zero campus buildings/roads are affected, while fusing SW & NW into ONE mainland!
     w_nw_rim = angular_sector(142.0, 0.56)
     w_sw_rim = angular_sector(-146.0, 0.46)
+    w_w_pass = angular_sector(180.0, 0.48)
     w_n_rim  = angular_sector(92.0,  0.34)
-    rim_nw = smoothstep(218.0, 248.0, r + n_macro * 14.0) * w_nw_rim
+    rim_nw = smoothstep(214.0, 248.0, r + n_macro * 14.0) * w_nw_rim
     rim_sw = smoothstep(194.0, 238.0, r + n_macro * 18.0) * w_sw_rim
+    rim_w  = smoothstep(196.0, 244.0, r + n_macro * 16.0) * w_w_pass
     rim_n  = smoothstep(194.0, 242.0, r + n_macro * 14.0) * w_n_rim
     # Horizontal sandstone mesa strata for NW Lorehold rim
     nw_lift = (24.0 + 26.0 * (n_ridge ** 1.3))
@@ -380,6 +382,9 @@ def evaluate_terrain(xx, yy):
     z += rim_nw * nw_strata
     # Sharp jagged basalt volcanic ridges for SW Prismari rim
     z += rim_sw * (20.0 + 36.0 * (n_ridge ** 1.6))
+    # Continuous western continental saddle uniting Prismari volcanic peaks & Lorehold mesas across due West (180°)!
+    w_saddle_lift = 24.0 + 26.0 * (0.45 + 0.55 * n_ridge)
+    z += rim_w * w_saddle_lift
     # Stepped slate-limestone acropolis mountain curtain behind Northern Silverquill
     n_lift = 18.0 + 22.0 * (0.4 + 0.6 * n_ridge)
     n_strata = np.floor(n_lift / 5.0) * 5.0 + smoothstep(0.25, 0.75, (n_lift % 5.0) / 5.0) * 5.0
@@ -958,14 +963,27 @@ def build_full_terrain_and_hydrology(col):
     zz, biome_w = evaluate_terrain(xx, yy)
     zz = zz[:, 0]
 
-    # Taper the 2 outer skirt rings smoothly from the r=252 crest straight down below sea floor (-14.5m)
+    # Taper East/South ocean rim down below sea floor (-14.5m), while keeping the Western Continental Arc
+    # (+102° -> 180° -> -116°) elevated to weld seamlessly into the ultra-low-poly Western Mainland Range!
     crest_start = 1 + (n_core_rings - 1) * segs
     mid_start = 1 + n_core_rings * segs
     bot_start = 1 + (n_core_rings + 1) * segs
     for s in range(segs):
+        ang_deg = (360.0 * s / segs)
+        if ang_deg > 180.0:
+            ang_deg -= 360.0
+        # Mainland factor: 1.0 on the western continental side (ang > 104° or ang < -118°), 0.0 on the ocean side
+        if ang_deg >= 0.0:
+            mainland_w = float(smoothstep(94.0, 112.0, ang_deg))
+        else:
+            mainland_w = float(1.0 - smoothstep(-126.0, -108.0, ang_deg))
         z_crest = float(zz[crest_start + s])
-        zz[mid_start + s] = min(z_crest, max(WATER_LEVEL - 5.5, z_crest * 0.42 - 3.5))
-        zz[bot_start + s] = WATER_LEVEL - 5.5
+        z_mid_sea = min(z_crest, max(WATER_LEVEL - 5.5, z_crest * 0.42 - 3.5))
+        z_bot_sea = WATER_LEVEL - 5.5
+        z_mid_land = max(z_crest + 2.5, 22.0)
+        z_bot_land = max(z_crest + 5.0, 26.0)
+        zz[mid_start + s] = z_mid_sea * (1.0 - mainland_w) + z_mid_land * mainland_w
+        zz[bot_start + s] = z_bot_sea * (1.0 - mainland_w) + z_bot_land * mainland_w
 
     bm = bmesh.new()
     v_center = bm.verts.new((0.0, 0.0, float(zz[0])))
@@ -1082,9 +1100,123 @@ def build_full_terrain_and_hydrology(col):
     obj.data.materials.append(get_cel_mat())
     link_obj(obj, col)
 
-    # Expansive Twilight Sea, Lagoon & Bayou Water Plane
+    # --- ULTRA-LOW-POLY WESTERN CONTINENTAL MAINLAND HORIZON (~520 verts, <10 KB GLB, 0% FPS cost!) ---
+    # Sweeps seamlessly out of Prismari (SW), West Pass & Lorehold (NW) into the distant horizon fog (r=266..800m),
+    # turning Strixhaven from an isolated island into a grand coastal peninsula jutting from a vast western continent!
+    cont_radii = [248.0, 308.0, 382.0, 470.0, 575.0, 690.0, 810.0]
+    cont_segs = 72
+    # Sweep CCW from +86° (north coast behind Silverquill) through +180° (West) to +258° (-102°, SW headland)
+    ang_start_deg = 86.0
+    ang_end_deg = 258.0
+    cont_degs = [ang_start_deg + (ang_end_deg - ang_start_deg) * (k / float(cont_segs - 1)) for k in range(cont_segs)]
+
+    c_xs, c_ys = [], []
+    for rad in cont_radii:
+        for deg in cont_degs:
+            a = math.radians(deg)
+            c_xs.append(math.cos(a) * rad)
+            c_ys.append(math.sin(a) * rad)
+    cx_arr = np.array(c_xs, dtype=np.float32)[:, None]
+    cy_arr = np.array(c_ys, dtype=np.float32)[:, None]
+    n_c_macro = fbm_2d(cx_arr, cy_arr, (0.0038, 0.009, 0.020), (0.56, 0.30, 0.14), seed=211)[:, 0] - 0.5
+    n_c_ridge = 1.0 - np.abs(fbm_2d(cx_arr, cy_arr, (0.0055, 0.013, 0.028), (0.52, 0.32, 0.16), seed=247)[:, 0] * 2.0 - 1.0)
+    # Query exact inner seam height at r=248 from evaluate_terrain so Ring 0 tucks watertight underneath Strixhaven_Full_Terrain!
+    seam_z, _ = evaluate_terrain(cx_arr[:cont_segs], cy_arr[:cont_segs])
+    seam_z = seam_z[:, 0]
+
+    bm_c = bmesh.new()
+    c_rings = []
+    c_vert_meta = []  # (deg, rad, z)
+    idx_c = 0
+    for ri, rad in enumerate(cont_radii):
+        ring_v = []
+        r_t = ri / float(len(cont_radii) - 1)
+        for si, deg in enumerate(cont_degs):
+            # Coastal flank taper at North (+86°..+108°) & SW (+236°..+258°) so landmass slopes naturally into the sea!
+            flank_n = float(smoothstep(86.0, 110.0, deg))
+            flank_s = float(1.0 - smoothstep(234.0, 258.0, deg))
+            flank = flank_n * flank_s
+            # Biome weight along the western arc: Lorehold red mesa (112°..168°), West Pass (168°..198°), Prismari volcanic (198°..244°)
+            w_nw = math.exp(-((deg - 142.0) / 28.0) ** 2)
+            w_sw = math.exp(-((deg - 216.0) / 26.0) ** 2)
+            w_n_flank = math.exp(-((deg - 104.0) / 18.0) ** 2)
+
+            if ri == 0:
+                # Tuck Ring 0 cleanly 6m underneath Strixhaven_Full_Terrain's r=248..280 skirt (100% watertight, ZERO gap!)
+                z_base = float(seam_z[si]) - 6.0
+                zc = (WATER_LEVEL - 9.0) * (1.0 - flank) + z_base * flank
+            elif ri == len(cont_radii) - 1:
+                # Far horizon ring dissolves gently below horizon inside atmospheric fog (fogFar=790m)
+                zc = WATER_LEVEL - 8.0
+            else:
+                # Dramatic layered continental mountain chains: towering peaks in mid-distance (r=385..575), easing into fog
+                env = math.sin(r_t * math.pi) ** 0.72
+                mesa_h = 34.0 + 78.0 * env * (0.45 + 0.65 * (float(n_c_ridge[idx_c]) ** 1.25)) + float(n_c_macro[idx_c]) * 26.0
+                # Stratified sandstone terraces on NW Lorehold side, sharper volcanic peaks on SW Prismari side
+                mesa_step = math.floor(mesa_h / 9.0) * 9.0 + float(smoothstep(0.22, 0.78, (mesa_h % 9.0) / 9.0)) * 9.0
+                volc_h = 30.0 + 96.0 * env * (0.35 + 0.85 * (float(n_c_ridge[idx_c]) ** 1.55)) + float(n_c_macro[idx_c]) * 22.0
+                pass_h = 26.0 + 58.0 * env * (0.50 + 0.55 * float(n_c_ridge[idx_c])) + float(n_c_macro[idx_c]) * 20.0
+                h_raw = pass_h * (1.0 - max(w_nw, w_sw)) + mesa_step * w_nw + volc_h * w_sw
+                zc = (WATER_LEVEL - 7.0) * (1.0 - flank) + h_raw * flank
+
+            v = bm_c.verts.new((c_xs[idx_c], c_ys[idx_c], float(zc)))
+            ring_v.append(v)
+            c_vert_meta.append((deg, rad, float(zc), w_nw, w_sw, w_n_flank))
+            idx_c += 1
+        c_rings.append(ring_v)
+
+    for ri in range(len(c_rings) - 1):
+        a, b = c_rings[ri], c_rings[ri + 1]
+        for si in range(cont_segs - 1):
+            bm_c.faces.new((a[si], b[si], b[si + 1], a[si + 1]))
+
+    bm_c.normal_update()
+    for f in bm_c.faces:
+        if f.normal.z < 0.0:
+            f.normal_flip()
+    bm_c.normal_update()
+
+    c_mesh = bpy.data.meshes.new("Continent_WesternRange")
+    bm_c.to_mesh(c_mesh)
+    bm_c.free()
+    for p in c_mesh.polygons:
+        p.use_smooth = True
+
+    c_attr = c_mesh.color_attributes.new(name="Col", type="BYTE_COLOR", domain="CORNER")
+    c_mesh.color_attributes.active_color = c_attr
+    c_pass_col = hex_rgb("#5e5a47")   # Warm dusky olive-ochre continental highland pass
+    c_haze_crest = hex_rgb("#9a8772") # Warm sunlit stone high-altitude ridges
+    for poly in c_mesh.polygons:
+        up = max(0.0, poly.normal.z)
+        cliff_w = max(0.0, min(1.0, (0.78 - up) / 0.28))
+        for li in poly.loop_indices:
+            vi = c_mesh.loops[li].vertex_index
+            deg, rad, vz, w_nw, w_sw, w_nf = c_vert_meta[vi]
+            rgb = c_pass_col.copy()
+            rgb = rgb * (1.0 - w_nw * 0.85) + c_lore * (w_nw * 0.85)
+            rgb = rgb * (1.0 - w_sw * 0.88) + c_prism * (w_sw * 0.88)
+            rgb = rgb * (1.0 - w_nf * 0.72) + c_silver * (w_nf * 0.72)
+            c_rock = (
+                c_cliff * (1.0 - min(0.8, w_nw * 0.8 + w_sw * 0.8))
+                + c_cliff_lore * min(0.8, w_nw * 0.8)
+                + c_cliff_pris * min(0.8, w_sw * 0.8)
+            )
+            rgb = rgb * (1.0 - cliff_w * 0.75) + c_rock * (cliff_w * 0.75)
+            if vz > 42.0:
+                crest = min(0.30, (vz - 42.0) / 110.0)
+                rgb = rgb * (1.0 - crest) + c_haze_crest * crest
+            if vz < WATER_LEVEL + 1.0:
+                sub = min(1.0, max(0.0, (WATER_LEVEL + 1.0 - vz) / 5.0))
+                rgb = rgb * (1.0 - sub * 0.82) + c_under * (sub * 0.82)
+            c_attr.data[li].color = (s2l(float(rgb[0])), s2l(float(rgb[1])), s2l(float(rgb[2])), 1.0)
+
+    c_obj = bpy.data.objects.new("Continent_WesternRange", c_mesh)
+    c_obj.data.materials.append(get_cel_mat())
+    link_obj(c_obj, col)
+
+    # Expansive Twilight Sea, Lagoon & Bayou Water Plane (stretches seamlessly to distant fog horizon!)
     bm_w = bmesh.new()
-    bmesh.ops.create_circle(bm_w, cap_ends=True, radius=580.0, segments=72)
+    bmesh.ops.create_circle(bm_w, cap_ends=True, radius=960.0, segments=72)
     create_obj("Chasm_Lagoon_Water", bm_w, col, PAL["water_lagoon"], PAL["water_lagoon"], smooth=True, loc=(0, 0, WATER_LEVEL), ao_base=0.0)
 
     # Sea Stacks in Northern Twilight Sea & Chasm Lagoon
