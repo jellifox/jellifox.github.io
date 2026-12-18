@@ -39,6 +39,7 @@ Believable, lived-in university campus storytelling (NO theme-park gimmicks!):
 import math
 import bmesh
 from mathutils import Vector, Matrix
+import build_park_details as park_details
 
 
 def _local_pt(cx, cy, z0, rot_z, lx, ly, lz=0.0):
@@ -276,7 +277,8 @@ def build_quandrix_character(col, api):
             add_box(bm_hedge, 0.55, w_s, 0.85, loc=hp( w_s * 0.5, 0, -0.1), rot=(0, 0, hrot))
             add_box(bm_hedge, 0.55, w_s, 0.85, loc=hp(-w_s * 0.5, 0, -0.1), rot=(0, 0, hrot))
         add_cyl(bm_stone, 0.85, 0.72, 1.35, 8, loc=hp(0, 0, -0.1))
-        add_cyl(bm_gold,  0.65, 0.65, 0.12, 14, loc=hp(0, 0, 1.85), rot=(0.55, 0.25, hrot), center_z=True)
+        park_details._add_torus_ring(bm_gold, hp(0, 0, 1.92), major_r=0.68, minor_r=0.075, rot=(0.55, 0.25, hrot), segs_maj=16, segs_min=5)
+        park_details._add_torus_ring(bm_gold, hp(0, 0, 1.92), major_r=0.48, minor_r=0.06,  rot=(-0.48, 0.72, hrot), segs_maj=14, segs_min=5)
 
     # 3. Brass Tripod Astronomical Refracting Telescopes on Observation Terraces (Fibonacci Dorms & Geometry Hall)!
     telescope_spots = [

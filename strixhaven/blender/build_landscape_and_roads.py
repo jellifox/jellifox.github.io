@@ -84,9 +84,23 @@ def _add_3d_stone_road(
     add_cyl = api["add_cyl"]
 
     poly = _sample_polyline(pts, step_m=step_m)
+    hw = width * 0.5
     raw_zs = []
-    for x, y in poly:
+    for idx_p, (x, y) in enumerate(poly):
         z = sample_z(x, y)
+        # Check cross-slope shoulder heights so uphill grass triangles never poke through stairs/pavement
+        if len(poly) >= 2:
+            if idx_p == 0:
+                tdx, tdy = poly[1][0] - x, poly[1][1] - y
+            elif idx_p == len(poly) - 1:
+                tdx, tdy = x - poly[-2][0], y - poly[-2][1]
+            else:
+                tdx, tdy = poly[idx_p + 1][0] - poly[idx_p - 1][0], poly[idx_p + 1][1] - poly[idx_p - 1][1]
+            tlen = math.hypot(tdx, tdy) + 1e-6
+            tnx, tny = -tdy / tlen, tdx / tlen
+            z_l = sample_z(x + tnx * hw * 0.72, y + tny * hw * 0.72)
+            z_r = sample_z(x - tnx * hw * 0.72, y - tny * hw * 0.72)
+            z = max(z, max(z_l, z_r) - 0.14)
         if water_clamp is not None:
             z = max(z, water_clamp)
         raw_zs.append(z)
@@ -99,7 +113,6 @@ def _add_3d_stone_road(
             nxt[i] = 0.25 * zs[i - 1] + 0.50 * zs[i] + 0.25 * zs[i + 1]
         zs = nxt
 
-    hw = width * 0.5
     curb_w = 0.42
     acc_dist = 0.0
     next_lamp = lamp_every_m * 0.45

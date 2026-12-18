@@ -1527,10 +1527,29 @@ def build_archway_commons(col):
     # Left forearm cradling an open gilded spellbook against the chest
     add_box(bm_stat, 0.62, 0.34, 0.32, loc=(cx - 0.45, cy - 0.42, z0 + 5.55), rot=(0.15, 0.22, 0.45), center_z=True)
     add_box(bm_gold, 0.64, 0.46, 0.14, loc=(cx - 0.35, cy - 0.68, z0 + 5.72), rot=(0.48, 0.12, -0.25), center_z=True)
-    # Gilded Star-Arch Staff passing cleanly through right hand + radiant orb + miniature golden crest
+    # Gilded Star-Arch Staff passing cleanly through right hand + radiant orb + TRUE hollow golden ring!
     add_cyl(bm_gold, 0.10, 0.08, 5.25, 8, loc=(cx + 0.96, cy - 0.22, z0 + 2.75))
-    add_cyl(bm_flame, 0.30, 0.30, 0.30, 10, loc=(cx + 0.96, cy - 0.22, z0 + 8.15), center_z=True)
-    add_cyl(bm_gold, 0.58, 0.58, 0.09, 14, loc=(cx + 0.96, cy - 0.22, z0 + 8.15), rot=(math.pi * 0.5, 0.0, 0.0), center_z=True)
+    add_cyl(bm_flame, 0.28, 0.28, 0.28, 10, loc=(cx + 0.96, cy - 0.22, z0 + 8.15), center_z=True)
+    # Build true hollow golden torus ring framing the orb (ZERO solid coin disk!)
+    ring_c = Vector((cx + 0.96, cy - 0.22, z0 + 8.15))
+    r_maj, r_min, n_maj, n_min = 0.56, 0.075, 16, 6
+    t_rings = []
+    for i in range(n_maj):
+        a = 2.0 * math.pi * i / n_maj
+        ca, sa = math.cos(a), math.sin(a)
+        ctr = ring_c + Vector((ca * r_maj, 0.0, sa * r_maj))
+        rad_dir = Vector((ca, 0.0, sa))
+        ring_v = []
+        for j in range(n_min):
+            b = 2.0 * math.pi * j / n_min
+            pt = ctr + rad_dir * (math.cos(b) * r_min) + Vector((0.0, math.sin(b) * r_min, 0.0))
+            ring_v.append(bm_gold.verts.new(pt))
+        t_rings.append(ring_v)
+    for i in range(n_maj):
+        r0, r1 = t_rings[i], t_rings[(i + 1) % n_maj]
+        for j in range(n_min):
+            j2 = (j + 1) % n_min
+            bm_gold.faces.new((r0[j], r0[j2], r1[j2], r1[j]))
 
     # Stately Elevated Sunburst Halo of 9 Tapered Obelisk Star-Arch Shards strictly OVER the reflecting pool behind the Sage!
     for i in range(9):
@@ -2930,13 +2949,13 @@ def build_campus_micro_details(col):
     )
 
     # --- A. CENTRAL CAMPUS MICRO-DETAILS ---
-    # 1. Biblioplex: Gilded astronomical armillary pedestals flanking the South Portal + stone balcony finials!
+    # 1. Biblioplex: Gilded HOLLOW astronomical armillary pedestals flanking the South Portal!
     for sx in (-5.2, 5.2):
         add_box(bm_stone, 1.4, 1.4, 1.8, loc=(sx, -18.8, 4.6))
-        add_cyl(bm_gold,  0.14, 0.14, 1.5, 6, loc=(sx, -18.8, 6.4))
-        add_cyl(bm_gold,  1.05, 1.05, 0.16, 16, loc=(sx, -18.8, 7.6), rot=(0.65, 0.3, 0.0), center_z=True)
-        add_cyl(bm_gold,  0.85, 0.85, 0.14, 16, loc=(sx, -18.8, 7.6), rot=(-0.55, 0.7, 0.2), center_z=True)
-        add_cyl(bm_glow_a, 0.30, 0.30, 0.30, 8, loc=(sx, -18.8, 7.6), center_z=True)
+        add_cyl(bm_gold,  0.14, 0.14, 1.15, 6, loc=(sx, -18.8, 6.4))
+        park_details._add_torus_ring(bm_gold, (sx, -18.8, 7.75), major_r=1.05, minor_r=0.085, rot=(0.65, 0.30, 0.0), segs_maj=18, segs_min=6)
+        park_details._add_torus_ring(bm_gold, (sx, -18.8, 7.75), major_r=0.82, minor_r=0.075, rot=(-0.55, 0.70, 0.2), segs_maj=16, segs_min=5)
+        add_cyl(bm_glow_a, 0.28, 0.28, 0.28, 8, loc=(sx, -18.8, 7.75), center_z=True)
     # Stone stair landing stepping smoothly from South Bridge into Biblioplex plinth
     for st in range(4):
         add_box(bm_stone, 7.6, 1.2, 0.42, loc=(0.0, -17.6 - st * 0.65, 5.3 - st * 0.20))

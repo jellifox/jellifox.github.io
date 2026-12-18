@@ -124,6 +124,29 @@ def _add_swept_arch_tube(bm, pts, rw=0.34, rh=0.22, segs=6):
     bm.faces.new(rings[-1])
 
 
+def _add_torus_ring(bm, center, major_r, minor_r=0.09, rot=(0.0, 0.0, 0.0), segs_maj=16, segs_min=6):
+    """True HOLLOW 3D torus ring (never a solid filled coin disk!) for hoops, astrolabes & scrying rims."""
+    rm = Euler(rot, "XYZ").to_matrix()
+    ctr = Vector(center)
+    rings = []
+    for i in range(segs_maj):
+        a = 2.0 * math.pi * i / segs_maj
+        ca, sa = math.cos(a), math.sin(a)
+        p_maj = Vector((ca * major_r, sa * major_r, 0.0))
+        rad_dir = Vector((ca, sa, 0.0))
+        ring = []
+        for j in range(segs_min):
+            b = 2.0 * math.pi * j / segs_min
+            local_pt = p_maj + rad_dir * (math.cos(b) * minor_r) + Vector((0.0, 0.0, math.sin(b) * minor_r))
+            ring.append(bm.verts.new(ctr + rm @ local_pt))
+        rings.append(ring)
+    for i in range(segs_maj):
+        r0, r1 = rings[i], rings[(i + 1) % segs_maj]
+        for j in range(segs_min):
+            j2 = (j + 1) % segs_min
+            bm.faces.new((r0[j], r0[j2], r1[j2], r1[j]))
+
+
 def _add_scholar_bench(bm_stone, bm_wood, cx, cy, cz, yaw, with_books=False, bm_book=None):
     """Carved stone-and-oak university reading bench (optionally with stacked spellbooks)."""
     rm = Matrix.Rotation(yaw, 3, "Z")
@@ -229,28 +252,31 @@ def _add_five_college_portal_arch(bm_iron, bm_gold, bm_glow, bms_five, p0, p1, z
         _cyl(bm_glow, 0.18, 0.16, 0.38, 6, (px, py, z_base + height + 0.34))
         _cyl(bm_gold, 0.24, 0.05, 0.34, 6, (px, py, z_base + height + 0.72))
 
-    # Sweeping arched iron crossbeam + central Strixhaven Star-Arch crest!
-    n_seg = 8
-    for i in range(n_seg):
-        tm = (i + 0.5) / n_seg
-        rise = 4.0 * tm * (1.0 - tm) * 1.15
+    # Sweeping CONTINUOUS forged-iron & gilded arch crossbeam + central Strixhaven Star-Arch crest!
+    iron_pts = []
+    gold_pts = []
+    for i in range(15):
+        tm = i / 14.0
+        rise = 4.0 * tm * (1.0 - tm) * 1.35
         sx = ax + (bx - ax) * tm
         sy = ay + (by - ay) * tm
         sz = z_base + height + rise
-        _box(bm_iron, span / n_seg * 1.08, 0.12, 0.14, (sx, sy, sz), (0, 0, yaw))
-        _box(bm_gold, span / n_seg * 1.04, 0.15, 0.06, (sx, sy, sz + 0.14), (0, 0, yaw))
-    _add_star_arch_halo(bm_gold, mx, my, z_base + height + 1.25, radius=0.82, yaw=yaw, shards=7)
+        iron_pts.append((sx, sy, sz))
+        gold_pts.append((sx, sy, sz + 0.18))
+    _add_swept_arch_tube(bm_iron, iron_pts, rw=0.11, rh=0.11, segs=6)
+    _add_swept_arch_tube(bm_gold, gold_pts, rw=0.07, rh=0.06, segs=5)
+    _add_star_arch_halo(bm_gold, mx, my, z_base + height + 1.52, radius=0.82, yaw=yaw, shards=7)
 
-    # 5 vertical college-color heraldic banners suspended cleanly beneath the arch!
+    # 5 vertical college-color heraldic banners suspended cleanly beneath the smooth arch!
     for idx, b_bm in enumerate(bms_five):
         t = 0.16 + idx * 0.17
-        rise = 4.0 * t * (1.0 - t) * 1.15
+        rise = 4.0 * t * (1.0 - t) * 1.35
         bx_i = ax + (bx - ax) * t
         by_i = ay + (by - ay) * t
         bz_i = z_base + height + rise
-        _box(bm_gold, 0.66, 0.12, 0.08, (bx_i, by_i, bz_i - 0.12), (0, 0, yaw))
-        _box(b_bm,    0.56, 0.08, 1.32, (bx_i, by_i, bz_i - 1.44), (0, 0, yaw))
-        _cyl(bm_gold, 0.02, 0.28, 0.26, 3, (bx_i, by_i, bz_i - 1.70), rot=(0, 0, yaw))
+        _box(bm_gold, 0.66, 0.12, 0.08, (bx_i, by_i, bz_i - 0.14), (0, 0, yaw))
+        _box(b_bm,    0.56, 0.08, 1.32, (bx_i, by_i, bz_i - 1.46), (0, 0, yaw))
+        _cyl(bm_gold, 0.02, 0.28, 0.26, 3, (bx_i, by_i, bz_i - 1.72), rot=(0, 0, yaw))
 
 
 def _add_varsity_pavilion(bm_wood, bm_vellum, bm_slate, bm_accent, bm_gold, cx, cy, cz, rad=3.1, wall_h=2.7, roof_h=3.4):
@@ -350,14 +376,14 @@ def build_storybook_park_details(col, api, road_clearance_pts):
     for p_side in (-1.65, 1.65):
         _cyl(bm_wood, 0.07, 0.06, 1.85, 5, (gx + p_side, gy + 1.2, gz + 0.55))
         _box(bm_wood, 0.85, 0.10, 0.10, (gx + p_side, gy + 1.2, gz + 2.40))
-    for b_deg in (30, 150, 270):
+    for b_deg in (15, 135, 255):
         ba = math.radians(b_deg)
-        bx, by = gx + math.cos(ba) * 6.3, gy + math.sin(ba) * 6.3
-        _add_scholar_bench(bm_stone, bm_wood, bx, by, sample_z(bx, by), ba + math.pi * 0.5, with_books=True, bm_book=bm_crimson if b_deg == 30 else bm_indigo)
+        bx, by = gx + math.cos(ba) * 5.25, gy + math.sin(ba) * 5.25
+        _add_scholar_bench(bm_stone, bm_wood, bx, by, gz + 0.25, ba + math.pi * 0.5, with_books=True, bm_book=bm_crimson if b_deg == 15 else bm_indigo)
     for k in range(6):
-        fa = math.radians(k * 60)
-        fx, fy = gx + math.cos(fa) * 5.8, gy + math.sin(fa) * 5.8
-        _add_flower_cluster(bm_topiary, bm_amber if k % 2 == 0 else bm_vellum, fx, fy, sample_z(fx, fy), 0.78, fa)
+        fa = math.radians(k * 60 + 45)
+        fx, fy = gx + math.cos(fa) * 5.55, gy + math.sin(fa) * 5.55
+        _add_flower_cluster(bm_topiary, bm_amber if k % 2 == 0 else bm_vellum, fx, fy, sample_z(fx, fy), 0.72, fa)
 
     # =========================================================================
     # 2. CENTRAL SE LAWN (22.5, -71.5) — FIVE-COLLEGE CLUB FAIR & GRIMOIRE BAZAAR
@@ -373,8 +399,19 @@ def build_storybook_park_details(col, api, road_clearance_pts):
     # Center 4-Sided Strixhaven Campus Bulletin & Parchment Notice Kiosk!
     _box(bm_stone,  1.25, 1.25, 0.65, (mx, my + 0.1, mz + 0.25))
     _box(bm_wood,   1.02, 1.02, 2.05, (mx, my + 0.1, mz + 0.90))
-    for nx, ny in [(0.54, 0), (-0.54, 0), (0, 0.54), (0, -0.54)]:
-        _box(bm_vellum, 0.08 if nx else 0.72, 0.72 if nx else 0.08, 1.42, (mx + nx, my + 0.1 + ny, mz + 1.20))
+    for idx_n, (nx, ny) in enumerate([(0.54, 0), (-0.54, 0), (0, 0.54), (0, -0.54)]):
+        _box(bm_vellum, 0.08 if nx else 0.74, 0.74 if nx else 0.08, 1.42, (mx + nx, my + 0.1 + ny, mz + 1.20))
+        # Colorful pinned club flyers on each bulletin face!
+        fly_a = bm_crimson if idx_n % 2 == 0 else bm_indigo
+        fly_b = bm_amber if idx_n % 2 == 0 else bm_teal
+        if nx:
+            s = 1.0 if nx > 0 else -1.0
+            _box(fly_a, 0.05, 0.24, 0.34, (mx + nx + s * 0.04, my - 0.08, mz + 1.98))
+            _box(fly_b, 0.05, 0.26, 0.30, (mx + nx + s * 0.04, my + 0.24, mz + 1.56))
+        else:
+            s = 1.0 if ny > 0 else -1.0
+            _box(fly_a, 0.24, 0.05, 0.34, (mx - 0.16, my + 0.1 + ny + s * 0.04, mz + 1.98))
+            _box(fly_b, 0.26, 0.05, 0.30, (mx + 0.18, my + 0.1 + ny + s * 0.04, mz + 1.56))
     _cyl(bm_teal,   1.22, 0.16, 0.95, 4, (mx, my + 0.1, mz + 2.95), rot=(0, 0, math.pi * 0.25))
     _cyl(bm_glow,   0.18, 0.16, 0.34, 6, (mx, my + 0.1, mz + 3.92))
     for k in range(5):
@@ -412,19 +449,31 @@ def build_storybook_park_details(col, api, road_clearance_pts):
     wz = sample_z(wx, wy) + 0.30
     add_skirt_cyl(bm_stone, 5.4, wz + 0.1, depth=4.5, segs=12, loc=(wx, wy))
     _cyl(bm_stone, 5.3, 5.1, 0.36, 12, (wx, wy, wz - 0.1))
-    # Octagonal Arcane Scrying Basin with glowing golden rune-water & brass star pointer!
-    _cyl(bm_stone, 1.75, 1.62, 0.85, 8, (wx, wy, wz + 0.25))
-    _cyl(bm_gold,  1.66, 1.66, 0.12, 8, (wx, wy, wz + 1.08))
-    _cyl(bm_glow,  1.32, 1.32, 0.12, 8, (wx, wy, wz + 1.02))
-    _add_star_arch_halo(bm_gold, wx, wy, wz + 1.85, radius=0.72, yaw=0.6, shards=5)
-    # Dark-timber scholar's ivy cloister pergola along the NW arc + reading bench with books
+    # Octagonal Arcane Scrying Basin with TRUE hollow gold rim & luminous golden rune-water shining cleanly on top!
+    _cyl(bm_stone, 1.78, 1.64, 0.85, 8, (wx, wy, wz + 0.25))
+    _cyl(bm_glow,  1.42, 1.42, 0.14, 8, (wx, wy, wz + 1.06))
+    _add_torus_ring(bm_gold, (wx, wy, wz + 1.14), major_r=1.56, minor_r=0.11, segs_maj=8, segs_min=5)
+    _add_star_arch_halo(bm_gold, wx, wy, wz + 1.90, radius=0.76, yaw=0.6, shards=5)
+    # Continuous Curved Timber Scholar's Cloister Pergola (twin curved top-rails + 7 trellis rafters + climbing blossoms!)
+    inner_arc, outer_arc = [], []
+    for k in range(13):
+        a = math.radians(100 + k * 9.5)
+        inner_arc.append((wx + math.cos(a) * 3.45, wy + math.sin(a) * 3.45, wz + 3.38))
+        outer_arc.append((wx + math.cos(a) * 4.85, wy + math.sin(a) * 4.85, wz + 3.38))
+    _add_swept_arch_tube(bm_wood, inner_arc, rw=0.14, rh=0.16, segs=5)
+    _add_swept_arch_tube(bm_wood, outer_arc, rw=0.14, rh=0.16, segs=5)
     for k in range(4):
-        a = math.radians(105 + k * 34)
-        _cyl(bm_wood, 0.13, 0.11, 3.15, 6, (wx + math.cos(a) * 3.5, wy + math.sin(a) * 3.5, wz + 0.25))
-        _cyl(bm_wood, 0.13, 0.11, 3.15, 6, (wx + math.cos(a) * 4.9, wy + math.sin(a) * 4.9, wz + 0.25))
-        _box(bm_wood, 1.78, 0.16, 0.16, (wx + math.cos(a) * 4.2, wy + math.sin(a) * 4.2, wz + 3.35), (0, 0, a))
-        _add_flower_cluster(bm_topiary, bm_amber if k % 2 == 0 else bm_vellum, wx + math.cos(a) * 4.2, wy + math.sin(a) * 4.2, wz + 3.25, 0.72, a)
-    _add_scholar_bench(bm_stone, bm_wood, wx + 3.2, wy - 2.6, wz + 0.25, math.radians(140), with_books=True, bm_book=bm_indigo)
+        a = math.radians(102 + k * 36.5)
+        _cyl(bm_wood, 0.14, 0.12, 3.15, 6, (wx + math.cos(a) * 3.45, wy + math.sin(a) * 3.45, wz + 0.25))
+        _cyl(bm_wood, 0.14, 0.12, 3.15, 6, (wx + math.cos(a) * 4.85, wy + math.sin(a) * 4.85, wz + 0.25))
+    for k in range(7):
+        a = math.radians(102 + k * 18.2)
+        p_in  = (wx + math.cos(a) * 3.20, wy + math.sin(a) * 3.20, wz + 3.52)
+        p_out = (wx + math.cos(a) * 5.10, wy + math.sin(a) * 5.10, wz + 3.52)
+        _add_beam_between(bm_wood, p_in, p_out, w=0.15, h=0.12)
+        if k % 2 == 0:
+            _add_flower_cluster(bm_topiary, bm_amber if k % 4 == 0 else bm_vellum, wx + math.cos(a) * 4.15, wy + math.sin(a) * 4.15, wz + 3.50, 0.68, a)
+    _add_scholar_bench(bm_stone, bm_wood, wx + 2.8, wy - 2.3, wz + 0.25, math.radians(140), with_books=True, bm_book=bm_indigo)
 
     # =========================================================================
     # 5. CENTRAL EAST MEADOW (90, 26) — MAGE TOWER VARSITY TAILGATE & PRACTICE PITCH
@@ -436,10 +485,10 @@ def build_storybook_park_details(col, api, road_clearance_pts):
     # Twin dignified Dark-Academia Mage Tower varsity command pavilions (flush apex->eave ribs!)
     _add_varsity_pavilion(bm_wood, bm_vellum, bm_obsidian, bm_crimson, bm_gold, fx - 3.6, fy + 2.4, fz + 0.24, rad=3.0, wall_h=2.7, roof_h=3.4)
     _add_varsity_pavilion(bm_wood, bm_vellum, bm_obsidian, bm_teal,    bm_gold, fx + 3.8, fy - 1.8, fz + 0.24, rad=2.9, wall_h=2.5, roof_h=3.2)
-    # Iconic 3-Ring Mage Tower Practice Goal Frame (tall center gold spire + twin flanking goal hoops!)
-    for ox, oy, gh, hr in [(-2.6, -4.4, 5.6, 1.05), (-4.2, -3.6, 4.1, 0.78), (-1.0, -5.2, 4.1, 0.78)]:
+    # Iconic 3-Ring Mage Tower Practice Goal Frame (TRUE HOLLOW golden torus hoops — zero solid yellow disks!)
+    for ox, oy, gh, hr in [(-2.6, -4.4, 5.4, 1.02), (-4.2, -3.6, 4.0, 0.76), (-1.0, -5.2, 4.0, 0.76)]:
         _cyl(bm_gold, 0.10, 0.07, gh, 6, (fx + ox, fy + oy, fz + 0.24))
-        _cyl(bm_gold, hr, hr, 0.13, 12, (fx + ox, fy + oy, fz + 0.24 + gh + hr * 0.75), rot=(math.pi * 0.5, 0, 0.48), center_z=True)
+        _add_torus_ring(bm_gold, (fx + ox, fy + oy, fz + 0.24 + gh + hr), major_r=hr, minor_r=0.10, rot=(math.pi * 0.5, 0.0, 0.48), segs_maj=18, segs_min=6)
     # Glowing arcane tactical pitch-table for pre-match strategy!
     _box(bm_stone, 2.5, 1.35, 0.85, (fx + 0.5, fy + 3.4, fz + 0.24), (0, 0, -0.35))
     _box(bm_bio,   2.1, 1.02, 0.12, (fx + 0.5, fy + 3.4, fz + 1.08), (0, 0, -0.35))
@@ -454,19 +503,23 @@ def build_storybook_park_details(col, api, road_clearance_pts):
         bz += 0.35
         add_skirt_cyl(bm_stone, 5.2, bz + 0.1, depth=5.5, segs=12, loc=(bx, by))
         _cyl(bm_stone, 5.1, 4.9, 0.38, 12, (bx, by, bz - 0.1))
+        rail_pts = []
         for k in range(7):
             a = math.radians(-125 + k * 24)
             px, py = bx + math.cos(a) * 4.5, by + math.sin(a) * 4.5
-            _cyl(bm_stone, 0.28, 0.24, 1.15, 6, (px, py, bz + 0.25))
+            _cyl(bm_stone, 0.26, 0.22, 1.15, 6, (px, py, bz + 0.25))
+            rail_pts.append((px, py, bz + 1.38))
             if k in (0, 3, 6):
-                _cyl(bm_glow, 0.18, 0.16, 0.34, 6, (px, py, bz + 1.48))
-        # Monumental Gilded Astrolabe + Star-Arch Halo facing the Biblioplex Snarl!
+                _cyl(bm_glow, 0.18, 0.16, 0.34, 6, (px, py, bz + 1.56))
+        _add_swept_arch_tube(bm_stone, rail_pts, rw=0.22, rh=0.14, segs=5)
+        # Monumental Gilded HOLLOW Intersecting Brass Astrolabe + Star-Arch Halo facing the Biblioplex Snarl!
         _cyl(bm_stone, 1.20, 0.95, 1.40, 8, (bx, by, bz + 0.25))
-        _cyl(bm_gold,  0.14, 0.10, 1.25, 6, (bx, by, bz + 1.62))
-        _cyl(bm_gold,  1.32, 1.32, 0.15, 16, (bx, by, bz + 3.15), rot=(0.68, 0.28, 0.0), center_z=True)
-        _cyl(bm_gold,  1.00, 1.00, 0.13, 16, (bx, by, bz + 3.15), rot=(-0.55, 0.82, 0.4), center_z=True)
-        _cyl(bm_glow,  0.30, 0.30, 0.30, 8,  (bx, by, bz + 3.15), center_z=True)
-        _add_star_arch_halo(bm_gold, bx, by, bz + 3.35, radius=1.95, yaw=math.radians(-35), shards=7)
+        _cyl(bm_gold,  0.14, 0.10, 1.15, 6, (bx, by, bz + 1.62))
+        _add_torus_ring(bm_gold, (bx, by, bz + 3.25), major_r=1.35, minor_r=0.10, rot=(0.68, 0.28, 0.0), segs_maj=20, segs_min=6)
+        _add_torus_ring(bm_gold, (bx, by, bz + 3.25), major_r=1.05, minor_r=0.09, rot=(-0.55, 0.82, 0.4), segs_maj=18, segs_min=6)
+        _add_torus_ring(bm_gold, (bx, by, bz + 3.25), major_r=0.72, minor_r=0.07, rot=(1.15, -0.45, 0.9), segs_maj=16, segs_min=5)
+        _add_ico(bm_glow, 0.32, (bx, by, bz + 3.25))
+        _add_star_arch_halo(bm_gold, bx, by, bz + 3.45, radius=2.05, yaw=math.radians(-35), shards=7)
         _add_scholar_bench(bm_stone, bm_wood, bx - 2.6, by + 2.6, bz + 0.25, math.radians(-45), with_books=True, bm_book=bm_amber)
         _add_scholar_bench(bm_stone, bm_wood, bx + 2.6, by + 2.6, bz + 0.25, math.radians(45))
 
@@ -503,8 +556,8 @@ def build_storybook_park_details(col, api, road_clearance_pts):
     sqz = sample_z(sqx, sqy) + 0.30
     add_skirt_cyl(bm_obsidian, 5.0, sqz + 0.1, depth=5.0, segs=8, loc=(sqx, sqy))
     _cyl(bm_vellum,   4.9, 4.7, 0.36, 8, (sqx, sqy, sqz - 0.1))
-    _cyl(bm_obsidian, 2.3, 2.1, 0.55, 8, (sqx, sqy, sqz + 0.25))  # Black-ink mirror dish
-    _cyl(bm_gold,     2.38, 2.38, 0.10, 8, (sqx, sqy, sqz + 0.76))
+    _cyl(bm_obsidian, 2.25, 2.12, 0.55, 8, (sqx, sqy, sqz + 0.25))  # Black-ink mirror dish
+    _add_torus_ring(bm_gold, (sqx, sqy, sqz + 0.82), major_r=2.14, minor_r=0.10, segs_maj=8, segs_min=5)
     # Twin soaring crossed Silverquill calligraphy pen-nib spires!
     _cyl(bm_vellum, 0.38, 0.04, 5.2, 4, (sqx - 0.45, sqy, sqz + 0.75), rot=(0.0,  0.22, 0.2))
     _cyl(bm_gold,   0.34, 0.04, 4.9, 4, (sqx + 0.45, sqy, sqz + 0.75), rot=(0.0, -0.22, -0.2))
@@ -574,11 +627,27 @@ def build_storybook_park_details(col, api, road_clearance_pts):
     # =========================================================================
     wbx, wby = 128.0, -76.0
     wbz = max(sample_z(wbx, wby), WATER_LEVEL + 0.9)
-    # Gnarled weathered timber marsh deck on submerged pilings
+    # Gnarled weathered timber marsh deck on submerged pilings + timber boardwalk footbridge onto dry west shore!
     _cyl(bm_wood, 5.2, 5.2, 0.34, 10, (wbx, wby, wbz))
     for k in range(6):
         a = k * math.pi / 3.0
         _cyl(bm_wood, 0.22, 0.26, 5.2, 6, (wbx + math.cos(a) * 4.5, wby + math.sin(a) * 4.5, wbz - 5.0))
+    # Connecting plank boardwalk bridge (123.5, -74.0) -> dry west bank (111.5, -69.5) with marsh lantern post!
+    bw_p0, bw_p1 = (123.5, -74.0), (111.5, -69.5)
+    bw_yaw = math.atan2(bw_p1[1] - bw_p0[1], bw_p1[0] - bw_p0[0])
+    bw_len = math.hypot(bw_p1[0] - bw_p0[0], bw_p1[1] - bw_p0[1])
+    for s in range(9):
+        t = (s + 0.5) / 9.0
+        px = bw_p0[0] + (bw_p1[0] - bw_p0[0]) * t
+        py = bw_p0[1] + (bw_p1[1] - bw_p0[1]) * t
+        pz = wbz * (1.0 - t) + max(sample_z(bw_p1[0], bw_p1[1]) + 0.15, wbz) * t
+        _box(bm_wood, bw_len / 9.0 * 0.92, 2.1, 0.24, (px, py, pz), (0, 0, bw_yaw))
+        if s in (2, 6):
+            for side in (-0.95, 0.95):
+                nx, ny = -math.sin(bw_yaw) * side, math.cos(bw_yaw) * side
+                _cyl(bm_wood, 0.14, 0.16, 4.6, 5, (px + nx, py + ny, pz - 4.4))
+    _cyl(bm_wood, 0.11, 0.08, 2.7, 5, (bw_p0[0] + 0.4, bw_p0[1] + 1.2, wbz + 0.2))
+    _cyl(bm_glow, 0.20, 0.18, 0.36, 6, (bw_p0[0] + 0.4, bw_p0[1] + 1.2, wbz + 2.95))
     # Centerpiece: Giant Cast-Iron Essence Cauldron slung under a heavy timber tripod over emerald bog-fire!
     _cyl(bm_bio,      1.15, 0.85, 0.35, 8, (wbx, wby, wbz + 0.32))
     _add_ico(bm_obsidian, 1.25, (wbx, wby, wbz + 1.55), scale=(1.05, 1.05, 0.82))
@@ -641,7 +710,7 @@ def build_storybook_park_details(col, api, road_clearance_pts):
     for k in range(4):
         a = math.radians(k * 90 + 25)
         _cyl(bm_obsidian, 0.68, 0.56, 0.62, 6, (prx + math.cos(a) * 4.0, pry + math.sin(a) * 4.0, prz + 0.45))
-    for ex, ey, er in [(-3.1, 1.9, -0.6), (3.0, -1.8, 2.4)]:
+    for ex, ey, er in [(-3.45, 2.15, -0.6), (3.35, -2.05, 2.4)]:
         rm_e = Matrix.Rotation(er, 3, "Z")
         def ep(lx, ly, lz):
             v = rm_e @ Vector((lx, ly, 0.0))
@@ -666,7 +735,7 @@ def build_storybook_park_details(col, api, road_clearance_pts):
     _box(bm_stone,  4.8, 3.1, 0.45, (lhx, lhy - 2.6, lhz + 0.22), (0, 0, 0.16))
     _box(bm_stone,  1.65, 1.35, 2.25, (lhx, lhy - 2.6, lhz + 0.40), (0.28, -0.18, 0.22))  # Tilted unearthed stone bust
     _cyl(bm_gold,   0.95, 0.72, 0.55, 6, (lhx, lhy - 2.6, lhz + 2.55), rot=(0.28, -0.18, 0.22))  # Ancient crown
-    _cyl(bm_glow,   0.42, 0.42, 0.58, 6, (lhx, lhy - 2.6, lhz + 1.55))  # Glowing Lorehold spirit-core inside relic!
+    _add_ico(bm_glow, 0.48, (lhx + 0.22, lhy - 3.32, lhz + 1.55))  # Glowing Lorehold spirit-core shining from chest!
     # Flanking carved sandstone rune-steles, scroll crates & ancient amphora jars!
     for sx_s, sy_s, sr in [(-2.6, -2.4, 0.35), (2.7, -2.3, -0.40)]:
         _box(bm_stone, 1.15, 0.36, 2.55, (lhx + sx_s, lhy + sy_s, lhz + 0.24), (0.06, -0.08, sr))
