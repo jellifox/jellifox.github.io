@@ -2675,10 +2675,10 @@ def build_lorehold_college(col):
         bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     )
 
-    # A. EFFIGY ROW — Monumental Red-Sandstone Statue Viaduct leading DEAD-CENTER into Kollema Hall Portico!
-    p0 = (-82.0, 66.0)
+    # A. EFFIGY ROW — Monumental Red-Sandstone Statue Viaduct springing cleanly from Arrival Roundabout NW rim into Kollema Hall!
+    p0 = (-89.2, 72.2)
     p1 = (-138.0, 114.0)
-    z0, z1 = 15.5, 22.0
+    z0, z1 = 15.85, 22.0
     build_viaduct(bm_terra, bm_stone, bm_gold, bm_win, p0, p1, width=7.4, deck_z0=z0, deck_z1=z1, arches=6, obelisks=False)
 
     vec = Vector((p1[0] - p0[0], p1[1] - p0[1], z1 - z0))
@@ -3004,12 +3004,12 @@ def build_campus_micro_details(col):
         res = bmesh.ops.create_icosphere(bm_leaf, subdivisions=1, radius=0.58)
         bmesh.ops.scale(bm_leaf, verts=res["verts"], vec=(1.4, 0.8, 0.75))
         bmesh.ops.translate(bm_leaf, verts=res["verts"], vec=(px, py, 6.75))
-    # Stacked oak ale barrels & tavern sign beside Bow's End Tavern
-    for bx, by, bz in [(-53.4, -12.6, 8.0), (-52.4, -12.3, 8.0), (-52.9, -12.4, 8.9)]:
+    # Stacked oak ale barrels & tavern sign tucked neatly beside Bow's End Tavern porch (clear of Arrival Plaza!)
+    for bx, by, bz in [(-55.0, -13.3, 8.0), (-54.1, -13.1, 8.0), (-54.5, -13.2, 8.9)]:
         add_cyl(bm_wood, 0.42, 0.42, 0.92, 10, loc=(bx, by, bz))
-    add_cyl(bm_wood, 0.14, 0.12, 3.6, 6, loc=(-54.2, -13.6, 8.0))
-    add_box(bm_wood, 1.35, 0.12, 0.85, loc=(-53.4, -13.6, 10.4), rot=(0, 0, math.radians(22)))
-    add_box(bm_gold, 1.42, 0.16, 0.10, loc=(-53.4, -13.6, 11.25), rot=(0, 0, math.radians(22)))
+    add_cyl(bm_wood, 0.14, 0.12, 3.6, 6, loc=(-55.8, -14.1, 8.0))
+    add_box(bm_wood, 1.35, 0.12, 0.85, loc=(-55.0, -14.1, 10.4), rot=(0, 0, math.radians(22)))
+    add_box(bm_gold, 1.42, 0.16, 0.10, loc=(-55.0, -14.1, 11.25), rot=(0, 0, math.radians(22)))
 
     # 5. Strixhaven Stadium: 3 concentric stepped interior seating tiers + 10 fluttering college pennant poles!
     sx, sy, sz = 66.0, 4.0, 7.5
@@ -3198,6 +3198,11 @@ def main():
     build_campus_micro_details(c_details)
     park_details.build_storybook_park_details(c_details, api, landscape_roads.ROAD_CLEARANCE_PTS)
     build_markers(c_markers)
+
+    # Automated 5-Law Zero-Clipping Road Corridor Verification Gate (CI-strict)!
+    import verify_roads
+    audit = verify_roads.run_five_law_road_audit(water_level=WATER_LEVEL, strict=True)
+    print(f"[Strixhaven] 5-Law Road Audit Scoreboard: {audit}")
 
     os.makedirs(os.path.dirname(BLEND_OUT), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUT)

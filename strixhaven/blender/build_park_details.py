@@ -42,7 +42,7 @@ from mathutils import Vector, Matrix, Euler
 
 PARK_VIGNETTE_CLEARANCE = [
     (-24.5, -73.5, 8.5),   # Central SW Owl-Post & Star-Arch Reading Pavilion
-    ( 22.5, -71.5, 8.2),   # Central SE Inter-College Club Fair Plaza
+    ( 22.5, -73.2, 8.2),   # Central SE Inter-College Club Fair Plaza
     (-68.0, -26.0, 8.5),   # Central W Cloister Study Pergola & Scrying Basin (flat dry!)
     ( 90.0,  26.0, 10.5),  # Central E Mage Tower Varsity Tailgate & Practice Pitch (flat dry meadow!)
     (-36.0,  56.0, 9.0),   # Central NW Star-Arch Astrolabe Belvedere
@@ -386,12 +386,12 @@ def build_storybook_park_details(col, api, road_clearance_pts):
         _add_flower_cluster(bm_topiary, bm_amber if k % 2 == 0 else bm_vellum, fx, fy, sample_z(fx, fy), 0.72, fa)
 
     # =========================================================================
-    # 2. CENTRAL SE LAWN (22.5, -71.5) — FIVE-COLLEGE CLUB FAIR & GRIMOIRE BAZAAR
+    # 2. CENTRAL SE LAWN (22.5, -73.2) — FIVE-COLLEGE CLUB FAIR & GRIMOIRE BAZAAR
     # =========================================================================
-    mx, my = 22.5, -71.5
+    mx, my = 22.5, -73.2
     mz = sample_z(mx, my) + 0.35
-    add_skirt_cyl(bm_stone, 5.8, mz + 0.1, depth=4.5, segs=12, loc=(mx, my))
-    _cyl(bm_stone, 5.7, 5.5, 0.36, 12, (mx, my, mz - 0.1))
+    add_skirt_cyl(bm_stone, 5.4, mz + 0.1, depth=4.5, segs=12, loc=(mx, my))
+    _cyl(bm_stone, 5.3, 5.1, 0.36, 12, (mx, my, mz - 0.1))
     # 3 distinct Strixhaven campus club stalls (Secondhand Grimoires / Firejolt Espresso / Mage Tower Fan Club)
     _add_club_stall(bm_wood, bm_obsidian, bm_vellum, bm_indigo,  bm_gold, bm_glow, mx - 3.1, my + 1.9, mz + 0.25, math.radians(-35),  kind="books",   bm_extra=bm_amber)
     _add_club_stall(bm_wood, bm_obsidian, bm_vellum, bm_teal,    bm_gold, bm_glow, mx + 3.1, my + 1.7, mz + 0.25, math.radians(-145), kind="alembic", bm_extra=bm_bio)
@@ -422,20 +422,20 @@ def build_storybook_park_details(col, api, road_clearance_pts):
         _add_flower_cluster(bm_topiary, bm_amber if k % 2 == 0 else bm_crimson, fx, fy, sample_z(fx, fy), 0.72, fa)
 
     # =========================================================================
-    # 3. CENTRAL CROSSROADS (0, -88) — FIVE-COLLEGE PORTAL ARCHES & STAR MILESTONES
+    # 3. CENTRAL CROSSROADS (0, -87) — FIVE-COLLEGE PORTAL ARCHES & STAR MILESTONES
     # =========================================================================
-    for sx in (-4.9, 4.9):
-        for sy in (-83.8, -92.2):
+    for sx in (-5.6, 5.6):
+        for sy in (-82.2, -91.8):
             pz = sample_z(sx, sy)
             _box(bm_stone, 1.9, 1.9, 0.58, (sx, sy, pz - 0.05))
             _add_flower_cluster(bm_topiary, bm_amber if sx < 0 else bm_vellum, sx, sy, pz + 0.44, 0.76, sx + sy)
     five_banners = [bm_vellum, bm_teal, bm_topiary, bm_crimson, bm_amber]
-    _add_five_college_portal_arch(bm_obsidian, bm_gold, bm_glow, five_banners, (-3.7, -82.5), (3.7, -82.5), sample_z(0.0, -82.5), height=6.1)
-    _add_five_college_portal_arch(bm_obsidian, bm_gold, bm_glow, list(reversed(five_banners)), (-3.7, -93.5), (3.7, -93.5), sample_z(0.0, -93.5), height=6.1)
+    _add_five_college_portal_arch(bm_obsidian, bm_gold, bm_glow, five_banners, (-3.9, -81.4), (3.9, -81.4), sample_z(0.0, -81.4), height=6.5)
+    _add_five_college_portal_arch(bm_obsidian, bm_gold, bm_glow, list(reversed(five_banners)), (-3.9, -92.6), (3.9, -92.6), sample_z(0.0, -92.6), height=6.5)
     for wx, wy, wyaw in [
-        (-4.9, -83.8, 0.35),   # Central Crossroads
+        (-5.6, -82.2, 0.35),   # Central Crossroads
         (-4.4,  54.5, 0.80),   # North Viaduct Entry
-        (-50.5, -4.0, 1.40),   # West Bridge Tavern Landing
+        (-49.5, -2.5, 1.40),   # West Bridge Tavern Landing (clear of Dapplewing road!)
         ( 48.0, -67.2, -0.40), # East Market / Student Union Junction (clear of road!)
         (-74.5,  64.5, 2.20),  # Lorehold Arrival Roundabout
         (-86.5, -75.5, -1.10), # Prismari Opus Walk Gateway
