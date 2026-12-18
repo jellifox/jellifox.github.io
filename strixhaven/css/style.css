@@ -1,14 +1,17 @@
 :root {
   /* Quiet Architectural Minimalism — Smoked Charcoal Glass & Warm Ivory Ink */
   --ink: #f0ebe2;
-  --ink-soft: rgba(240, 235, 226, 0.66);
-  --glass: rgba(20, 21, 26, 0.58);
-  --glass-strong: rgba(22, 23, 28, 0.82);
-  --glass-border: rgba(255, 250, 240, 0.13);
-  --glass-rim: rgba(255, 255, 255, 0.12);
-  --accent: #e5c685;
-  --accent-soft: rgba(229, 198, 133, 0.13);
-  --shadow-soft: 0 12px 32px rgba(8, 9, 12, 0.28);
+  --ink-soft: rgba(240, 235, 226, 0.64);
+  --glass: rgba(20, 21, 26, 0.60);
+  --glass-strong: rgba(22, 23, 28, 0.84);
+  --glass-border: rgba(240, 235, 226, 0.14);
+  --glass-rim: rgba(255, 255, 255, 0.11);
+  --accent: #dec084;
+  --accent-soft: rgba(222, 192, 132, 0.12);
+  --pin-bg: rgba(24, 24, 29, 0.74);
+  --pin-border: rgba(240, 235, 226, 0.18);
+  --pin-stem: rgba(240, 235, 226, 0.36);
+  --shadow-soft: 0 10px 28px rgba(8, 9, 12, 0.26);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --font-serif: 'Cormorant Garamond', 'Noto Serif SC', Georgia, serif;
   --font-cn-serif: 'Noto Serif SC', 'Songti SC', Georgia, serif;
@@ -18,25 +21,31 @@
 body[data-mood='dawn'] {
   --ink: #1e1d1b;
   --ink-soft: rgba(30, 29, 27, 0.58);
-  --glass: rgba(247, 243, 235, 0.72);
-  --glass-strong: rgba(251, 248, 242, 0.88);
-  --glass-border: rgba(30, 29, 27, 0.10);
-  --glass-rim: rgba(255, 255, 255, 0.70);
-  --accent: #8f6729;
-  --accent-soft: rgba(143, 103, 41, 0.10);
-  --shadow-soft: 0 10px 28px rgba(28, 26, 22, 0.09);
+  --glass: rgba(246, 242, 233, 0.76);
+  --glass-strong: rgba(250, 247, 240, 0.90);
+  --glass-border: rgba(30, 29, 27, 0.11);
+  --glass-rim: rgba(255, 255, 255, 0.72);
+  --accent: #8a6429;
+  --accent-soft: rgba(138, 100, 41, 0.09);
+  --pin-bg: rgba(248, 244, 236, 0.86);
+  --pin-border: rgba(30, 29, 27, 0.16);
+  --pin-stem: rgba(30, 29, 27, 0.32);
+  --shadow-soft: 0 10px 26px rgba(28, 26, 22, 0.09);
 }
 
 body[data-mood='starlight'] {
   --ink: #edf0f5;
-  --ink-soft: rgba(237, 240, 245, 0.62);
-  --glass: rgba(14, 17, 24, 0.64);
-  --glass-strong: rgba(16, 19, 28, 0.84);
-  --glass-border: rgba(237, 240, 245, 0.12);
-  --glass-rim: rgba(255, 255, 255, 0.10);
-  --accent: #e8cd8e;
-  --accent-soft: rgba(232, 205, 142, 0.14);
-  --shadow-soft: 0 14px 36px rgba(4, 6, 12, 0.42);
+  --ink-soft: rgba(237, 240, 245, 0.60);
+  --glass: rgba(14, 17, 24, 0.66);
+  --glass-strong: rgba(16, 19, 28, 0.86);
+  --glass-border: rgba(237, 240, 245, 0.13);
+  --glass-rim: rgba(255, 255, 255, 0.09);
+  --accent: #e5ca8c;
+  --accent-soft: rgba(229, 202, 140, 0.13);
+  --pin-bg: rgba(16, 20, 30, 0.78);
+  --pin-border: rgba(237, 240, 245, 0.18);
+  --pin-stem: rgba(237, 240, 245, 0.34);
+  --shadow-soft: 0 12px 34px rgba(4, 6, 12, 0.42);
 }
 
 * {
@@ -86,7 +95,8 @@ button:focus-visible {
 
 /* =========================================================================
    QUIET ARCHITECTURAL MONOGRAPH INTRO CURTAIN
-   Matte warm vellum paper · single line mark · italic Garamond · 1px rule
+   Matte warm vellum paper · subtle dot-stippled acanthus vine scroll pattern
+   · single 1px Star-Arch line mark · italic Garamond · 1px progress hairline
    ========================================================================= */
 .intro-veil {
   position: fixed;
@@ -95,14 +105,31 @@ button:focus-visible {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: #f3eee4;
+  background-color: #f3eee4;
   color: #1f1e1b;
+  overflow: hidden;
   transition:
     opacity 0.78s var(--ease-out),
     visibility 0.78s var(--ease-out);
 }
 
+/* Whisper-faint, low-saturation dot-stippled acanthus vine scroll texture (卷草纹点阵底纹) */
+.intro-veil::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' fill='none'%3E%3Cg stroke='%238c7b63' stroke-width='1.05' stroke-linecap='round' stroke-dasharray='0.7 3.3'%3E%3Cpath d='M0 60 C18 60 22 30 42 30 C56 30 62 42 54 50 C48 56 38 52 40 44'/%3E%3Cpath d='M120 60 C102 60 98 90 78 90 C64 90 58 78 66 70 C72 64 82 68 80 76'/%3E%3Cpath d='M60 0 C60 18 90 22 90 42 C90 56 78 62 70 54 C64 48 68 38 76 40'/%3E%3Cpath d='M60 120 C60 102 30 98 30 78 C30 64 42 58 50 66 C56 72 52 82 44 80'/%3E%3Cpath d='M18 18 C28 18 32 24 28 30'/%3E%3Cpath d='M102 102 C92 102 88 96 92 90'/%3E%3Cpath d='M102 18 C102 28 96 32 90 28'/%3E%3Cpath d='M18 102 C18 92 24 88 30 92'/%3E%3C/g%3E%3Cg fill='%238c7b63' opacity='0.55'%3E%3Ccircle cx='60' cy='60' r='1.0'/%3E%3Ccircle cx='0' cy='0' r='0.9'/%3E%3Ccircle cx='120' cy='0' r='0.9'/%3E%3Ccircle cx='0' cy='120' r='0.9'/%3E%3Ccircle cx='120' cy='120' r='0.9'/%3E%3Ccircle cx='60' cy='30' r='0.7'/%3E%3Ccircle cx='60' cy='90' r='0.7'/%3E%3Ccircle cx='30' cy='60' r='0.7'/%3E%3Ccircle cx='90' cy='60' r='0.7'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 120px 120px;
+  background-position: center;
+  opacity: 0.24;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.56) 36%, rgba(0, 0, 0, 0.94) 80%);
+  mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.56) 36%, rgba(0, 0, 0, 0.94) 80%);
+}
+
 .intro-inner {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -144,7 +171,7 @@ button:focus-visible {
   animation: starAppear 0.65s var(--ease-out) 0.42s forwards;
 }
 
-/* Editorial Garamond Italic Wordmark (zero glow, zero gradient, zero heavy blocks) */
+/* Editorial Garamond Italic Wordmark */
 .intro-wordmark {
   font-family: var(--font-serif);
   font-style: italic;
@@ -217,7 +244,9 @@ body.is-loading .hud-bottom {
 }
 
 /* =========================================================================
-   3D FLOATING LANDMARK MARKERS
+   3D FLOATING LOCATION TAGS — ARCHITECTURAL MONOGRAPH CALLOUT PLATES
+   Matches the quiet serif editorial aesthetic: crisp 4px corners, fine 1px
+   hairline border, Noto Serif SC micro-type, and a 1px vertical stem tick!
    ========================================================================= */
 #markers-layer {
   position: fixed;
@@ -232,28 +261,78 @@ body.is-loading .hud-bottom {
   position: absolute;
   left: 0;
   top: 0;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, calc(-100% - 10px));
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px 4px 8px;
-  border: 1px solid var(--glass-border);
-  border-radius: 999px;
-  background: var(--glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  gap: 5px;
+  padding: 3.5px 8px 3.5px 7px;
+  border: 1px solid var(--pin-border);
+  border-radius: 4px;
+  background: var(--pin-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: 11px;
-  letter-spacing: 0.03em;
+  font-family: var(--font-cn-serif);
+  font-weight: 400;
+  font-size: 10.5px;
+  line-height: 1.25;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(8, 9, 12, 0.22);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 4px 14px rgba(8, 9, 12, 0.18);
   transition:
     opacity 0.28s ease,
     background 0.2s ease,
     border-color 0.2s ease,
     transform 0.18s var(--ease-out);
+}
+
+/* Architectural map-callout 1px vertical drop-stem anchoring the plate to the 3D landmark */
+.poi-pin::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 7px;
+  background: var(--pin-stem);
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: background 0.2s ease;
+}
+
+.poi-pin::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 7px);
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 50%;
+  background: var(--pin-col, var(--accent));
+  opacity: 0.82;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.poi-pin.is-campus-pin {
+  padding: 4px 9px 4px 7px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+
+.pin-sep {
+  width: 1px;
+  height: 10px;
+  background: var(--pin-border);
+  flex-shrink: 0;
+}
+
+.pin-label {
+  display: inline-block;
 }
 
 .poi-pin:hover,
@@ -262,21 +341,31 @@ body.is-loading .hud-bottom {
   border-color: var(--accent);
 }
 
+.poi-pin:hover::before,
+.poi-pin.is-active::before {
+  background: var(--accent);
+}
+
 .poi-pin:active {
-  transform: translate(-50%, -50%) scale(0.95);
+  transform: translate(-50%, calc(-100% - 9px)) scale(0.96);
   transition-duration: 85ms;
 }
 
+/* Quiet refined hollow hairline diamond for landmark pins (zero neon blobs!) */
 .poi-diamond {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
+  width: 5px;
+  height: 5px;
+  border: 1px solid var(--pin-col, var(--accent));
+  background: transparent;
+  transform: rotate(45deg);
   flex-shrink: 0;
+  opacity: 0.85;
+  transition: background 0.2s ease;
 }
 
-.poi-pin.is-college .poi-diamond {
-  background: #62cfc3;
+.poi-pin:hover .poi-diamond,
+.poi-pin.is-active .poi-diamond {
+  background: var(--pin-col, var(--accent));
 }
 
 .poi-pin.is-hidden {
@@ -370,7 +459,7 @@ body.is-loading .hud-bottom {
   color: #9e6e22;
 }
 #btn-mood[data-mood='dusk'] {
-  color: #e5c685;
+  color: #dec084;
 }
 #btn-mood[data-mood='starlight'] {
   color: #b8cbf5;
@@ -388,17 +477,17 @@ body.is-loading .hud-bottom {
 }
 
 /* =========================================================================
-   QUIET FLOATING STORY CARD (EDITORIAL, ZERO ORNAMENT CLUTTER)
+   COMPACT MUSEUM-PLACARD STORY CARD (REFINED SMALLER EDITORIAL SCALE)
    ========================================================================= */
 .story-card {
   position: fixed;
-  right: 24px;
+  right: 20px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 14;
-  width: min(324px, calc(100vw - 44px));
-  padding: 24px 22px 18px;
-  border-radius: 16px;
+  width: min(276px, calc(100vw - 36px));
+  padding: 17px 18px 14px;
+  border-radius: 12px;
   border: 1px solid var(--glass-border);
   background: var(--glass-strong);
   backdrop-filter: blur(22px);
@@ -415,21 +504,21 @@ body.is-loading .hud-bottom {
 .story-card.is-hidden {
   opacity: 0;
   visibility: hidden;
-  transform: translate(14px, -50%);
+  transform: translate(12px, -50%);
   pointer-events: none;
 }
 
 .card-close {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 28px;
-  height: 28px;
+  top: 10px;
+  right: 10px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   border: 0;
   background: transparent;
   color: var(--ink-soft);
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1;
   cursor: pointer;
   transition: background 0.18s, color 0.18s, transform 0.12s ease;
@@ -447,52 +536,53 @@ body.is-loading .hud-bottom {
 .card-en {
   font-family: var(--font-serif);
   font-style: italic;
-  font-size: 12px;
-  letter-spacing: 0.12em;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
   color: var(--accent);
-  margin-bottom: 5px;
+  margin-bottom: 3px;
+  padding-right: 22px;
 }
 
 .card-title {
   font-family: var(--font-cn-serif);
-  font-size: 21px;
+  font-size: 15.5px;
   font-weight: 400;
-  line-height: 1.28;
-  letter-spacing: 0.03em;
-  margin-bottom: 12px;
+  line-height: 1.32;
+  letter-spacing: 0.04em;
+  margin-bottom: 8px;
 }
 
 .card-desc {
-  font-size: 13px;
-  line-height: 1.78;
+  font-size: 11.5px;
+  line-height: 1.72;
   color: var(--ink);
-  margin-bottom: 12px;
+  margin-bottom: 9px;
 }
 
 .card-note {
-  font-size: 11.5px;
-  line-height: 1.65;
+  font-size: 10.5px;
+  line-height: 1.58;
   color: var(--ink-soft);
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid var(--glass-border);
-  margin-bottom: 14px;
+  margin-bottom: 11px;
 }
 
 .card-nav {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .card-nav-btn {
   flex: 1;
-  padding: 7px 10px;
-  border-radius: 9px;
+  padding: 5.5px 8px;
+  border-radius: 7px;
   border: 1px solid var(--glass-border);
   background: transparent;
   color: var(--ink);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: 11px;
   cursor: pointer;
   transition: background 0.18s, border-color 0.18s, transform 0.12s ease;
 }
@@ -507,7 +597,7 @@ body.is-loading .hud-bottom {
 }
 
 /* =========================================================================
-   BOTTOM TWO-LEVEL CAMPUS -> LANDMARK NAVIGATOR DOCK
+   BOTTOM NAVIGATOR DOCK — CREST LOGO ON TOP, LABEL BELOW (LOGO在上字在下)
    ========================================================================= */
 .hud-bottom {
   position: fixed;
@@ -519,7 +609,7 @@ body.is-loading .hud-bottom {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 0 16px;
+  padding: 0 14px;
   pointer-events: none;
   transition:
     opacity 0.58s var(--ease-out) 0.18s,
@@ -530,12 +620,9 @@ body.is-loading .hud-bottom {
 .landmark-strip {
   pointer-events: auto;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 4px 7px;
-  border-radius: 999px;
   border: 1px solid var(--glass-border);
   background: var(--glass);
   backdrop-filter: blur(18px);
@@ -547,9 +634,18 @@ body.is-loading .hud-bottom {
   transition: opacity 0.24s var(--ease-out), transform 0.24s var(--ease-out);
 }
 
+.campus-strip {
+  gap: 3px;
+  padding: 5px 8px;
+  border-radius: 16px;
+}
+
 .landmark-strip {
   background: var(--glass-strong);
-  padding: 4px 9px;
+  gap: 3px;
+  padding: 4px 7px;
+  border-radius: 10px;
+  flex-wrap: wrap;
 }
 
 .landmark-strip.is-hidden {
@@ -557,16 +653,6 @@ body.is-loading .hud-bottom {
   transform: translateY(6px);
   pointer-events: none;
   display: none;
-}
-
-.landmark-prefix {
-  font-family: var(--font-serif);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  color: var(--accent);
-  padding: 0 8px 0 4px;
-  border-right: 1px solid var(--glass-border);
-  margin-right: 3px;
 }
 
 .crest-wrap {
@@ -578,60 +664,63 @@ body.is-loading .hud-bottom {
 }
 
 .campus-crest {
-  width: 14px;
-  height: 14px;
+  width: 17px;
+  height: 17px;
   display: block;
 }
 
 .crest-wrap.is-pin .campus-crest {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
 }
 
 .stop-btn:hover .crest-wrap,
 .stop-btn.is-active .crest-wrap {
   opacity: 1;
-  transform: scale(1.06);
+  transform: translateY(-0.5px);
 }
 
 body[data-mood='dawn'] .crest-wrap {
-  filter: brightness(0.75) saturate(1.1);
-}
-
-.campus-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  display: inline-block;
-  flex-shrink: 0;
+  filter: brightness(0.76) saturate(1.08);
 }
 
 .strip-divider {
   width: 1px;
-  height: 14px;
+  height: 24px;
   background: var(--glass-border);
   margin: 0 3px;
+  flex-shrink: 0;
 }
 
 .stop-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
   border: 0;
   background: transparent;
   color: var(--ink-soft);
   font-family: var(--font-ui);
-  font-size: 12px;
-  letter-spacing: 0.02em;
-  padding: 5px 10px;
-  border-radius: 999px;
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
   transition:
     color 0.18s ease,
     background 0.18s ease,
+    box-shadow 0.18s ease,
     transform 0.12s ease;
+}
+
+/* Vertical stacked campus buttons: Crest on top, crisp micro-label below */
+.campus-btn {
+  flex-direction: column;
+  gap: 3px;
+  min-width: 50px;
+  padding: 5px 10px 4px;
+  border-radius: 11px;
+  font-family: var(--font-cn-serif);
+  font-size: 10.5px;
+  line-height: 1.15;
+  letter-spacing: 0.06em;
 }
 
 .stop-btn:hover {
@@ -647,16 +736,19 @@ body[data-mood='dawn'] .crest-wrap {
   background: var(--accent-soft);
   color: var(--ink);
   font-weight: 500;
-  box-shadow: inset 0 0 0 1px rgba(229, 198, 133, 0.34);
+  box-shadow: inset 0 0 0 1px rgba(222, 192, 132, 0.34);
 }
 
 body[data-mood='dawn'] .stop-btn.is-active {
-  box-shadow: inset 0 0 0 1px rgba(143, 103, 41, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(138, 100, 41, 0.28);
 }
 
 .landmark-btn {
-  font-size: 11.5px;
-  padding: 4px 10px;
+  font-family: var(--font-cn-serif);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  padding: 4px 9px;
+  border-radius: 7px;
 }
 
 /* ---------- Drag & Drop Overlay ---------- */
@@ -681,12 +773,12 @@ body[data-mood='dawn'] .stop-btn.is-active {
 
 .drop-box {
   padding: 28px 38px;
-  border-radius: 16px;
+  border-radius: 14px;
   border: 1px dashed var(--glass-border);
   background: var(--glass-strong);
   text-align: center;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 12.5px;
   box-shadow: var(--shadow-soft);
 }
 
@@ -697,7 +789,7 @@ body[data-mood='dawn'] .stop-btn.is-active {
     right: 12px;
   }
   .hud-bottom {
-    bottom: 12px;
+    bottom: 10px;
     padding: 0 8px;
     gap: 5px;
   }
@@ -709,39 +801,57 @@ body[data-mood='dawn'] .stop-btn.is-active {
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-x;
-    padding: 4px 6px;
-    gap: 2px;
-    border-radius: 999px;
     max-width: calc(100vw - 16px);
+  }
+  .campus-strip {
+    padding: 4px 5px;
+    gap: 2px;
+    border-radius: 14px;
+  }
+  .landmark-strip {
+    padding: 3px 5px;
+    gap: 2px;
+    border-radius: 9px;
   }
   .campus-strip::-webkit-scrollbar,
   .landmark-strip::-webkit-scrollbar {
     display: none;
   }
-  .stop-btn {
-    font-size: 11px;
-    padding: 5px 7px;
-    gap: 4px;
+  .campus-btn {
+    min-width: 44px;
+    padding: 5px 6px 4px;
+    font-size: 10px;
+    gap: 2.5px;
     flex-shrink: 0;
   }
   .campus-crest {
-    width: 13px;
-    height: 13px;
+    width: 15px;
+    height: 15px;
+  }
+  .landmark-btn {
+    font-size: 10.5px;
+    padding: 4px 8px;
+    flex-shrink: 0;
   }
   .story-card {
     top: auto;
-    bottom: 92px;
+    bottom: 100px;
     right: 12px;
     left: 12px;
     width: auto;
-    padding: 18px 16px 14px;
+    padding: 13px 14px 11px;
     transform: none;
   }
   .story-card.is-hidden {
-    transform: translateY(14px);
+    transform: translateY(12px);
   }
   .strip-divider {
-    display: none;
+    height: 20px;
+    margin: 0 2px;
+  }
+  .poi-pin {
+    font-size: 10px;
+    padding: 3px 7px 3px 6px;
   }
 }
 

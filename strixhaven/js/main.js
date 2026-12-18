@@ -1061,9 +1061,10 @@ CAMPUSES.forEach((campus, idx) => {
 
   if (campus.showOverviewPin) {
     const pin = document.createElement('button');
-    pin.className = 'poi-pin';
+    pin.className = 'poi-pin is-campus-pin';
     pin.style.setProperty('--crest-col', campus.color);
-    pin.innerHTML = `<span class="crest-wrap is-pin">${crestSvg}</span><span>${campus.shortName}</span>`;
+    pin.style.setProperty('--pin-col', campus.color);
+    pin.innerHTML = `<span class="crest-wrap is-pin">${crestSvg}</span><span class="pin-sep" aria-hidden="true"></span><span class="pin-label">${campus.shortName}</span>`;
     pin.addEventListener('click', () => {
       stopTour();
       selectCampus(campus.id, true);
@@ -1078,7 +1079,8 @@ LANDMARKS.forEach((lm) => {
   const campus = CAMPUSES.find((c) => c.id === lm.campusId);
   const pin = document.createElement('button');
   pin.className = 'poi-pin is-hidden';
-  pin.innerHTML = `<span class="poi-diamond" style="background:${campus?.color || '#e0b862'}"></span><span>${lm.shortName}</span>`;
+  pin.style.setProperty('--pin-col', campus?.color || '#c9a66b');
+  pin.innerHTML = `<span class="poi-diamond" aria-hidden="true"></span><span class="pin-label">${lm.shortName}</span>`;
   pin.addEventListener('click', () => {
     stopTour();
     selectLandmark(lm.id, true);
