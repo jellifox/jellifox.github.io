@@ -1407,6 +1407,8 @@ def build_bridges(col):
     add_box(bm_stone, 8.6, 10.0, 14.0, loc=(0.0, 59.0, 7.35 - 14.0))
     add_box(bm_trim,  9.2, 10.6,  0.55, loc=(0.0, 59.0, 7.25))
     build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (0.0, 62.0), (0.0, 114.0), width=6.4, deck_z0=7.4, deck_z1=15.0, arches=5, obelisks=True)
+    # 5. QUANDRIX CREEK ARCHED BRIDGE (Stadium NE Rim -> Quandrix Geometry Rotunda, cleanly spanning riv_quand!)
+    build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (70.8, 18.8), (84.8, 60.3), width=4.6, deck_z0=7.8, deck_z1=7.1, arches=4, obelisks=True)
 
     create_obj("Viaduct_Bridges_Masonry", bm_stone, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=15.0, uv_band="limestone")
     create_obj("Viaduct_Bridges_Trim", bm_trim, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=13.0, uv_band="limestone")

@@ -122,42 +122,42 @@ def _add_3d_stone_road(
         ROAD_CLEARANCE_PTS.append((mx, my, hw + 1.2))
 
         slope = abs(dz) / seg_len
-        skirt_depth = 2.4
+        skirt_depth = 3.6
 
         if slope >= 0.145:
-            # --- AUTOMATIC 3D STEPPED STONE STAIRCASE (lifted +0.54m proud so hillside grass NEVER clips steps!) ---
+            # --- AUTOMATIC 3D STEPPED STONE STAIRCASE (lifted +0.52m proud so hillside grass NEVER clips steps!) ---
             n_steps = max(2, int(math.ceil(abs(dz) / 0.34)))
             tread_len = seg_len / n_steps
             for s in range(n_steps):
                 t = (s + 0.5) / n_steps
                 sx = x0 + dx * t
                 sy = y0 + dy * t
-                sz = z0 + dz * t + 0.54
+                sz = z0 + dz * t + 0.52
                 # Solid stone tread extending deep below terrain so stairs NEVER float!
-                add_box(bm_pave, tread_len + 0.14, width, skirt_depth, loc=(sx, sy, sz - skirt_depth), rot=(0.0, 0.0, yaw))
-            # Stepped stone cheek-walls (balustrades) flanking stairs!
+                add_box(bm_pave, tread_len + 0.22, width, skirt_depth, loc=(sx, sy, sz - skirt_depth), rot=(0.0, 0.0, yaw))
+            # Stepped stone cheek-walls (balustrades) matched seamlessly to ramp curb height!
             pitch = -math.atan2(dz, seg_len)
             full_len = math.hypot(seg_len, dz)
-            for side in (-1.0, 1.0):
-                cx = mx + nx * side * (hw + curb_w * 0.45)
-                cy = my + ny * side * (hw + curb_w * 0.45)
-                add_box(bm_curb, full_len + 0.18, curb_w * 1.15, skirt_depth + 0.85, loc=(cx, cy, mz - skirt_depth + 0.65), rot=(0.0, pitch, yaw))
-        else:
-            # --- SMOOTH RAISED 3D COBBLESTONE PAVEMENT + CURBS (+0.42m proud so terrain slopes never poke through!) ---
-            pitch = -math.atan2(dz, seg_len)
-            full_len = math.hypot(seg_len, dz)
-            # Raised road slab + deep retaining foundation skirt
-            add_box(bm_pave, full_len + 0.24, width, skirt_depth + 0.42, loc=(mx, my, mz - skirt_depth), rot=(0.0, pitch, yaw))
-            # Crisp raised left & right stone curbs (or low parapet walls on cliff overlooks!)
-            curb_h_top = 0.96 if parapets else 0.64
             for side in (-1.0, 1.0):
                 cx = mx + nx * side * (hw + curb_w * 0.42)
                 cy = my + ny * side * (hw + curb_w * 0.42)
-                add_box(bm_curb, full_len + 0.26, curb_w, skirt_depth + curb_h_top, loc=(cx, cy, mz - skirt_depth), rot=(0.0, pitch, yaw))
+                add_box(bm_curb, full_len + 0.38, curb_w * 1.12, skirt_depth + 0.72, loc=(cx, cy, mz - skirt_depth + 0.12), rot=(0.0, pitch, yaw))
+        else:
+            # --- SMOOTH RAISED 3D COBBLESTONE PAVEMENT + CURBS (+0.44m proud so terrain slopes never poke through!) ---
+            pitch = -math.atan2(dz, seg_len)
+            full_len = math.hypot(seg_len, dz)
+            # Raised road slab + deep retaining foundation skirt
+            add_box(bm_pave, full_len + 0.36, width, skirt_depth + 0.44, loc=(mx, my, mz - skirt_depth), rot=(0.0, pitch, yaw))
+            # Crisp raised left & right stone curbs (or low parapet walls on cliff overlooks!)
+            curb_h_top = 0.96 if parapets else 0.70
+            for side in (-1.0, 1.0):
+                cx = mx + nx * side * (hw + curb_w * 0.42)
+                cy = my + ny * side * (hw + curb_w * 0.42)
+                add_box(bm_curb, full_len + 0.38, curb_w, skirt_depth + curb_h_top, loc=(cx, cy, mz - skirt_depth), rot=(0.0, pitch, yaw))
                 if hedges and bm_hedge is not None:
                     hx = mx + nx * side * (hw + curb_w + 0.48)
                     hy = my + ny * side * (hw + curb_w + 0.48)
-                    add_box(bm_hedge, full_len + 0.20, 0.62, 0.85, loc=(hx, hy, mz + 0.16), rot=(0.0, pitch, yaw))
+                    add_box(bm_hedge, full_len + 0.26, 0.62, 0.85, loc=(hx, hy, mz + 0.16), rot=(0.0, pitch, yaw))
 
         acc_dist += seg_len
 
@@ -328,13 +328,7 @@ def build_roads_and_terraces(col, api):
         step_m=2.4, lamps=False,
     )
 
-    # 2. Quandrix Geometric Causeway (Stadium NE -> Geometry Rotunda -> Fractal Gardens & Fibonacci Dorms)
-    _add_3d_stone_road(
-        [(77.0, 19.0), (83.0, 42.0), (86.5, 58.0)],
-        width=4.0, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
-        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.5, lamps=True, lamp_every_m=17.0, hedges=True,
-    )
+    # 2. Quandrix Geometric Walkways (Stadium -> Geometry Rotunda is now spanned by a 4-arch stone bridge in build_bridges()!)
     _add_3d_stone_road(
         [(97.5, 66.0), (110.0, 59.0), (121.0, 54.0)],
         width=3.4, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
@@ -364,7 +358,7 @@ def build_roads_and_terraces(col, api):
         step_m=2.4, lamps=True, lamp_every_m=17.0,
     )
     _add_3d_stone_road(
-        [(-104.0, -71.0), (-113.0, -64.0)],
+        [(-105.0, -83.0), (-113.5, -76.5), (-118.5, -68.5)],
         width=3.4, api=api, bm_pave=bm_basalt_pave, bm_curb=bm_basalt_pave, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=False,
@@ -376,25 +370,33 @@ def build_roads_and_terraces(col, api):
         step_m=2.4, lamps=True, lamp_every_m=16.0,
     )
 
-    # 5. Lorehold Red-Sandstone Complete Logical Road Network (ZERO gorge dives, ZERO boulder collisions, 100% connected!)
-    # 5a. Seamless West Shore Ascent: Dapplewing Manor Front -> Effigy Row South Bridgehead Plaza (-82, 66)!
+    # 5. Lorehold Red-Sandstone Complete Logical Road Network (Circular Arrival Plaza + Inland Ridge Ascent!)
+    # Circular carved red-sandstone & limestone roundabout plaza at Effigy Row Bridgehead (-82.0, 66.0, z=15.5)
+    # so all 4 approaches meet cleanly on the plaza rim with ZERO overlapping X-shaped curb tangles!
+    api["add_retaining_skirt_cyl"](bm_curb, 8.8, 15.65, depth=12.0, segs=24, loc=(-82.0, 66.0))
+    api["add_cyl"](bm_curb,     8.6, 8.5, 0.50, 24, loc=(-82.0, 66.0, 15.40))
+    api["add_cyl"](bm_red_pave, 7.8, 7.8, 0.16, 24, loc=(-82.0, 66.0, 15.82))
+    api["add_cyl"](bm_curb,     2.0, 1.8, 0.45, 16, loc=(-82.0, 66.0, 15.90))
+    ROAD_CLEARANCE_PTS.append((-82.0, 66.0, 10.5))
+
+    # 5a. Gentle Inland Ridge Ascent: Dapplewing Manor -> Western Hillside -> SW Rim of Arrival Plaza (ZERO cliff dangling!)
     _add_3d_stone_road(
-        [(-65.5, 13.0), (-66.5, 29.0), (-72.5, 48.0), (-82.0, 65.0)],
+        [(-70.5, 20.5), (-82.0, 32.0), (-88.5, 46.5), (-86.0, 58.8)],
         width=4.0, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=True, lamp_every_m=17.0,
         cypress_pts=cypress_alley_pts, cypress_every_m=18.0,
     )
-    # 5b. High-Rim Scenic Avenue (bypasses deep gorge!) -> Archaeology Teaching Hall SE Front Courtyard (-128.5, 53.5)!
+    # 5b. Sunlit Mesa Avenue from SW Hillside Junction -> Archaeology Teaching Hall SE Front Courtyard (100% clear of gorge!)
     _add_3d_stone_road(
-        [(-83.0, 62.0), (-98.0, 48.0), (-116.0, 48.0), (-128.5, 53.5)],
+        [(-88.5, 46.5), (-102.0, 44.5), (-116.5, 48.0), (-127.5, 55.5)],
         width=3.6, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.5, lamps=True, lamp_every_m=18.0,
+        step_m=2.4, lamps=True, lamp_every_m=18.0,
     )
-    # 5c. Clean Unobstructed Branch -> Pillardrop Cliffside Temple SE Colonnade (-91.5, 107.0)!
+    # 5c. Clean North Branch from North-East Rim of Arrival Plaza -> Pillardrop Cliffside Temple (clear of Effigy Row!)
     _add_3d_stone_road(
-        [(-82.0, 68.0), (-86.0, 88.0), (-91.5, 107.5)],
+        [(-80.0, 74.0), (-84.5, 90.5), (-91.5, 107.5)],
         width=3.4, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=True, lamp_every_m=18.0,
