@@ -37,9 +37,10 @@ const dropOverlay = document.getElementById('drop-overlay');
 // ---------------------------------------------------------------------------
 const scene = new THREE.Scene();
 const currentMood = { ...MOODS.dusk };
+scene.background = new THREE.Color(currentMood.skyHorizon);
 scene.fog = new THREE.Fog(currentMood.fogColor, currentMood.fogNear, currentMood.fogFar);
 
-const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1.2, 1450);
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1.2, 1650);
 camera.position.set(-6, 62, 142);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -313,8 +314,8 @@ const skyDome = new THREE.Mesh(
     vertexShader: `
       varying vec3 vDir;
       void main() {
+        vDir = normalize(position);
         vec4 wp = modelMatrix * vec4(position, 1.0);
-        vDir = normalize(wp.xyz);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
@@ -366,6 +367,7 @@ const skyDome = new THREE.Mesh(
     `,
   }),
 );
+skyDome.frustumCulled = false;
 scene.add(skyDome);
 
 // ---------------------------------------------------------------------------
@@ -1394,6 +1396,7 @@ function animate() {
     skyUniforms.uCloudColor.value.lerp(moodLerp.cloudColor, k);
     skyUniforms.uCloudLit.value.lerp(moodLerp.cloudLit, k);
     skyUniforms.uStarAlpha.value = THREE.MathUtils.lerp(skyUniforms.uStarAlpha.value, t.starAlpha, k);
+    scene.background.lerp(moodLerp.skyHorizon, k);
     scene.fog.color.lerp(moodLerp.fogColor, k);
     scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, t.fogNear, k);
     scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, t.fogFar, k);
@@ -1437,6 +1440,7 @@ function animate() {
 
   controls.update();
   enforceCameraBounds();
+  skyDome.position.copy(camera.position);
   updatePins();
   renderNormalDepthPass();
   composer.render();
