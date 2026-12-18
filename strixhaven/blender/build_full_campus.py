@@ -189,12 +189,12 @@ TERRAIN_STAMPS = [
     dict(name="Furygale",          shape="circle", cx=-118.0, cy=-160.0, z= 23.0, rx=18.5, ry=18.5, rot=0.0,               blend=12.0),
     dict(name="PrismariTeach",     shape="box",    cx=-122.0, cy= -60.0, z= 14.0, rx=12.5, ry=10.5, rot=math.radians(-22), blend= 9.5),
     dict(name="PrismariDorms",     shape="box",    cx=-176.0, cy= -76.0, z= 20.0, rx=13.5, ry=11.0, rot=math.radians(24),  blend=10.0),
-    # --- 5. LOREHOLD (NORTHWEST) ---
-    dict(name="KollemaHall",       shape="box",    cx=-158.0, cy= 128.0, z= 22.0, rx=26.5, ry=24.5, rot=0.0,               blend=14.0),
-    dict(name="PillardropRim",     shape="circle", cx=-102.0, cy= 110.0, z= 16.5, rx=16.5, ry=16.5, rot=0.0,               blend=10.0),
-    dict(name="EffigyApproach",    shape="circle", cx= -82.0, cy=  66.0, z= 15.5, rx=13.0, ry=13.0, rot=0.0,               blend= 9.0),
-    dict(name="LoreholdTeach",     shape="box",    cx=-132.0, cy=  60.0, z= 17.5, rx=12.5, ry=10.0, rot=math.radians(18),  blend= 9.5),
-    dict(name="LoreholdDorms",     shape="box",    cx=-178.0, cy=  86.0, z= 20.0, rx=14.5, ry=12.5, rot=math.radians(-14), blend=10.0),
+    # --- 5. LOREHOLD (NORTHWEST) — Aligned strictly on Effigy Row Royal Axis (+49.4°) & clear of outer aqueduct! ---
+    dict(name="KollemaHall",       shape="box",    cx=-158.0, cy= 131.2, z= 22.0, rx=27.5, ry=26.0, rot=math.atan2(56.0, 48.0), blend=14.0),
+    dict(name="PillardropRim",     shape="circle", cx= -96.0, cy= 116.0, z= 17.5, rx=16.5, ry=16.5, rot=0.0,                    blend=10.0),
+    dict(name="EffigyApproach",    shape="circle", cx= -82.0, cy=  66.0, z= 15.5, rx=13.5, ry=13.5, rot=0.0,                    blend= 9.0),
+    dict(name="LoreholdTeach",     shape="box",    cx=-132.0, cy=  60.0, z= 17.5, rx=13.0, ry=10.5, rot=math.radians(28),       blend= 9.5),
+    dict(name="LoreholdDorms",     shape="box",    cx=-164.0, cy=  88.0, z= 19.5, rx=15.0, ry=13.0, rot=math.radians(52),       blend=10.0),
 ]
 
 _NOISE_CACHE = {}
@@ -2011,7 +2011,7 @@ def build_lorehold_college(col):
         bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     )
 
-    # A. EFFIGY ROW — Monumental Red-Sandstone Statue Viaduct spanning Pillardrop Gorge!
+    # A. EFFIGY ROW — Monumental Red-Sandstone Statue Viaduct leading DEAD-CENTER into Kollema Hall Portico!
     p0 = (-82.0, 66.0)
     p1 = (-138.0, 114.0)
     z0, z1 = 15.5, 22.0
@@ -2031,65 +2031,109 @@ def build_lorehold_college(col):
             add_cyl(bm_terra, 0.76, 0.48, 3.8, 6, loc=(sx, sy, pz + 2.3))
             add_cyl(bm_gold,  0.44, 0.36, 0.88, 8, loc=(sx, sy, pz + 6.1))
 
-    # B. KOLLEMA HALL (-158, +128, z=22.0) — Deep Retaining Ziggurat Skirt (ZERO Floating Cliff Corners!)
-    kx, ky, kz = -158.0, 128.0, 22.0
-    add_retaining_skirt_box(bm_terra, 36.0, 32.0, kz + 2.2, depth=18.0, loc=(kx, ky))
-    add_box(bm_stone, 29.0, 25.0, 2.2, loc=(kx, ky, kz + 2.1))
-    add_box(bm_terra, 24.5, 16.5, 12.5, loc=(kx, ky, kz + 4.2))
-    add_cyl(bm_terra, 11.4, 11.0, 15.5, 20, loc=(kx, ky, kz + 4.2))
-    add_cyl(bm_roof,  11.6,  6.2,  7.0, 20, loc=(kx, ky, kz + 19.5))
-    add_cyl(bm_gold,   6.4,  0.14, 6.4, 16, loc=(kx, ky, kz + 26.3))
+    # B. KOLLEMA HALL (-158.0, +131.2, z=22.0) — Rotated +49.4° DEAD-ON with Effigy Row Royal Axis!
+    kx, ky, kz = -158.0, 131.2, 22.0
+    k_rot = math.atan2(56.0, 48.0)  # Local -Y points straight SE down Effigy Row!
+    k_rm = Matrix.Rotation(k_rot, 3, "Z")
+    def kp(lx, ly, lz=0.0):
+        p = k_rm @ Vector((lx, ly, 0.0))
+        return (kx + p.x, ky + p.y, kz + lz)
 
-    # Fluted colonnade portico + REAL arched temple portal + framed lancet windows + Statue of Kollema!
+    # Grand stepped ziggurat terrace + seamless forecourt apron meeting Effigy Row landing (-138, 114)!
+    add_retaining_skirt_box(bm_terra, 38.0, 34.0, kz + 2.2, depth=18.0, loc=(kx, ky), rot_z=k_rot)
+    add_box(bm_stone, 32.0, 28.0, 2.2, loc=kp(0.0,  0.0, 2.1), rot=(0, 0, k_rot))
+    # Broad paved arrival forecourt & sweeping ceremonial entrance steps joining Effigy Row bridgehead cleanly!
+    add_box(bm_stone, 18.0, 14.0, 14.0, loc=kp(0.0, -21.0, 2.0 - 14.0), rot=(0, 0, k_rot))
+    for st in range(4):
+        add_box(bm_stone, 14.0, 1.3, 0.55, loc=kp(0.0, -13.2 - st * 0.9, 3.8 - st * 0.45), rot=(0, 0, k_rot))
+
+    # Monumental Greco-Mesopotamian Sanctuary Body (luminous warm arched windows on ALL facades!)
+    add_box(bm_terra, 24.5, 16.5, 12.2, loc=kp(0.0, 0.0, 4.2), rot=(0, 0, k_rot))
+    add_box(bm_stone, 25.4, 17.4,  1.1, loc=kp(0.0, 0.0, 16.2), rot=(0, 0, k_rot))
+    add_box(bm_gold,  25.8, 17.8,  0.42, loc=kp(0.0, 0.0, 17.25), rot=(0, 0, k_rot))
+
+    # Smooth 24-sided Clerestory Rotunda Drum + Seamless Multi-Tier 24-sided Dome (ZERO sawtooth seam!)
+    add_cyl(bm_terra, 9.8, 9.5, 7.6, 24, loc=kp(0.0, 0.0, 16.2))
+    add_cyl(bm_stone, 10.2, 10.2, 0.85, 24, loc=kp(0.0, 0.0, 23.6))
+    add_cyl(bm_gold,  10.4, 10.4, 0.35, 24, loc=kp(0.0, 0.0, 24.4))
+    # Smooth curved 3-ring 24-sided temple dome + gilded finial lantern!
+    add_cyl(bm_roof,  9.8, 7.8, 3.6, 24, loc=kp(0.0, 0.0, 24.6))
+    add_cyl(bm_roof,  7.8, 4.2, 3.4, 24, loc=kp(0.0, 0.0, 28.1))
+    add_cyl(bm_gold,  4.4, 0.16, 4.8, 24, loc=kp(0.0, 0.0, 31.4))
+
+    # 12 Arched Clerestory Windows cleanly around upper rotunda drum (clear of lower rectangular hall!)
+    for i in range(12):
+        a = k_rot + 2.0 * math.pi * i / 12
+        add_framed_window(bm_stone, bm_frame, bm_win, (kx + math.cos(a) * 9.65, ky + math.sin(a) * 9.65, kz + 18.2), a + math.pi * 0.5, 1.45, 3.8, arched=True, cols=2, rows=2)
+
+    # Fluted 6-column grand front portico + classical triangular pediment + glowing front portal & flanking tall windows!
     for lx in (-9.6, -5.8, -2.0, 2.0, 5.8, 9.6):
-        add_cyl(bm_stone, 0.74, 0.62, 10.8, 8, loc=(kx + lx, ky - 10.6, kz + 4.2))
-    add_box(bm_stone, 22.4, 3.2, 1.6, loc=(kx, ky - 10.6, kz + 14.9))
-    add_arched_portal(bm_stone, bm_wood, bm_gold, bm_win, (kx, ky - 8.28, kz + 4.2), 0.0, width=4.4, height=7.6)
-    for i in range(10):
-        a = 2.0 * math.pi * i / 10
-        if abs(((a + math.pi * 0.5 + math.pi) % (2 * math.pi)) - math.pi) < 0.45:
-            continue
-        add_framed_window(bm_stone, bm_frame, bm_win, (kx + math.cos(a) * 11.2, ky + math.sin(a) * 11.2, kz + 10.2), a + math.pi * 0.5, 1.6, 4.6, arched=True, cols=2, rows=3)
+        add_cyl(bm_stone, 0.74, 0.62, 11.4, 8, loc=kp(lx, -10.8, 4.2))
+    add_box(bm_stone, 22.8, 3.2, 1.5, loc=kp(0.0, -10.8, 15.5), rot=(0, 0, k_rot))
+    add_gable_roof(bm_stone, 3.4, 23.2, 3.2, loc=kp(0.0, -10.8, 16.95), rot_z=k_rot + math.pi * 0.5)
+    # Recessed grand portal + tall warm arched windows flanking the portal + East/West side wing windows!
+    add_arched_portal(bm_stone, bm_wood, bm_gold, bm_win, kp(0.0, -8.28, 4.2), k_rot, width=4.6, height=7.8)
+    for lx in (-7.2, 7.2):
+        add_framed_window(bm_stone, bm_frame, bm_win, kp(lx, -8.28, 6.2), k_rot, 2.1, 6.0, arched=True, cols=2, rows=3)
+    for sx_s in (-12.28, 12.28):
+        w_rot_s = k_rot + (math.pi * 0.5 if sx_s > 0 else -math.pi * 0.5)
+        for ly_s in (-4.4, 0.0, 4.4):
+            add_framed_window(bm_stone, bm_frame, bm_win, kp(sx_s, ly_s, 6.8), w_rot_s, 1.9, 5.4, arched=True, cols=2, rows=3)
 
-    # Restored Monumental Golden-Robed Statue of Kollema standing before the portico!
-    add_box(bm_stone, 3.2, 3.2, 2.4, loc=(kx, ky - 15.2, kz + 2.2))
-    add_cyl(bm_gold,  1.25, 0.75, 5.8, 8, loc=(kx, ky - 15.2, kz + 4.6))
-    add_cyl(bm_gold,  0.65, 0.55, 1.25, 8, loc=(kx, ky - 15.2, kz + 10.4))
+    # Monumental Golden-Robed Statue of Kollema on the EXACT Effigy Row axis + twin glowing portal braziers!
+    add_box(bm_stone, 3.2, 3.2, 2.2, loc=kp(0.0, -17.4, 2.2), rot=(0, 0, k_rot))
+    add_cyl(bm_gold,  1.25, 0.75, 5.6, 8, loc=kp(0.0, -17.4, 4.4))
+    add_cyl(bm_gold,  0.65, 0.55, 1.25, 8, loc=kp(0.0, -17.4, 10.0))
+    for bx_s in (-7.8, 7.8):
+        add_cyl(bm_stone, 0.72, 0.54, 2.0, 8, loc=kp(bx_s, -13.6, 4.2))
+        add_cyl(bm_win,   0.45, 0.12, 1.1, 6, loc=kp(bx_s, -13.6, 6.2))
 
-    for ox, oy in [(-18.5, -14.5), (18.5, -14.5), (-18.5, 14.5), (18.5, 14.5)]:
-        add_cyl(bm_terra, 1.5, 0.35, 16.5, 4, loc=(kx + ox, ky + oy, kz + 2.0), rot=(0, 0, math.pi * 0.25))
-        add_cyl(bm_gold,  0.42, 0.03, 2.2, 4, loc=(kx + ox, ky + oy, kz + 18.5), rot=(0, 0, math.pi * 0.25))
+    # 4 Symmetrical Corner Obelisks cleanly framing the ziggurat terrace (ZERO bridge collision!)
+    for ox, oy in [(-17.5, -13.5), (17.5, -13.5), (-17.5, 13.5), (17.5, 13.5)]:
+        add_cyl(bm_terra, 1.45, 0.35, 16.0, 4, loc=kp(ox, oy, 2.0), rot=(0, 0, k_rot + math.pi * 0.25))
+        add_cyl(bm_gold,  0.42, 0.03, 2.2, 4, loc=kp(ox, oy, 18.0), rot=(0, 0, k_rot + math.pi * 0.25))
 
-    # C. PILLARDROP CLIFFSIDE (-102, +110, z=16.5) — Cliff-Carved Temple facing SE toward Effigy Row & Camera!
-    px, py, pz = -102.0, 110.0, 16.5
-    p_rot = math.radians(35)
+    # C. PILLARDROP CLIFFSIDE (-96.0, +116.0, z=17.5) — Truly Carved Into a Towering Red-Sandstone Cliff Face!
+    px, py, pz = -96.0, 116.0, 17.5
+    p_rot = math.radians(38)
     p_rm = Matrix.Rotation(p_rot, 3, "Z")
-    add_retaining_skirt_box(bm_terra, 22.0, 16.0, pz + 0.5, depth=18.0, loc=(px, py), rot_z=p_rot)
-    add_box(bm_terra, 18.0, 11.0, 11.5, loc=(px, py, pz + 0.5), rot=(0, 0, p_rot))
-    add_box(bm_stone, 19.6, 12.4, 1.4, loc=(px, py, pz + 11.8), rot=(0, 0, p_rot))
-    # Giant carved cliff-face colonnade pillars & excavated hall portal
-    for lx in (-7.2, -3.6, 3.6, 7.2):
-        pp = p_rm @ Vector((lx, -6.2, 0))
-        add_cyl(bm_stone, 0.95, 0.80, 11.4, 8, loc=(px + pp.x, py + pp.y, pz + 0.5))
-    pd = p_rm @ Vector((0, -5.52, 0))
-    add_arched_portal(bm_stone, bm_wood, bm_gold, bm_win, (px + pd.x, py + pd.y, pz + 0.5), p_rot, width=4.0, height=7.2)
-    # Ancient weathered excavation monolith pillars framing the Pillardrop courtyard
-    for lx, ly, ph in [(-11.0, -10.5, 9.0), (10.5, -9.8, 7.5), (12.0, -4.0, 11.0)]:
-        pp = p_rm @ Vector((lx, ly, 0))
-        add_cyl(bm_terra, 1.35, 1.05, ph, 8, loc=(px + pp.x, py + pp.y, pz - 1.5))
+    def pp_l(lx, ly, lz=0.0):
+        p = p_rm @ Vector((lx, ly, 0.0))
+        return (px + p.x, py + p.y, pz + lz)
 
-    # Carved warm terracotta architectural masonry for Kollema Hall & Effigy Row (NO cliff-strata stripes on buildings!)
+    add_retaining_skirt_box(bm_terra, 22.0, 16.0, pz + 0.5, depth=18.0, loc=(px, py), rot_z=p_rot)
+    add_box(bm_terra, 18.0, 11.0, 11.5, loc=pp_l(0, 0, 0.5), rot=(0, 0, p_rot))
+    add_box(bm_stone, 19.6, 12.4, 1.4, loc=pp_l(0, 0, 11.8), rot=(0, 0, p_rot))
+    # Classical cliff-carved facade colonnade + grand arched doorway + twin flanking warm windows!
+    for lx in (-7.2, -3.6, 3.6, 7.2):
+        add_cyl(bm_stone, 0.92, 0.78, 11.4, 8, loc=pp_l(lx, -6.2, 0.5))
+    add_arched_portal(bm_stone, bm_wood, bm_gold, bm_win, pp_l(0, -5.52, 0.5), p_rot, width=4.0, height=7.2)
+    for lx in (-5.4, 5.4):
+        add_framed_window(bm_stone, bm_frame, bm_win, pp_l(lx, -5.52, 3.0), p_rot, 1.35, 3.8, arched=True, cols=2, rows=2)
+    # Clean symmetrical courtyard ruins flanking the approach (clear of Effigy Row!)
+    for lx, ly, ph in [(-9.2, -9.2, 6.8), (9.2, -9.2, 7.6)]:
+        add_cyl(bm_terra, 1.25, 0.95, ph, 8, loc=pp_l(lx, ly, -1.0))
+
+    # Carved warm terracotta architectural masonry for Kollema Hall & Effigy Row
     create_obj("Lorehold_Sandstone", bm_terra, col, PAL["lore_terra_b"], PAL["lore_terra_t"], mat=mat_cel)
     create_obj("Lorehold_Trim", bm_stone, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=12.0, uv_band="limestone")
-    # Warm aged terracotta-bronze temple dome for Kollema Hall (distinct Lorehold identity, NOT Biblioplex green!)
-    create_obj("Lorehold_VerdigrisDome", bm_roof, col, "#6b3828", "#a85c40", mat=mat_cel)
+    create_obj("Lorehold_TempleDome", bm_roof, col, "#6b3828", "#a85c40", mat=mat_cel)
 
-    # Reserve 05_lorehold_sandstone stratified canyon rock strictly for NATURAL geological cliff outcrops along Pillardrop Gorge!
-    for idx, (rx, ry, sc) in enumerate([(-124.0, 92.0, 9.5), (-136.0, 100.0, 8.2), (-94.0, 88.0, 7.8), (-118.0, 122.0, 9.0)]):
-        rz = sample_z(rx, ry) - 2.5
-        bm_crag = build_sculpted_rock(sc * 1.4, sc * 1.2, sc * 1.8, seed=1500 + idx * 29, taper_top=0.22)
+    # Petra-style towering sculpted red-sandstone cliff wall embracing the BACK of Pillardrop Temple
+    # + natural canyon crags placed strictly DOWN in Pillardrop Gorge (ZERO boulders blocking roads or bridges!)
+    cliff_crags = [
+        # Cliff wall behind Pillardrop Temple so it truly emerges carved from solid red sandstone!
+        (pp_l( 0.0,  7.8, -2.0), (14.5,  9.5, 22.0), 1510),
+        (pp_l(-9.5,  5.5, -2.5), (10.5,  8.5, 19.0), 1520),
+        (pp_l( 9.5,  5.5, -2.5), (10.5,  8.5, 18.5), 1530),
+        # Deep canyon gorge crags (well clear of Effigy Row & all roads!)
+        ((-116.0, 82.0, sample_z(-116.0, 82.0) - 2.0), (10.5, 9.0, 13.5), 1540),
+        ((-134.0, 96.0, sample_z(-134.0, 96.0) - 2.0), (10.0, 8.5, 12.5), 1550),
+    ]
+    for idx, (cloc, (csx, csy, csz), cseed) in enumerate(cliff_crags):
+        bm_crag = build_sculpted_rock(csx, csy, csz, seed=cseed, taper_top=0.28)
         create_obj(f"Lorehold_CanyonCrag_{idx+1}", bm_crag, col, PAL["lore_terra_b"], PAL["lore_terra_t"], mat=mat_cel,
-                   loc=(rx, ry, rz), tex_slug="05_lorehold_sandstone", tile_m=11.0)
+                   loc=cloc, tex_slug="05_lorehold_sandstone", tile_m=11.0)
     create_obj("Lorehold_GoldAccents", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
     create_obj("Lorehold_OakDoors", bm_wood, col, PAL["timber_b"], PAL["timber_t"], mat=mat_cel)
     create_obj("Lorehold_WindowFrames", bm_frame, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)
@@ -2226,12 +2270,12 @@ def build_markers(col):
         "PrismariTeach":      {"poi": (-122.0, -60.0, 19.0), "cam": (-108.0, -96.0, 29.0)},
         "PrismariDorms":      {"poi": (-176.0, -76.0, 26.0), "cam": (-158.0, -40.0, 34.0)},
         # --- 5. LOREHOLD (Overview + 5 Landmarks) ---
-        "Campus_Lorehold":    {"poi": (-138.0, 100.0, 24.0), "cam": (-54.0,   24.0, 74.0)},
-        "KollemaHall":        {"poi": (-158.0, 128.0, 32.0), "cam": (-110.0,  76.0, 48.0)},
-        "EffigyRow":          {"poi": (-110.0,  90.0, 21.0), "cam": ( -70.0,  46.0, 38.0)},
-        "PillardropRim":      {"poi": (-102.0, 110.0, 22.0), "cam": ( -68.0,  72.0, 36.0)},
-        "LoreholdTeach":      {"poi": (-132.0,  60.0, 23.0), "cam": (-102.0,  28.0, 34.0)},
-        "LoreholdDorms":      {"poi": (-178.0,  86.0, 24.0), "cam": (-166.0,  50.0, 38.0)},
+        "Campus_Lorehold":    {"poi": (-134.0,  98.0, 24.0), "cam": (-52.0,   20.0, 76.0)},
+        "KollemaHall":        {"poi": (-156.0, 130.0, 35.0), "cam": (-98.0,   78.0, 56.0)},
+        "EffigyRow":          {"poi": (-112.0,  92.0, 22.0), "cam": ( -68.0,  46.0, 40.0)},
+        "PillardropRim":      {"poi": ( -96.0, 116.0, 23.0), "cam": ( -64.0,  78.0, 36.0)},
+        "LoreholdTeach":      {"poi": (-132.0,  60.0, 22.0), "cam": (-100.0,  26.0, 34.0)},
+        "LoreholdDorms":      {"poi": (-164.0,  88.0, 24.0), "cam": (-126.0,  66.0, 38.0)},
     }
     for key, d in stops.items():
         make_empty(f"POI_{key}", col, d["poi"])
@@ -2372,20 +2416,23 @@ def build_campus_micro_details(col):
     create_obj("Prismari_Furygale_MagmaCracks", bm_cracks, col, "#d94e1f", PAL["prism_fire"], mat=mat_fire, ao_base=0.0)
 
     # --- F. LOREHOLD (NORTHWEST) MICRO-DETAILS ---
-    # Floating golden ancient spirit wisps drifting above Effigy Row & around Statue of Kollema!
+    # Floating golden ancient spirit wisps drifting above Effigy Row & around Kollema Hall forecourt!
+    k_rot_m = math.atan2(56.0, 48.0)
+    k_rm_m = Matrix.Rotation(k_rot_m, 3, "Z")
     spirit_pts = [
         (-95.0, 77.0, 24.5), (-110.0, 90.0, 26.8), (-125.0, 103.0, 28.5),
-        (-152.0, 112.0, 32.0), (-164.0, 112.0, 31.5), (-158.0, 106.0, 35.0),
-        (-102.0, 102.0, 24.5), (-96.0, 112.0, 26.0),
+        (-145.0, 122.0, 31.5), (-141.0, 112.0, 31.0), (-148.0, 120.0, 34.5),
+        (-94.0, 108.0, 24.5), (-90.0, 116.0, 26.0),
     ]
     for idx, (sx_p, sy_p, sz_p) in enumerate(spirit_pts):
         bm_sp = bmesh.new()
         bmesh.ops.create_icosphere(bm_sp, subdivisions=1, radius=0.85)
         create_obj(f"FLOAT_Lorehold_Spirit_{idx+1}", bm_sp, col, PAL["window_warm"], "#ffffff", mat=mat_win, loc=(sx_p, sy_p, sz_p), ao_base=0.0)
-    # Ancient stone scroll-lectern pedestals flanking Kollema Hall approach
-    for ox in (-6.5, 6.5):
-        add_box(bm_stone, 1.5, 1.5, 1.7, loc=(-158.0 + ox, 110.5, 24.1))
-        add_box(bm_gold,  1.2, 0.8, 0.18, loc=(-158.0 + ox, 110.5, 25.9), rot=(0.3, 0, 0))
+    # Symmetrical ancient stone scroll-lectern pedestals aligned along Kollema Hall's SE approach axis!
+    for ox in (-6.2, 6.2):
+        pl = k_rm_m @ Vector((ox, -19.2, 0.0))
+        add_box(bm_stone, 1.5, 1.5, 1.7, loc=(-158.0 + pl.x, 131.2 + pl.y, 24.1), rot=(0, 0, k_rot_m))
+        add_box(bm_gold,  1.2, 0.8, 0.18, loc=(-158.0 + pl.x, 131.2 + pl.y, 25.9), rot=(0.3, 0, k_rot_m))
 
     create_obj("Details_StoneProps", bm_stone, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=9.0, uv_band="limestone")
     create_obj("Details_GoldProps", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)

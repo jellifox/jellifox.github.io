@@ -575,8 +575,8 @@ def build_five_college_halls_and_dorms(cols, api):
         bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     )
 
-    # A. Lorehold Scroll & Excavation Teaching Hall (-132.0, 60.0, z=17.5, rot=18°)
-    lx, ly, lz, l_rot = -132.0, 60.0, 17.5, math.radians(18)
+    # A. Lorehold Scroll & Excavation Teaching Hall (-132.0, 60.0, z=17.5, rot=28° — faces SE arriving high-road!)
+    lx, ly, lz, l_rot = -132.0, 60.0, 17.5, math.radians(28)
     def lp(ox, oy, oz=0.0):
         return _local_to_world(lx, ly, lz, l_rot, ox, oy, oz)
     api["add_retaining_skirt_box"](bm_lt, 19.5, 14.5, lz + 0.6, depth=14.0, loc=(lx, ly), rot_z=l_rot)
@@ -593,12 +593,12 @@ def build_five_college_halls_and_dorms(cols, api):
     for ax_o in (-4.4, 2.2):
         api["add_box"](bm_ls, 2.6, 1.2, 1.1, loc=lp(ax_o, -6.8, 0.6), rot=(0, 0, l_rot))
 
-    # B. Lorehold Red-Sandstone Cloister Dormitory (-178.0, 86.0, z=20.0, rot=-14°) — Mini Cloister Courtyard!
-    dx, dy, dz, d_rot = -178.0, 86.0, 20.0, math.radians(-14)
+    # B. Lorehold Red-Sandstone Cloister Dormitory (-164.0, 88.0, z=19.5, rot=+52° — U-courtyard opens SE toward campus & clear of aqueduct!)
+    dx, dy, dz, d_rot = -164.0, 88.0, 19.5, math.radians(52)
     def ldp(ox, oy, oz=0.0):
         return _local_to_world(dx, dy, dz, d_rot, ox, oy, oz)
-    api["add_retaining_skirt_box"](bm_lt, 24.0, 20.5, dz + 0.6, depth=15.0, loc=(dx, dy), rot_z=d_rot)
-    # U-shaped warm terracotta monastic cloister wings around an ancient courtyard well!
+    api["add_retaining_skirt_box"](bm_lt, 24.5, 21.0, dz + 0.6, depth=15.0, loc=(dx, dy), rot_z=d_rot)
+    # U-shaped warm terracotta monastic cloister wings around a spacious sunlit ancient courtyard well!
     api["add_box"](bm_lt, 20.0, 5.4, 6.2, loc=ldp(0, 6.2, 0.6), rot=(0, 0, d_rot))
     api["add_gable_roof"](bm_lr, 20.8, 6.2, 2.8, loc=ldp(0, 6.2, 6.7), rot_z=d_rot)
     for sx_w in (-7.4, 7.4):
@@ -606,14 +606,14 @@ def build_five_college_halls_and_dorms(cols, api):
         api["add_gable_roof"](bm_lr, 13.4, 6.0, 2.8, loc=ldp(sx_w, -1.6, 6.7), rot_z=d_rot + math.pi * 0.5)
         for ly_w in (-5.2, -1.6, 2.0):
             api["add_framed_window"](bm_ls, bm_lf, bm_lwn, ldp(sx_w + (2.62 if sx_w > 0 else -2.62), ly_w, 2.2), d_rot + (math.pi * 0.5 if sx_w > 0 else -math.pi * 0.5), 1.35, 2.4, arched=True, cols=2, rows=2)
-    # Inner courtyard cloister arches & carved ancient well
+    # Inner courtyard cloister arches & carved ancient well centered with generous clearance!
     for lx_a in (-3.6, 0.0, 3.6):
         api["add_pointed_arch"](bm_ls, 3.4, 3.8, 0.45, 0.85, segs=8, loc=ldp(lx_a, 3.2, 0.6), rot_z=d_rot)
         api["add_framed_window"](bm_ls, bm_lf, bm_lwn, ldp(lx_a, 3.48, 4.0), d_rot, 1.3, 1.9, arched=True, cols=2, rows=2)
-    api["add_cyl"](bm_ls, 1.6, 1.5, 1.1, 12, loc=ldp(0, -1.8, 0.6))
-    api["add_cyl"](bm_lw, 0.14, 0.12, 2.4, 6, loc=ldp(-1.2, -1.8, 1.6))
-    api["add_cyl"](bm_lw, 0.14, 0.12, 2.4, 6, loc=ldp( 1.2, -1.8, 1.6))
-    api["add_gable_roof"](bm_lr, 2.8, 2.4, 1.2, loc=ldp(0, -1.8, 3.9), rot_z=d_rot)
+    api["add_cyl"](bm_ls, 1.5, 1.4, 1.1, 12, loc=ldp(0, -3.4, 0.6))
+    api["add_cyl"](bm_lw, 0.14, 0.12, 2.2, 6, loc=ldp(-1.1, -3.4, 1.6))
+    api["add_cyl"](bm_lw, 0.14, 0.12, 2.2, 6, loc=ldp( 1.1, -3.4, 1.6))
+    api["add_gable_roof"](bm_lr, 2.6, 2.2, 1.1, loc=ldp(0, -3.4, 3.75), rot_z=d_rot)
 
     api["create_obj"]("Lorehold_HallsDorms_Terracotta", bm_lt, c_lh, PAL["lore_terra_b"], PAL["lore_terra_t"], mat=mat_cel)
     api["create_obj"]("Lorehold_HallsDorms_Trim", bm_ls, c_lh, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=11.0, uv_band="limestone")

@@ -376,26 +376,35 @@ def build_roads_and_terraces(col, api):
         step_m=2.4, lamps=True, lamp_every_m=16.0,
     )
 
-    # 5. Lorehold Red-Sandstone Canyon Stairway (West Bridge Landing -> Effigy Row -> Archaeology Hall)
+    # 5. Lorehold Red-Sandstone Complete Logical Road Network (ZERO gorge dives, ZERO boulder collisions, 100% connected!)
+    # 5a. Seamless West Shore Ascent: Dapplewing Manor Front -> Effigy Row South Bridgehead Plaza (-82, 66)!
     _add_3d_stone_road(
-        [(-59.0, 22.0), (-71.0, 42.0), (-80.0, 58.0)],
+        [(-65.5, 13.0), (-66.5, 29.0), (-72.5, 48.0), (-82.0, 65.0)],
         width=4.0, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=True, lamp_every_m=17.0,
         cypress_pts=cypress_alley_pts, cypress_every_m=18.0,
     )
+    # 5b. High-Rim Scenic Avenue (bypasses deep gorge!) -> Archaeology Teaching Hall SE Front Courtyard (-128.5, 53.5)!
     _add_3d_stone_road(
-        [(-92.0, 65.0), (-108.0, 62.5), (-121.0, 61.0)],
+        [(-83.0, 62.0), (-98.0, 48.0), (-116.0, 48.0), (-128.5, 53.5)],
         width=3.6, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.5, lamps=True, lamp_every_m=18.0,
     )
-    # Red-sandstone branch path connecting Effigy Row approach directly to Pillardrop Cliffside Temple portal!
+    # 5c. Clean Unobstructed Branch -> Pillardrop Cliffside Temple SE Colonnade (-91.5, 107.0)!
     _add_3d_stone_road(
-        [(-84.0, 69.0), (-91.0, 86.0), (-96.5, 102.0)],
-        width=3.2, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
+        [(-82.0, 68.0), (-86.0, 88.0), (-91.5, 107.5)],
+        width=3.4, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.4, lamps=False,
+        step_m=2.4, lamps=True, lamp_every_m=18.0,
+    )
+    # 5d. Kollema Upper Plateau Promenade -> Lorehold Cloister Dorms Open SE Courtyard Apron (-154.5, 83.5)!
+    _add_3d_stone_road(
+        [(-142.5, 117.5), (-145.5, 99.0), (-154.5, 83.5)],
+        width=3.4, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
+        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+        step_m=2.2, lamps=True, lamp_every_m=16.0,
     )
 
     # Create all road & terrace meshes
@@ -548,8 +557,8 @@ def build_perimeter_edge_framing(col, api):
         add_pointed_arch(bm_wall, 7.4, 8.5, 1.2, 2.8, segs=8, loc=(ax, ay, WATER_LEVEL - 2.0), rot_z=math.radians(-18))
 
     # ==================== D. LOREHOLD NW TOWERING ANCIENT RUINED AQUEDUCT ARCADE ====================
-    # Sweeps majestically across the elevated NW red-sandstone canyon rim behind Kollema Hall & Lorehold Dorms!
-    aq_r = 204.0
+    # Positioned cleanly on the outer cliff ridge (r = 224m — 20–38m BEHIND Kollema Hall & Lorehold Dorms, ZERO roof piercing!)
+    aq_r = 224.0
     aq_angles = [math.radians(118 + i * 3.8) for i in range(15)]
     for i, a in enumerate(aq_angles):
         # Leave 2 poetic collapsed ruins gaps (indices 5 and 11) so it reads unmistakably as ancient ruins!
@@ -693,8 +702,8 @@ def build_architectural_foliage(col, api, cypress_alley_pts):
         ([(-82.0, 168.0), (-54.0, 184.0), (-16.0, 186.0), (18.0, 186.0), (56.0, 182.0), (84.0, 164.0)], 10.0, 22),
         # Lush emerald valley curtain wrapping Quandrix southern coast slope
         ([(106.0, 34.0), (138.0, 28.0), (160.0, 46.0)], 10.0, 11),
-        # Lorehold southern rim transition woodland
-        ([(-108.0, 34.0), (-142.0, 36.0), (-168.0, 52.0)], 11.0, 12),
+        # Lorehold southern rim transition woodland (shifted safely south of LoreholdTeach front courtyard!)
+        ([(-108.0, 20.0), (-142.0, 22.0), (-170.0, 38.0)], 10.0, 12),
     ]
 
     for belt_pts, belt_w, count in woodland_belts:
