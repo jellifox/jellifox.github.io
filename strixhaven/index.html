@@ -3,15 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>STRIXHAVEN · 斯翠海文</title>
+    <title>Strixhaven · 斯翠海文</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preload" as="image" href="./assets/intro_astrolabe.jpg" />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Noto+Serif+SC:wght@400;500;600&family=ZCOOL+XiaoWei&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Noto+Serif+SC:wght@300;400;500&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/style.css?v=dark39" />
+    <link rel="stylesheet" href="./css/style.css?v=dark40" />
     <script type="importmap">
       {
         "imports": {
@@ -28,115 +27,29 @@
     <!-- Subtle 3D-projected campus / landmark markers -->
     <div id="markers-layer" aria-hidden="true"></div>
 
-    <!-- Bespoke Celestial Star-Arch Astrolabe Intro & Loading Veil -->
-    <div id="intro-veil" class="intro-veil" role="status" aria-live="polite">
-      <div class="intro-ambient" aria-hidden="true"></div>
+    <!-- Quiet Architectural Monograph Intro Curtain -->
+    <div id="intro-veil" class="intro-veil" role="status" aria-live="polite" aria-label="正在载入斯翠海文">
       <div class="intro-inner">
-        <div class="astrolabe-stage" aria-hidden="true">
-          <!-- Gemini Multimodal Antique Brass & Verdigris Astrolabe Engraving -->
-          <img
-            class="astrolabe-art"
-            src="./assets/intro_astrolabe.jpg"
-            alt=""
-            width="768"
-            height="768"
-            decoding="async"
+        <svg class="intro-mark" viewBox="0 0 28 32" fill="none" aria-hidden="true">
+          <path
+            class="intro-mark-arch"
+            d="M4 29 V16 C4 9.2 9.4 4.2 14 2 C18.6 4.2 24 9.2 24 16 V29"
+            stroke="currentColor"
+            stroke-width="1.15"
+            stroke-linecap="round"
+            stroke-linejoin="round"
           />
+          <path
+            class="intro-mark-star"
+            d="M14 11.5 L15.1 15.9 L19.5 17 L15.1 18.1 L14 22.5 L12.9 18.1 L8.5 17 L12.9 15.9 Z"
+            fill="currentColor"
+          />
+        </svg>
 
-          <!-- Precision Live Mechanical SVG Overlay & Real GLB Progress Arc -->
-          <svg class="astrolabe-svg" viewBox="0 0 280 280" fill="none">
-            <defs>
-              <linearGradient id="brassProgressGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#f6dda0" />
-                <stop offset="52%" stop-color="#e0b55c" />
-                <stop offset="100%" stop-color="#58c7ba" />
-              </linearGradient>
-              <radialGradient id="corePulseGrad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#fff4cf" stop-opacity="0.95" />
-                <stop offset="45%" stop-color="#e2ba64" stop-opacity="0.45" />
-                <stop offset="100%" stop-color="#e2ba64" stop-opacity="0" />
-              </radialGradient>
-            </defs>
+        <h1 class="intro-wordmark">Strixhaven</h1>
 
-            <!-- Subtle dashed outer calibration hairline -->
-            <circle
-              class="ring-outer-ticks"
-              cx="140"
-              cy="140"
-              r="118"
-              stroke="rgba(226, 186, 100, 0.24)"
-              stroke-width="0.9"
-              stroke-dasharray="2 7"
-            />
-
-            <!-- Track & Real-Time GLB Download Progress Arc -->
-            <circle
-              cx="140"
-              cy="140"
-              r="107"
-              stroke="rgba(226, 186, 100, 0.14)"
-              stroke-width="1.35"
-            />
-            <circle
-              id="intro-progress-ring"
-              class="ring-progress"
-              cx="140"
-              cy="140"
-              r="107"
-              stroke="url(#brassProgressGrad)"
-              stroke-width="1.85"
-              stroke-linecap="round"
-              stroke-dasharray="672.3"
-              stroke-dashoffset="672.3"
-              transform="rotate(-90 140 140)"
-            />
-
-            <!-- Counter-Rotating Five-College Orbital Ring -->
-            <g class="ring-colleges">
-              <circle
-                cx="140"
-                cy="140"
-                r="76"
-                stroke="rgba(88, 199, 186, 0.24)"
-                stroke-width="0.85"
-                stroke-dasharray="14 8 3 8"
-              />
-              <!-- 5 College Gems spaced evenly at 72° around the Star-Arch orbit -->
-              <circle cx="140" cy="64" r="3.1" fill="#f2ece0" />
-              <circle cx="212.3" cy="116.5" r="3.1" fill="#58d0c4" />
-              <circle cx="184.7" cy="201.5" r="3.1" fill="#64cb88" />
-              <circle cx="95.3" cy="201.5" r="3.1" fill="#ef7b4a" />
-              <circle cx="67.7" cy="116.5" r="3.1" fill="#e5a956" />
-            </g>
-
-            <!-- Luminous Central Star-Arch Sigil -->
-            <g class="sigil-core">
-              <circle cx="140" cy="140" r="24" fill="url(#corePulseGrad)" />
-              <path
-                d="M140 121 L143.4 136.6 L159 140 L143.4 143.4 L140 159 L136.6 143.4 L121 140 L136.6 136.6 Z"
-                fill="#f6e0a5"
-                stroke="#fff4d6"
-                stroke-width="0.55"
-              />
-              <circle cx="140" cy="140" r="3.2" fill="#fff9e8" />
-            </g>
-          </svg>
-        </div>
-
-        <!-- Ornamental Chiseled Wordmark (No Generic 4-Character Block!) -->
-        <div class="intro-typographic">
-          <span class="intro-seal">ARCAVIOS · BIBLIOPLEX</span>
-          <h1 class="intro-wordmark" aria-label="Strixhaven 斯翠海文">STRIXHAVEN</h1>
-          <div class="intro-rule" aria-hidden="true">
-            <span class="intro-rule-line"></span>
-            <span class="intro-rule-diamond"></span>
-            <span class="intro-rule-line"></span>
-          </div>
-          <p class="intro-status">
-            <span id="intro-phase" class="intro-phase">校准星拱仪</span>
-            <span class="intro-dot" aria-hidden="true">·</span>
-            <span id="intro-pct" class="intro-pct">00%</span>
-          </p>
+        <div class="intro-progress-track" aria-hidden="true">
+          <div id="intro-progress-bar" class="intro-progress-bar"></div>
         </div>
       </div>
     </div>
@@ -145,7 +58,7 @@
     <header class="hud-top">
       <div class="hud-actions">
         <button id="btn-mood" class="icon-btn" data-mood="dusk" aria-label="切换光线：暮金" title="切换光线（暮金 / 晨曦 / 星夜）">
-          <svg class="icon-svg icon-dusk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="icon-svg icon-dusk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 4v2.5" />
             <path d="M5.6 8.6l1.8 1.8" />
             <path d="M18.4 8.6l-1.8 1.8" />
@@ -153,28 +66,28 @@
             <path d="M3.5 16h17" />
             <path d="M6.5 19.5h11" />
           </svg>
-          <svg class="icon-svg icon-dawn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="icon-svg icon-dawn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4.2" />
             <path d="M12 2.8v2.2M12 19v2.2M4.8 4.8l1.6 1.6M17.6 17.6l1.6 1.6M2.8 12H5M19 12h2.2M4.8 19.2l1.6-1.6M17.6 6.4l1.6-1.6" />
           </svg>
-          <svg class="icon-svg icon-starlight" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="icon-svg icon-starlight" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M20.2 14.5A8.2 8.2 0 0 1 9.5 3.8a8.5 8.5 0 1 0 10.7 10.7Z" />
             <path d="M16.5 5.2v2.2M15.4 6.3h2.2" />
           </svg>
         </button>
 
         <button id="btn-tour" class="icon-btn" aria-pressed="false" aria-label="自动漫游" title="自动漫游">
-          <svg class="icon-svg icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="icon-svg icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="8.5 6.2 18.2 12 8.5 17.8 8.5 6.2" />
           </svg>
-          <svg class="icon-svg icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="icon-svg icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="9" y1="6.5" x2="9" y2="17.5" />
             <line x1="15" y1="6.5" x2="15" y2="17.5" />
           </svg>
         </button>
 
         <button id="btn-zen" class="icon-btn" aria-pressed="false" aria-label="纯净模式" title="纯净模式（H）">
-          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 12s3.6-6 9-6 9 6 9 6-3.6 6-9 6-9-6-9-6Z" />
             <circle cx="12" cy="12" r="2.6" />
           </svg>
@@ -182,10 +95,10 @@
       </div>
     </header>
 
-    <!-- Floating Sightseeing Story Card (Right) -->
+    <!-- Quiet Floating Story Card (Right) -->
     <aside id="story-card" class="story-card is-hidden" aria-live="polite">
       <button id="btn-close-card" class="card-close" aria-label="收起介绍">×</button>
-      <p id="card-en" class="card-en">THE BIBLIOPLEX</p>
+      <p id="card-en" class="card-en">The Biblioplex</p>
       <h2 id="card-title" class="card-title">大图书馆与晨曦之弓</h2>
       <p id="card-desc" class="card-desc"></p>
       <p id="card-note" class="card-note"></p>
@@ -204,14 +117,13 @@
     <!-- Silent Drag-and-Drop Overlay for Local GLB -->
     <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
       <div class="drop-box">
-        <span class="drop-icon">✦</span>
         <p>松开预览 <code>.glb</code></p>
       </div>
     </div>
 
     <!-- Minimal Floating Exit-Zen Icon (only visible in Pure Sightseeing Mode) -->
     <button id="btn-exit-zen" class="icon-btn exit-zen-btn" aria-label="恢复界面" title="恢复界面（H）">
-      <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 3l18 18" />
         <path d="M10.6 10.6a2.6 2.6 0 0 0 3.7 3.7" />
         <path d="M9.4 5.5A9.7 9.7 0 0 1 12 5c5.4 0 9 7 9 7a16.4 16.4 0 0 1-3.2 4.1" />
@@ -219,6 +131,6 @@
       </svg>
     </button>
 
-    <script type="module" src="./js/main.js?v=dark39"></script>
+    <script type="module" src="./js/main.js?v=dark40"></script>
   </body>
 </html>

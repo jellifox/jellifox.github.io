@@ -16,9 +16,7 @@ import { buildProceduralCampus } from './proceduralCampus.js';
 const canvasWrap = document.getElementById('canvas-wrap');
 const markersLayer = document.getElementById('markers-layer');
 const introVeil = document.getElementById('intro-veil');
-const introProgressRing = document.getElementById('intro-progress-ring');
-const introPhase = document.getElementById('intro-phase');
-const introPct = document.getElementById('intro-pct');
+const introProgressBar = document.getElementById('intro-progress-bar');
 const campusStrip = document.getElementById('campus-strip');
 const landmarkStrip = document.getElementById('landmark-strip');
 const storyCard = document.getElementById('story-card');
@@ -933,14 +931,13 @@ function mountWorld(object, sourceLabel) {
 }
 
 // ---------------------------------------------------------------------------
-// GLB Loader (with Draco support & Live Star-Arch Astrolabe Progress)
+// GLB Loader (with Draco support & Minimalist 1px Hairline Progress)
 // ---------------------------------------------------------------------------
 const gltfLoader = new GLTFLoader();
 const dracoLoader = new DRACOLoader();
 dracoLoader.setDecoderPath('https://unpkg.com/three@0.170.0/examples/jsm/libs/draco/gltf/');
 gltfLoader.setDRACOLoader(dracoLoader);
 
-const RING_CIRCUMFERENCE = 2 * Math.PI * 107; // 672.30
 let loadTargetPct = 0.08;
 let loadShownPct = 0.0;
 let loadReady = false;
@@ -948,46 +945,30 @@ let introDismissed = false;
 const introStartMs = performance.now();
 const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function renderIntroProgress(pct) {
-  const clamped = Math.max(0, Math.min(1, pct));
-  if (introProgressRing) {
-    introProgressRing.style.strokeDashoffset = (RING_CIRCUMFERENCE * (1 - clamped)).toFixed(2);
-  }
-  const intPct = Math.round(clamped * 100);
-  if (introPct) {
-    introPct.textContent = `${String(intPct).padStart(2, '0')}%`;
-  }
-  if (introPhase) {
-    if (intPct < 32) introPhase.textContent = '校准星拱仪';
-    else if (intPct < 72) introPhase.textContent = '绘制六大校区';
-    else if (intPct < 98) introPhase.textContent = '点亮暮金灯火';
-    else introPhase.textContent = '踏入书院';
-  }
-}
-
 function tickIntroLoader() {
   if (introDismissed) return;
   const elapsed = performance.now() - introStartMs;
   if (!loadReady) {
-    // Gentle organic crawl when Content-Length is unavailable on CDN
-    loadTargetPct = Math.max(loadTargetPct, Math.min(0.86, 0.14 + (elapsed / 4200) * 0.72));
+    loadTargetPct = Math.max(loadTargetPct, Math.min(0.86, 0.12 + (elapsed / 4000) * 0.74));
   } else {
     loadTargetPct = 1.0;
   }
-  const ease = loadReady ? 0.18 : 0.09;
+  const ease = loadReady ? 0.2 : 0.1;
   loadShownPct += (loadTargetPct - loadShownPct) * ease;
   if (loadReady && 1.0 - loadShownPct < 0.008) {
     loadShownPct = 1.0;
   }
-  renderIntroProgress(loadShownPct);
+  if (introProgressBar) {
+    introProgressBar.style.transform = `scaleX(${Math.max(0, Math.min(1, loadShownPct)).toFixed(4)})`;
+  }
 
-  const minHoldMs = prefersReducedMotion ? 120 : 680;
+  const minHoldMs = prefersReducedMotion ? 80 : 520;
   if (loadReady && loadShownPct >= 0.995 && elapsed >= minHoldMs) {
     introDismissed = true;
     window.setTimeout(() => {
       introVeil.classList.add('is-done');
       document.body.classList.remove('is-loading');
-    }, prefersReducedMotion ? 40 : 220);
+    }, prefersReducedMotion ? 30 : 140);
     return;
   }
   requestAnimationFrame(tickIntroLoader);
