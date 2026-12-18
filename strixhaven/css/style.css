@@ -1,23 +1,30 @@
 :root {
   /* Default: Mystical Archive Dark-Academia Smoked Obsidian + Antique Brass Gold */
-  --ink: #eee5d3;
-  --ink-soft: #b8ad98;
-  --glass: rgba(18, 22, 33, 0.72);
-  --glass-strong: rgba(20, 24, 36, 0.88);
-  --glass-border: rgba(214, 174, 88, 0.28);
-  --accent: #e0b862;
-  --accent-soft: rgba(224, 184, 98, 0.16);
-  --shadow-soft: 0 18px 46px rgba(6, 9, 18, 0.44);
-  --font-display: 'Cormorant Garamond', 'Noto Serif SC', Georgia, serif;
+  --ink: #f1e7d2;
+  --ink-soft: #b5aa94;
+  --glass: rgba(16, 20, 32, 0.72);
+  --glass-strong: rgba(18, 22, 35, 0.88);
+  --glass-border: rgba(224, 184, 98, 0.26);
+  --glass-rim: rgba(255, 244, 214, 0.16);
+  --accent: #e2ba64;
+  --accent-soft: rgba(226, 186, 100, 0.16);
+  --verdigris: #52c2b5;
+  --shadow-soft: 0 18px 46px rgba(6, 9, 18, 0.46);
+  --spring-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-ornamental: 'Cinzel Decorative', 'Cormorant Garamond', Georgia, serif;
+  --font-display: 'Cormorant Garamond', 'ZCOOL XiaoWei', 'Noto Serif SC', Georgia, serif;
+  --font-cn-title: 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', Georgia, serif;
+  --font-cn-body: 'Noto Serif SC', 'Songti SC', 'PingFang SC', serif;
   --font-ui: 'PingFang SC', 'Hiragino Sans GB', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 body[data-mood='dawn'] {
-  --ink: #242126;
-  --ink-soft: #59535c;
-  --glass: rgba(244, 237, 223, 0.78);
-  --glass-strong: rgba(248, 242, 230, 0.92);
-  --glass-border: rgba(154, 118, 52, 0.32);
+  --ink: #242026;
+  --ink-soft: #5c545e;
+  --glass: rgba(246, 239, 226, 0.80);
+  --glass-strong: rgba(250, 244, 233, 0.93);
+  --glass-border: rgba(154, 118, 52, 0.30);
+  --glass-rim: rgba(255, 255, 255, 0.72);
   --accent: #a67626;
   --accent-soft: rgba(166, 118, 38, 0.14);
   --shadow-soft: 0 14px 36px rgba(32, 28, 38, 0.14);
@@ -26,12 +33,13 @@ body[data-mood='dawn'] {
 body[data-mood='starlight'] {
   --ink: #eef2fa;
   --ink-soft: #aebbd4;
-  --glass: rgba(12, 18, 32, 0.76);
-  --glass-strong: rgba(14, 21, 38, 0.90);
-  --glass-border: rgba(214, 174, 88, 0.26);
+  --glass: rgba(11, 17, 30, 0.76);
+  --glass-strong: rgba(13, 20, 36, 0.91);
+  --glass-border: rgba(224, 184, 98, 0.25);
+  --glass-rim: rgba(210, 226, 255, 0.14);
   --accent: #f2c76e;
   --accent-soft: rgba(242, 199, 110, 0.18);
-  --shadow-soft: 0 20px 50px rgba(3, 6, 14, 0.56);
+  --shadow-soft: 0 20px 50px rgba(3, 6, 14, 0.58);
 }
 
 * {
@@ -49,10 +57,15 @@ body {
   touch-action: none;
   font-family: var(--font-ui);
   color: var(--ink);
-  background: #171f33;
+  background: #0d111c;
   user-select: none;
   -webkit-user-select: none;
   -webkit-font-smoothing: antialiased;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 #canvas-wrap {
@@ -74,15 +87,44 @@ body {
   cursor: grabbing;
 }
 
-/* ---------- Intro Veil (Mystical Archive Twilight Curtain) ---------- */
+/* =========================================================================
+   BESPOKE CELESTIAL STAR-ARCH ASTROLABE INTRO & LOADING VEIL
+   ========================================================================= */
 .intro-veil {
   position: fixed;
   inset: 0;
   z-index: 30;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 50% 42%, #2c3148 0%, #161b29 68%, #0e121c 100%);
-  transition: opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1), visibility 1.1s;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 44%, #171e31 0%, #0e1320 56%, #0a0d16 100%);
+  transition:
+    opacity 0.95s var(--spring-out),
+    visibility 0.95s var(--spring-out),
+    filter 0.95s var(--spring-out);
+}
+
+.intro-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(226, 186, 100, 0.12) 0%, rgba(82, 194, 181, 0.04) 36%, transparent 64%),
+    radial-gradient(circle at 50% 100%, rgba(82, 194, 181, 0.06) 0%, transparent 45%);
+  animation: ambientBreathe 6.5s ease-in-out infinite;
+}
+
+.intro-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: #f2e7d0;
+  transform: translateY(-6px);
+  transition:
+    transform 0.92s var(--spring-out),
+    opacity 0.72s var(--spring-out);
 }
 
 .intro-veil.is-done {
@@ -91,41 +133,231 @@ body {
   pointer-events: none;
 }
 
-.intro-inner {
-  text-align: center;
-  color: #efe5d2;
+.intro-veil.is-done .intro-inner {
+  transform: translateY(-10px) scale(1.07);
+  opacity: 0;
 }
 
-.intro-eyebrow {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 0.84rem;
-  letter-spacing: 0.34em;
-  color: #d8b25c;
-  margin-bottom: 12px;
+/* Astrolabe Medallion Stage */
+.astrolabe-stage {
+  position: relative;
+  width: clamp(206px, 34vw, 276px);
+  height: clamp(206px, 34vw, 276px);
+  margin-bottom: 18px;
+  display: grid;
+  place-items: center;
 }
 
-.intro-title {
+.astrolabe-art {
+  position: absolute;
+  inset: -14%;
+  width: 128%;
+  height: 128%;
+  object-fit: contain;
+  mix-blend-mode: lighten;
+  opacity: 0.92;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 44%, rgba(0, 0, 0, 0.72) 60%, transparent 74%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 44%, rgba(0, 0, 0, 0.72) 60%, transparent 74%);
+  animation: astrolabeDrift 52s linear infinite;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.astrolabe-svg {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 16px rgba(226, 186, 100, 0.22));
+}
+
+.ring-outer-ticks {
+  transform-origin: 140px 140px;
+  animation: astrolabeDrift 68s linear infinite;
+}
+
+.ring-colleges {
+  transform-origin: 140px 140px;
+  animation: astrolabeCounter 28s linear infinite;
+}
+
+.ring-progress {
+  transition: stroke-dashoffset 0.14s linear;
+  filter: drop-shadow(0 0 6px rgba(226, 186, 100, 0.55));
+}
+
+.sigil-core {
+  transform-origin: 140px 140px;
+  animation: sigilPulse 3.4s ease-in-out infinite;
+}
+
+/* Ornamental Chiseled Typography (No Plain 4-Character Block!) */
+.intro-typographic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.intro-seal {
   font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.42em;
+  padding-left: 0.42em;
+  color: rgba(226, 186, 100, 0.82);
+  text-transform: uppercase;
+}
+
+.intro-wordmark {
+  font-family: var(--font-ornamental);
   font-weight: 400;
-  font-size: clamp(2.5rem, 5vw, 4rem);
+  font-size: clamp(1.65rem, 3.8vw, 2.65rem);
+  line-height: 1.08;
   letter-spacing: 0.24em;
-  margin-bottom: 10px;
+  padding-left: 0.24em;
+  background: linear-gradient(
+    110deg,
+    #d6ab56 0%,
+    #f9ebca 28%,
+    #e2ba64 52%,
+    #fff4d8 74%,
+    #cfa04a 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 20px rgba(226, 186, 100, 0.22));
+  animation: giltShimmer 6.2s ease-in-out infinite;
 }
 
-.intro-sub {
-  font-size: 0.92rem;
+.intro-rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(210px, 56vw);
+  margin: 4px 0 2px;
+}
+
+.intro-rule-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(226, 186, 100, 0.55), transparent);
+}
+
+.intro-rule-diamond {
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  background: var(--verdigris);
+  box-shadow: 0 0 8px rgba(82, 194, 181, 0.65);
+}
+
+.intro-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-cn-title);
+  font-size: 12.5px;
   letter-spacing: 0.22em;
-  color: #b4a995;
+  color: rgba(232, 221, 200, 0.78);
 }
 
-/* ---------- 3D Floating Markers ---------- */
+.intro-dot {
+  color: rgba(226, 186, 100, 0.62);
+  letter-spacing: 0;
+}
+
+.intro-pct {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+  color: #e9c779;
+  min-width: 34px;
+  text-align: left;
+}
+
+@keyframes astrolabeDrift {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes astrolabeCounter {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes sigilPulse {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.86;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes giltShimmer {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes ambientBreathe {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Staggered HUD Entrance After Intro Veil Lifts */
+body.is-loading .hud-top {
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
+}
+
+body.is-loading .hud-bottom {
+  opacity: 0;
+  transform: translateY(14px);
+  pointer-events: none;
+}
+
+body.is-loading #markers-layer {
+  opacity: 0;
+}
+
+/* =========================================================================
+   3D FLOATING LANDMARK MARKERS
+   ========================================================================= */
 #markers-layer {
   position: fixed;
   inset: 0;
   z-index: 5;
   pointer-events: none;
   overflow: hidden;
+  transition: opacity 0.65s var(--spring-out) 0.18s;
 }
 
 .poi-pin {
@@ -141,23 +373,25 @@ body {
   border: 1px solid var(--glass-border);
   border-radius: 999px;
   background: var(--glass);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px) saturate(1.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: 11.5px;
   letter-spacing: 0.04em;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(8, 10, 18, 0.34);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 6px 20px rgba(8, 10, 18, 0.34);
   transition:
-    opacity 0.35s ease,
-    background 0.25s ease,
-    border-color 0.25s ease,
-    transform 0.25s ease;
+    opacity 0.32s ease,
+    background 0.22s ease,
+    border-color 0.22s ease,
+    transform 0.22s var(--spring-out);
 }
 
 .poi-pin.is-college {
-  border-color: rgba(224, 184, 98, 0.45);
+  border-color: rgba(226, 186, 100, 0.44);
 }
 
 .poi-pin:hover,
@@ -166,9 +400,14 @@ body {
   border-color: var(--accent);
 }
 
+.poi-pin:active {
+  transform: translate(-50%, -50%) scale(0.95);
+  transition-duration: 90ms;
+}
+
 .poi-diamond {
-  width: 8px;
-  height: 8px;
+  width: 7.5px;
+  height: 7.5px;
   border-radius: 1.5px;
   transform: rotate(45deg);
   background: var(--accent);
@@ -186,7 +425,9 @@ body {
   pointer-events: none;
 }
 
-/* ---------- Minimal Top-Right Icon Controls ---------- */
+/* =========================================================================
+   MINIMAL TOP-RIGHT FLOATING ICON CONTROLS
+   ========================================================================= */
 .hud-top {
   position: fixed;
   top: 16px;
@@ -196,6 +437,9 @@ body {
   align-items: center;
   justify-content: flex-end;
   pointer-events: none;
+  transition:
+    opacity 0.6s var(--spring-out) 0.16s,
+    transform 0.6s var(--spring-out) 0.16s;
 }
 
 .hud-actions {
@@ -212,19 +456,21 @@ body {
   border-radius: 50%;
   border: 1px solid var(--glass-border);
   background: var(--glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
   color: var(--ink);
   display: inline-grid;
   place-items: center;
   cursor: pointer;
-  box-shadow: var(--shadow-soft);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    var(--shadow-soft);
   touch-action: manipulation;
   transition:
     background 0.22s ease,
     border-color 0.22s ease,
     color 0.22s ease,
-    transform 0.18s ease;
+    transform 0.22s var(--spring-out);
 }
 
 .icon-btn:hover {
@@ -234,10 +480,19 @@ body {
   transform: translateY(-1px);
 }
 
+.icon-btn:active {
+  transform: scale(0.92);
+  transition-duration: 85ms;
+}
+
 .icon-btn[aria-pressed='true'] {
   background: var(--glass-strong);
   border-color: var(--accent);
   color: var(--accent);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 0 16px rgba(226, 186, 100, 0.2),
+    var(--shadow-soft);
 }
 
 .icon-svg {
@@ -278,31 +533,62 @@ body {
   display: block;
 }
 
-/* ---------- Right Floating Story Card ---------- */
+/* =========================================================================
+   FLOATING SIGHTSEEING STORY CARD (ARTISAN DARK-ACADEMIA EDITORIAL)
+   ========================================================================= */
 .story-card {
   position: fixed;
   right: 24px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 14;
-  width: min(332px, calc(100vw - 44px));
+  width: min(336px, calc(100vw - 44px));
   padding: 26px 24px 20px;
   border-radius: 18px;
   border: 1px solid var(--glass-border);
   background: var(--glass-strong);
-  backdrop-filter: blur(22px) saturate(1.2);
-  -webkit-backdrop-filter: blur(22px) saturate(1.2);
-  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(24px) saturate(1.32);
+  -webkit-backdrop-filter: blur(24px) saturate(1.32);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    var(--shadow-soft);
   transition:
-    opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0.4s;
+    opacity 0.38s var(--spring-out),
+    transform 0.42s var(--spring-out),
+    visibility 0.38s;
+}
+
+/* Subtle Antique Brass Corner Hairlines */
+.story-card::before,
+.story-card::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  opacity: 0.62;
+}
+
+.story-card::before {
+  top: 9px;
+  left: 9px;
+  border-top: 1px solid var(--accent);
+  border-left: 1px solid var(--accent);
+  border-top-left-radius: 4px;
+}
+
+.story-card::after {
+  bottom: 9px;
+  right: 9px;
+  border-bottom: 1px solid var(--accent);
+  border-right: 1px solid var(--accent);
+  border-bottom-right-radius: 4px;
 }
 
 .story-card.is-hidden {
   opacity: 0;
   visibility: hidden;
-  transform: translate(18px, -50%);
+  transform: translate(18px, -50%) scale(0.98);
   pointer-events: none;
 }
 
@@ -319,7 +605,7 @@ body {
   font-size: 19px;
   line-height: 1;
   cursor: pointer;
-  transition: background 0.2s, color 0.2s;
+  transition: background 0.2s, color 0.2s, transform 0.14s ease;
 }
 
 .card-close:hover {
@@ -327,32 +613,39 @@ body {
   color: var(--ink);
 }
 
+.card-close:active {
+  transform: scale(0.9);
+}
+
 .card-en {
   font-family: var(--font-display);
-  font-size: 11px;
-  letter-spacing: 0.22em;
+  font-style: italic;
+  font-size: 11.5px;
+  letter-spacing: 0.24em;
   color: var(--accent);
   margin-bottom: 6px;
 }
 
 .card-title {
-  font-family: var(--font-display);
-  font-size: 23px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-family: var(--font-cn-title);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.24;
+  letter-spacing: 0.06em;
   margin-bottom: 12px;
 }
 
 .card-desc {
+  font-family: var(--font-cn-body);
   font-size: 13.5px;
-  line-height: 1.78;
+  line-height: 1.82;
   color: var(--ink);
   margin-bottom: 12px;
 }
 
 .card-note {
   font-size: 12px;
-  line-height: 1.62;
+  line-height: 1.66;
   color: var(--ink-soft);
   padding-top: 10px;
   border-top: 1px solid var(--glass-border);
@@ -374,8 +667,9 @@ body {
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: 12px;
+  letter-spacing: 0.03em;
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
+  transition: background 0.2s, border-color 0.2s, transform 0.14s ease;
 }
 
 .card-nav-btn:hover {
@@ -383,7 +677,13 @@ body {
   border-color: var(--accent);
 }
 
-/* ---------- Bottom Two-Level Peer Campus -> Landmark Strip ---------- */
+.card-nav-btn:active {
+  transform: scale(0.96);
+}
+
+/* =========================================================================
+   BOTTOM TWO-LEVEL CAMPUS -> LANDMARK NAVIGATOR DOCK
+   ========================================================================= */
 .hud-bottom {
   position: fixed;
   left: 0;
@@ -396,6 +696,9 @@ body {
   gap: 7px;
   padding: 0 16px;
   pointer-events: none;
+  transition:
+    opacity 0.65s var(--spring-out) 0.22s,
+    transform 0.65s var(--spring-out) 0.22s;
 }
 
 .campus-strip,
@@ -410,11 +713,13 @@ body {
   border-radius: 999px;
   border: 1px solid var(--glass-border);
   background: var(--glass);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    var(--shadow-soft);
   max-width: min(1080px, calc(100vw - 24px));
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transition: opacity 0.26s var(--spring-out), transform 0.26s var(--spring-out);
 }
 
 .landmark-strip {
@@ -444,7 +749,7 @@ body {
   place-items: center;
   color: var(--crest-col, var(--accent));
   opacity: 0.88;
-  transition: transform 0.2s ease, opacity 0.2s ease, filter 0.2s ease;
+  transition: transform 0.22s var(--spring-out), opacity 0.2s ease, filter 0.2s ease;
 }
 
 .campus-crest {
@@ -461,12 +766,8 @@ body {
 .stop-btn:hover .crest-wrap,
 .stop-btn.is-active .crest-wrap {
   opacity: 1;
-  transform: scale(1.08);
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--crest-col, var(--accent)) 55%, transparent));
-}
-
-body[data-mood='dawn'] .campus-btn {
-  --crest-shadow: none;
+  transform: scale(1.1);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--crest-col, var(--accent)) 60%, transparent));
 }
 
 body[data-mood='dawn'] .crest-wrap {
@@ -497,13 +798,17 @@ body[data-mood='dawn'] .crest-wrap {
   color: var(--ink-soft);
   font-family: var(--font-ui);
   font-size: 12px;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
   padding: 5px 10px;
   border-radius: 999px;
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
-  transition: all 0.22s ease;
+  transition:
+    color 0.2s ease,
+    background 0.22s ease,
+    box-shadow 0.22s ease,
+    transform 0.16s var(--spring-out);
 }
 
 .stop-btn:hover {
@@ -511,28 +816,21 @@ body[data-mood='dawn'] .crest-wrap {
   background: var(--accent-soft);
 }
 
+.stop-btn:active {
+  transform: scale(0.95);
+  transition-duration: 85ms;
+}
+
 .stop-btn.is-active {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px rgba(224, 184, 98, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(226, 186, 100, 0.44);
 }
 
 .landmark-btn {
   font-size: 11.5px;
   padding: 5px 11px;
-}
-
-.hint-line {
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: var(--ink-soft);
-  opacity: 0.88;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.58);
-}
-
-body[data-mood='dawn'] .hint-line {
-  text-shadow: 0 1px 6px rgba(255, 250, 240, 0.7);
 }
 
 /* ---------- Drag & Drop Overlay ---------- */
@@ -542,8 +840,8 @@ body[data-mood='dawn'] .hint-line {
   z-index: 40;
   display: grid;
   place-items: center;
-  background: rgba(16, 20, 32, 0.76);
-  backdrop-filter: blur(12px);
+  background: rgba(13, 17, 28, 0.78);
+  backdrop-filter: blur(14px);
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.25s ease, visibility 0.25s ease;
@@ -572,7 +870,18 @@ body[data-mood='dawn'] .hint-line {
   margin-bottom: 10px;
 }
 
+/* ---------- Responsive Mobile Tuning ---------- */
 @media (max-width: 780px) {
+  .astrolabe-stage {
+    width: 196px;
+    height: 196px;
+    margin-bottom: 14px;
+  }
+  .intro-wordmark {
+    font-size: 1.58rem;
+    letter-spacing: 0.2em;
+    padding-left: 0.2em;
+  }
   .hud-top {
     top: 12px;
     right: 12px;
@@ -630,11 +939,32 @@ body[data-mood='dawn'] .hint-line {
   }
 }
 
+/* ---------- Accessibility: Reduced Motion & Reduced Transparency ---------- */
 @media (prefers-reduced-motion: reduce) {
+  .astrolabe-art,
+  .ring-outer-ticks,
+  .ring-colleges,
+  .sigil-core,
+  .intro-wordmark,
+  .intro-ambient {
+    animation: none !important;
+  }
   *,
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .icon-btn,
+  .story-card,
+  .campus-strip,
+  .landmark-strip,
+  .poi-pin {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--glass-strong);
   }
 }
 
@@ -668,7 +998,7 @@ body.is-zen #markers-layer {
 }
 
 body.is-zen .exit-zen-btn {
-  opacity: 0.85;
+  opacity: 0.88;
   visibility: visible;
   pointer-events: auto;
 }

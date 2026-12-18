@@ -3,14 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>斯翠海文 · Strixhaven</title>
+    <title>STRIXHAVEN · 斯翠海文</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" as="image" href="./assets/intro_astrolabe.jpg" />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Noto+Serif+SC:wght@400;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Noto+Serif+SC:wght@400;500;600&family=ZCOOL+XiaoWei&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/style.css?v=dark26" />
+    <link rel="stylesheet" href="./css/style.css?v=dark39" />
     <script type="importmap">
       {
         "imports": {
@@ -20,17 +21,123 @@
       }
     </script>
   </head>
-  <body data-mood="dusk">
+  <body data-mood="dusk" class="is-loading">
     <!-- Full-bleed WebGL Canvas -->
     <div id="canvas-wrap" aria-label="斯翠海文三维游览视图"></div>
 
     <!-- Subtle 3D-projected campus / landmark markers -->
     <div id="markers-layer" aria-hidden="true"></div>
 
-    <!-- Minimal Intro Mist Veil -->
-    <div id="intro-veil" class="intro-veil">
+    <!-- Bespoke Celestial Star-Arch Astrolabe Intro & Loading Veil -->
+    <div id="intro-veil" class="intro-veil" role="status" aria-live="polite">
+      <div class="intro-ambient" aria-hidden="true"></div>
       <div class="intro-inner">
-        <h1 class="intro-title">斯翠海文</h1>
+        <div class="astrolabe-stage" aria-hidden="true">
+          <!-- Gemini Multimodal Antique Brass & Verdigris Astrolabe Engraving -->
+          <img
+            class="astrolabe-art"
+            src="./assets/intro_astrolabe.jpg"
+            alt=""
+            width="768"
+            height="768"
+            decoding="async"
+          />
+
+          <!-- Precision Live Mechanical SVG Overlay & Real GLB Progress Arc -->
+          <svg class="astrolabe-svg" viewBox="0 0 280 280" fill="none">
+            <defs>
+              <linearGradient id="brassProgressGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f6dda0" />
+                <stop offset="52%" stop-color="#e0b55c" />
+                <stop offset="100%" stop-color="#58c7ba" />
+              </linearGradient>
+              <radialGradient id="corePulseGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#fff4cf" stop-opacity="0.95" />
+                <stop offset="45%" stop-color="#e2ba64" stop-opacity="0.45" />
+                <stop offset="100%" stop-color="#e2ba64" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+
+            <!-- Subtle dashed outer calibration hairline -->
+            <circle
+              class="ring-outer-ticks"
+              cx="140"
+              cy="140"
+              r="118"
+              stroke="rgba(226, 186, 100, 0.24)"
+              stroke-width="0.9"
+              stroke-dasharray="2 7"
+            />
+
+            <!-- Track & Real-Time GLB Download Progress Arc -->
+            <circle
+              cx="140"
+              cy="140"
+              r="107"
+              stroke="rgba(226, 186, 100, 0.14)"
+              stroke-width="1.35"
+            />
+            <circle
+              id="intro-progress-ring"
+              class="ring-progress"
+              cx="140"
+              cy="140"
+              r="107"
+              stroke="url(#brassProgressGrad)"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-dasharray="672.3"
+              stroke-dashoffset="672.3"
+              transform="rotate(-90 140 140)"
+            />
+
+            <!-- Counter-Rotating Five-College Orbital Ring -->
+            <g class="ring-colleges">
+              <circle
+                cx="140"
+                cy="140"
+                r="76"
+                stroke="rgba(88, 199, 186, 0.24)"
+                stroke-width="0.85"
+                stroke-dasharray="14 8 3 8"
+              />
+              <!-- 5 College Gems spaced evenly at 72° around the Star-Arch orbit -->
+              <circle cx="140" cy="64" r="3.1" fill="#f2ece0" />
+              <circle cx="212.3" cy="116.5" r="3.1" fill="#58d0c4" />
+              <circle cx="184.7" cy="201.5" r="3.1" fill="#64cb88" />
+              <circle cx="95.3" cy="201.5" r="3.1" fill="#ef7b4a" />
+              <circle cx="67.7" cy="116.5" r="3.1" fill="#e5a956" />
+            </g>
+
+            <!-- Luminous Central Star-Arch Sigil -->
+            <g class="sigil-core">
+              <circle cx="140" cy="140" r="24" fill="url(#corePulseGrad)" />
+              <path
+                d="M140 121 L143.4 136.6 L159 140 L143.4 143.4 L140 159 L136.6 143.4 L121 140 L136.6 136.6 Z"
+                fill="#f6e0a5"
+                stroke="#fff4d6"
+                stroke-width="0.55"
+              />
+              <circle cx="140" cy="140" r="3.2" fill="#fff9e8" />
+            </g>
+          </svg>
+        </div>
+
+        <!-- Ornamental Chiseled Wordmark (No Generic 4-Character Block!) -->
+        <div class="intro-typographic">
+          <span class="intro-seal">ARCAVIOS · BIBLIOPLEX</span>
+          <h1 class="intro-wordmark" aria-label="Strixhaven 斯翠海文">STRIXHAVEN</h1>
+          <div class="intro-rule" aria-hidden="true">
+            <span class="intro-rule-line"></span>
+            <span class="intro-rule-diamond"></span>
+            <span class="intro-rule-line"></span>
+          </div>
+          <p class="intro-status">
+            <span id="intro-phase" class="intro-phase">校准星拱仪</span>
+            <span class="intro-dot" aria-hidden="true">·</span>
+            <span id="intro-pct" class="intro-pct">00%</span>
+          </p>
+        </div>
       </div>
     </div>
 
@@ -112,6 +219,6 @@
       </svg>
     </button>
 
-    <script type="module" src="./js/main.js?v=dark38"></script>
+    <script type="module" src="./js/main.js?v=dark39"></script>
   </body>
 </html>
