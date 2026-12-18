@@ -416,8 +416,10 @@ def build_storybook_park_details(col, api, road_clearance_pts):
     _cyl(bm_glow,   0.18, 0.16, 0.34, 6, (mx, my + 0.1, mz + 3.92))
     for k in range(5):
         fa = math.radians(k * 72 + 18)
-        fx, fy = mx + math.cos(fa) * 6.2, my + math.sin(fa) * 6.2
-        _add_flower_cluster(bm_topiary, bm_amber if k % 2 == 0 else bm_crimson, fx, fy, sample_z(fx, fy), 0.76, fa)
+        if math.sin(fa) > 0.75:
+            continue  # Keep north opening wide clear of East Market Promenade!
+        fx, fy = mx + math.cos(fa) * 5.85, my + math.sin(fa) * 5.85
+        _add_flower_cluster(bm_topiary, bm_amber if k % 2 == 0 else bm_crimson, fx, fy, sample_z(fx, fy), 0.72, fa)
 
     # =========================================================================
     # 3. CENTRAL CROSSROADS (0, -88) — FIVE-COLLEGE PORTAL ARCHES & STAR MILESTONES
@@ -434,7 +436,7 @@ def build_storybook_park_details(col, api, road_clearance_pts):
         (-4.9, -83.8, 0.35),   # Central Crossroads
         (-4.4,  54.5, 0.80),   # North Viaduct Entry
         (-50.5, -4.0, 1.40),   # West Bridge Tavern Landing
-        ( 46.5, -56.5, -0.40), # East Market Junction
+        ( 48.0, -67.2, -0.40), # East Market / Student Union Junction (clear of road!)
         (-74.5,  64.5, 2.20),  # Lorehold Arrival Roundabout
         (-86.5, -75.5, -1.10), # Prismari Opus Walk Gateway
     ]:

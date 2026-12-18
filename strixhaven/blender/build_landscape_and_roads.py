@@ -258,32 +258,39 @@ def build_roads_and_terraces(col, api):
     cypress_alley_pts = []
 
     # --- A. CENTRAL CAMPUS GRAND AVENUES & STAIRCASES ---
-    # 1. South Grand Avenue: Archway Commons (0, -76) -> Crossroads (0, -88) -> Monumental Stairs up to Great Refectory (0, -100)
+    # 1. South Grand Avenue: Archway Commons (0, -79.5) -> Crossroads (0, -88) -> Monumental Stairs up to Great Refectory (0, -99.5)
     _add_3d_stone_road(
-        [(0.0, -76.5), (0.0, -88.0), (0.0, -99.5)],
+        [(0.0, -79.5), (0.0, -88.0), (0.0, -99.5)],
         width=5.4, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.2, lamps=True, lamp_every_m=12.0, hedges=True,
-        cypress_pts=cypress_alley_pts, cypress_every_m=11.0,
+        step_m=2.2, lamps=True, lamp_every_m=12.0, hedges=False,
+        cypress_pts=cypress_alley_pts, cypress_every_m=12.0,
     )
-    # 2. Cross Academic Avenue: Trinity Quad Gatehouse <-> Crossroads <-> Baroque Dorms
+    # 2. Split Cross Academic Avenue cleanly at left/right curbs of South Grand Avenue (ZERO hedges crossing the avenue or clipping walls!)
     _add_3d_stone_road(
-        [(-34.0, -82.0), (-18.0, -86.5), (0.0, -88.0), (18.0, -86.0), (34.0, -80.5)],
-        width=4.6, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
+        [(-29.5, -83.0), (-18.0, -86.5), (-3.4, -88.0)],
+        width=4.4, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.4, lamps=True, lamp_every_m=16.5, hedges=True,
+        step_m=2.4, lamps=True, lamp_every_m=16.5, hedges=False,
         cypress_pts=cypress_alley_pts, cypress_every_m=15.0,
     )
-    # 3. West Commons Promenade: Archway Commons -> Firejolt Cafe -> Flush into Bow's End Tavern Porch!
     _add_3d_stone_road(
-        [(-14.5, -60.5), (-25.5, -55.0), (-38.0, -45.5), (-49.0, -28.0), (-55.8, -13.2)],
+        [(3.4, -88.0), (18.0, -86.0), (27.5, -83.5)],
+        width=4.4, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
+        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+        step_m=2.4, lamps=True, lamp_every_m=16.5, hedges=False,
+        cypress_pts=cypress_alley_pts, cypress_every_m=15.0,
+    )
+    # 3. West Commons Promenade: Archway Commons -> Firejolt Cafe -> Flush to Bow's End Tavern Porch (lamps clear of timber eave!)
+    _add_3d_stone_road(
+        [(-14.5, -60.5), (-25.5, -55.0), (-38.0, -45.5), (-49.0, -28.0), (-54.2, -14.8)],
         width=3.8, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.5, lamps=True, lamp_every_m=18.0, hedges=False,
     )
-    # Seamless West Bridge Landing -> Tavern Terrace -> Dapplewing Manor Front Oak Portal!
+    # Seamless West Bridge Landing -> Tavern Terrace -> Dapplewing Manor SW Front Apron (100% clear of turret & walls!)
     _add_3d_stone_road(
-        [(-49.0, -6.5), (-54.2, -8.5), (-58.0, 1.5), (-66.2, 11.8)],
+        [(-49.0, -6.5), (-54.2, -8.5), (-61.5, 2.0), (-71.5, 9.8)],
         width=3.6, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=True, lamp_every_m=18.0,
@@ -303,12 +310,12 @@ def build_roads_and_terraces(col, api):
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.2, lamps=False,
     )
-    # 4. East Market Promenade: Archway Commons -> Market Row Front -> Student Union & Healing Garden
+    # 4. East Market Promenade: Cleanly IN FRONT of Market Row shopfronts -> Student Union (ZERO hedges/lamps blocking shop doors!)
     _add_3d_stone_road(
-        [(14.5, -60.5), (27.0, -61.5), (38.0, -59.5), (53.5, -60.0)],
+        [(15.5, -63.0), (28.0, -64.8), (42.5, -64.2), (54.0, -61.2)],
         width=4.0, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.4, lamps=True, lamp_every_m=16.0, hedges=True,
+        step_m=2.4, lamps=True, lamp_every_m=22.0, hedges=False,
     )
     # 5. Clean level South Cliffside Overlook Promenade sits atop the solid Seawall (built cleanly in build_perimeter_edge_framing!)
 
@@ -334,15 +341,15 @@ def build_roads_and_terraces(col, api):
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.5, lamps=True, lamp_every_m=20.0,
     )
-    # Connecting marble walkways from Grandloft Plaza to Silverquill Oratory Hall & Ink-Spire Dorms!
+    # Connecting marble walkways cleanly outside Grandloft's wings -> Silverquill Oratory Hall & Ink-Spire Dorms!
     _add_3d_stone_road(
-        [(-18.0, 144.0), (-29.0, 154.0), (-34.0, 159.5)],
+        [(-26.0, 147.0), (-29.5, 152.5), (-32.0, 156.0)],
         width=3.0, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=False,
     )
     _add_3d_stone_road(
-        [(18.0, 144.0), (30.0, 152.0), (37.0, 156.5)],
+        [(26.0, 147.0), (30.0, 151.5), (32.5, 154.0)],
         width=3.0, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=False,
@@ -393,9 +400,9 @@ def build_roads_and_terraces(col, api):
     api["add_cyl"](bm_curb,     2.0, 1.8, 0.45, 16, loc=(-82.0, 66.0, 15.90))
     ROAD_CLEARANCE_PTS.append((-82.0, 66.0, 10.5))
 
-    # 5a. Gentle Inland Ridge Ascent: Dapplewing Manor -> Western Hillside -> SW Rim of Arrival Plaza (ZERO cliff dangling!)
+    # 5a. Gentle Inland Ridge Ascent: Dapplewing SW Front Apron -> Western Hillside -> SW Rim of Arrival Plaza (100% clear of Manor & cliff!)
     _add_3d_stone_road(
-        [(-70.5, 20.5), (-82.0, 32.0), (-88.5, 46.5), (-86.0, 58.8)],
+        [(-75.0, 14.5), (-83.5, 28.5), (-88.5, 45.5), (-86.0, 58.8)],
         width=4.0, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=True, lamp_every_m=17.0,
@@ -415,9 +422,9 @@ def build_roads_and_terraces(col, api):
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=True, lamp_every_m=18.0,
     )
-    # 5d. Kollema Upper Plateau Promenade -> Lorehold Cloister Dorms Open SE Courtyard Apron (-154.5, 83.5)!
+    # 5d. Kollema Upper Plateau Promenade -> Lorehold Cloister Dorms SE Courtyard Apron (stops cleanly outside wing wall!)
     _add_3d_stone_road(
-        [(-142.5, 117.5), (-145.5, 99.0), (-154.5, 83.5)],
+        [(-142.5, 117.5), (-145.5, 98.0), (-148.5, 81.0)],
         width=3.4, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.2, lamps=True, lamp_every_m=16.0,
@@ -576,8 +583,8 @@ def build_perimeter_edge_framing(col, api):
     # Restored to soar gracefully across OPEN CANYON AIR (r=204m, curving gently behind Kollema Hall at r=215m),
     # with a true level horizontal Roman aqueduct water channel (z=56m) & tall piers plunging into the canyon floor!
     def _aq_radius(ang_deg):
-        # Gentle +11m outward bow ONLY behind Kollema Hall (ang=140°) so every pier stands cleanly in open valley air!
-        return 204.0 + 11.0 * math.exp(-((ang_deg - 140.0) / 8.5) ** 2)
+        # Sweeps cleanly behind Kollema Hall (r=236m at ang=140°) so ZERO pier ever touches Kollema Hall's rear tower!
+        return 216.0 + 20.0 * math.exp(-((ang_deg - 140.0) / 10.5) ** 2)
 
     aq_degs = [118.0 + i * 3.8 for i in range(15)]
     aq_pts = []
@@ -739,6 +746,9 @@ def build_architectural_foliage(col, api, cypress_alley_pts):
             tz = sample_z(tx, ty)
             if tz < WATER_LEVEL + 1.4 or sample_slope(tx, ty) > 0.72:
                 continue
+            # Keep woodland trees clear of Silverquill's northern stone cliff curtain wall (r=194m)!
+            if math.hypot(tx, ty) > 183.0 and ty > 120.0:
+                continue
             if not is_clear_of_stamps(tx, ty, 3.0) or not is_clear_of_roads(tx, ty, 2.4):
                 continue
             # Build a cohesive 3-lobe layered woodland cluster (alternating deep forest & sunlit olive canopies!)
@@ -754,10 +764,10 @@ def build_architectural_foliage(col, api, cypress_alley_pts):
                 bmesh.ops.scale(target_bm, verts=res["verts"], vec=(1.12, 1.04, 0.78))
                 bmesh.ops.translate(target_bm, verts=res["verts"], vec=(tx + ox * sc, ty + oy * sc, tz + oz * sc))
 
-    # 4. Witherbloom Sedgemoor Weeping Willows (framing the bayou cleanly outside cabins & boardwalks!)
+    # 4. Witherbloom Sedgemoor Weeping Willows (100% clear of Conservatory cauldron, cabins, boats & boardwalks!)
     for wx, wy in [
-        (86.0, -34.0), (102.0, -24.0), (118.0, -58.0), (88.0, -76.0),
-        (146.0, -76.0), (156.0, -48.0), (182.0, -82.0), (124.0, -138.0),
+        (86.0, -34.0), (102.0, -24.0), (118.0, -58.0), (82.0, -70.0),
+        (152.0, -92.0), (156.0, -48.0), (182.0, -82.0), (124.0, -138.0),
         (186.0, -126.0), (112.0, -122.0), (184.0, -44.0), (144.0, -144.0),
     ]:
         if not is_clear_of_roads(wx, wy, 3.0):

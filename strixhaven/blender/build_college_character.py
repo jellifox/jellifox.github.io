@@ -322,7 +322,7 @@ def build_witherbloom_character(col, api):
     # 1. Raised Timber-Framed Medicinal Herb Planter Beds & Drying Racks beside Potioncraft Workshop & Conservatory!
     herb_beds = [
         (95.5, -48.5, -0.35), (99.0, -46.0, -0.35),
-        (93.0, -88.5,  0.20), (96.0, -96.5,  0.45),
+        (89.5, -93.5,  0.20), (96.0, -97.5,  0.45),
     ]
     for hx, hy, hrot in herb_beds:
         hz = max(WATER_LEVEL + 0.4, sample_z(hx, hy))

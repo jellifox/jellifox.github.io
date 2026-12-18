@@ -1341,28 +1341,28 @@ def build_biblioplex_and_dawnbow(col):
 
     rune_mat = get_emissive_mat("Mat_Dawnbow_Runes", PAL["rune_gold"], strength=0.88)
 
-    # 1. Two COLOSSAL tilted sculpted chiseled stone piers surging organically out of the NW & NE cliffs!
+    # 1. Two COLOSSAL tilted sculpted chiseled stone piers surging organically out of the NW & NE cliffs (100% clear of Stadium & Dapplewing!)
     for side_idx, (side_sign, px, py, tilt_y) in enumerate([
-        (-1, -56.0, 22.0,  0.52),
-        ( 1,  58.0, 23.0, -0.52),
+        (-1, -53.5, 34.5,  0.52),
+        ( 1,  53.5, 34.5, -0.52),
     ]):
-        bm_pier = build_sculpted_rock(14.5, 12.2, 39.0, seed=101 + side_idx * 41, taper_top=0.38)
+        bm_pier = build_sculpted_rock(13.8, 11.6, 39.0, seed=101 + side_idx * 41, taper_top=0.38)
         pier_obj = create_obj(
             f"Dawnbow_CliffPier_{side_idx+1}", bm_pier, col,
             PAL["dawnbow_bot"], PAL["dawnbow_top"], mat=mat_cel,
             loc=(px, py, 14.5), rot=(0.10, tilt_y, side_sign * 0.16),
             tex_slug="02_star_arch_basalt", tile_m=14.0
         )
-        create_surface_runes(pier_obj, f"Dawnbow_PierRune_{side_idx+1}", col, rune_mat, 14.0, 35.0)
+        create_surface_runes(pier_obj, f"Dawnbow_PierRune_{side_idx+1}", col, rune_mat, 13.5, 35.0)
 
     # 2. Nine chiseled faceted stone megaliths arcing cleanly from West pier -> Crown -> East pier!
     num_stones = 9
     for i in range(num_stones):
         t = (i + 0.5) / num_stones
         ang = math.pi * (0.81 - t * 0.62)
-        rx = 52.0
-        ax = math.cos(ang) * rx + 1.0
-        ay = 22.0 - math.sin(ang) * 6.0
+        rx = 49.0
+        ax = math.cos(ang) * rx
+        ay = 34.5 - math.sin(ang) * 7.5
         az = 19.5 + math.sin(ang) * 38.5
 
         dx, dy, dz = math.sin(ang) * rx, 0.0, math.cos(ang) * 38.5
@@ -2408,8 +2408,8 @@ def build_prismari_college(col):
         p = rm @ Vector((ox, oy, 0))
         add_cyl(bm_fire, 2.4, 0.10, h, 6, loc=(ax + p.x, ay + p.y, az - 0.5), rot=(-0.15, 0.25, arch_rot + idx))
 
-    # Sculptural Opus Walk exhibition plinths along approach path
-    for ox, oy, is_ice in [(-84.0, -68.0, True), (-108.0, -90.0, False), (-118.0, -96.0, True)]:
+    # Sculptural Opus Walk exhibition plinths cleanly FLANKING the basalt staircase (ZERO road/stair clipping!)
+    for ox, oy, is_ice in [(-80.0, -63.0, True), (-112.0, -96.5, False), (-121.0, -88.5, True)]:
         oz = sample_z(ox, oy)
         add_cyl(bm_bas, 2.2, 1.8, 2.6, 8, loc=(ox, oy, oz - 0.8))
         add_cyl(bm_ice if is_ice else bm_fire, 1.2, 0.08, 6.2, 6, loc=(ox, oy, oz + 1.8), rot=(0.18, -0.15, 0.4))
