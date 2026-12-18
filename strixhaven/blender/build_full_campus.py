@@ -39,6 +39,7 @@ if SCRIPT_DIR not in sys.path:
 import build_campus_life_and_halls as life_halls
 import build_landscape_and_roads as landscape_roads
 import build_college_character as college_char
+import build_park_details as park_details
 PROJECT_DIR = os.path.dirname(SCRIPT_DIR)
 MAT_DIR = os.path.join(PROJECT_DIR, "assets", "materials")
 BLEND_OUT = os.path.join(SCRIPT_DIR, "strixhaven_campus.blend")
@@ -3124,6 +3125,7 @@ def main():
         api,
     )
     cypress_pts = landscape_roads.build_roads_and_terraces(c_roads, api)
+    park_details.register_clearance_zones(landscape_roads.ROAD_CLEARANCE_PTS)
     landscape_roads.build_perimeter_edge_framing(c_perimeter, api)
     landscape_roads.build_architectural_foliage(c_foliage, api, cypress_pts)
     college_char.build_all_college_character(
@@ -3136,6 +3138,7 @@ def main():
         api,
     )
     build_campus_micro_details(c_details)
+    park_details.build_storybook_park_details(c_details, api, landscape_roads.ROAD_CLEARANCE_PTS)
     build_markers(c_markers)
 
     os.makedirs(os.path.dirname(BLEND_OUT), exist_ok=True)
