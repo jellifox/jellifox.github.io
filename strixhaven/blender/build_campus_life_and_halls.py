@@ -418,7 +418,7 @@ def build_five_college_halls_and_dorms(cols, api):
         api["add_framed_window"](bm_ob, bm_fr, bm_wn, dp(ox, -td * 0.52, 2.0), d_rot, 1.35, 2.4, arched=True, cols=2, rows=2)
     api["add_arched_portal"](bm_ob, bm_wd, bm_gd, bm_wn, dp(0, -4.12, 0.6), d_rot, width=2.2, height=3.6)
 
-    api["create_obj"]("Silverquill_HallsDorms_Ivory", bm_iv, c_sq, PAL["silver_ivory_b"], PAL["silver_ivory_t"], mat=mat_cel, tex_slug="04_silverquill_marble", tile_m=14.0, uv_band="ivory")
+    api["create_obj"]("Silverquill_HallsDorms_Ivory", bm_iv, c_sq, PAL["silver_ivory_b"], PAL["silver_ivory_t"], mat=mat_cel, tex_slug="04_silverquill_marble", tile_m=6.5, uv_band="ivory")
     api["create_obj"]("Silverquill_HallsDorms_Obsidian", bm_ob, c_sq, PAL["silver_obsid_b"], PAL["silver_obsid_t"], mat=mat_cel)
     api["create_obj"]("Silverquill_HallsDorms_Gold", bm_gd, c_sq, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
     api["create_obj"]("Silverquill_HallsDorms_Wood", bm_wd, c_sq, PAL["timber_b"], PAL["timber_t"], mat=mat_cel)

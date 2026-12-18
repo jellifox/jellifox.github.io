@@ -557,33 +557,39 @@ def build_perimeter_edge_framing(col, api):
         add_pointed_arch(bm_wall, 7.4, 8.5, 1.2, 2.8, segs=8, loc=(ax, ay, WATER_LEVEL - 2.0), rot_z=math.radians(-18))
 
     # ==================== D. LOREHOLD NW TOWERING ANCIENT RUINED AQUEDUCT ARCADE ====================
-    # Positioned cleanly on the outer cliff ridge (r = 224m — 20–38m BEHIND Kollema Hall & Lorehold Dorms, ZERO roof piercing!)
-    aq_r = 224.0
-    aq_angles = [math.radians(118 + i * 3.8) for i in range(15)]
-    for i, a in enumerate(aq_angles):
-        # Leave 2 poetic collapsed ruins gaps (indices 5 and 11) so it reads unmistakably as ancient ruins!
-        if i in (5, 11):
-            # Stubby broken pier footing aligned tangentially with standing piers!
-            px, py = math.cos(a) * aq_r, math.sin(a) * aq_r
-            pz = sample_z(px, py)
-            add_box(bm_red_ruin, 3.8, 4.2, 10.0, loc=(px, py, pz - 4.0), rot=(0, 0, a + math.pi * 0.5))
-            continue
-        px, py = math.cos(a) * aq_r, math.sin(a) * aq_r
+    # Restored to soar gracefully across OPEN CANYON AIR (r=204m, curving gently behind Kollema Hall at r=215m),
+    # with a true level horizontal Roman aqueduct water channel (z=56m) & tall piers plunging into the canyon floor!
+    def _aq_radius(ang_deg):
+        # Gentle +11m outward bow ONLY behind Kollema Hall (ang=140°) so every pier stands cleanly in open valley air!
+        return 204.0 + 11.0 * math.exp(-((ang_deg - 140.0) / 8.5) ** 2)
+
+    aq_degs = [118.0 + i * 3.8 for i in range(15)]
+    aq_pts = []
+    for deg in aq_degs:
+        a = math.radians(deg)
+        r_a = _aq_radius(deg)
+        aq_pts.append((math.cos(a) * r_a, math.sin(a) * r_a, a))
+
+    arch_top = 56.0
+    arch_h = 15.0
+    pier_base = arch_top - arch_h
+    for i, (px, py, a) in enumerate(aq_pts):
         pz = sample_z(px, py)
         tang = a + math.pi * 0.5
-        # Massive aqueduct piers plunging deep into the sandstone cliff + pointed Roman-Gothic arch + broken channel crown!
-        arch_top = max(56.0, pz + 16.0)
-        arch_h = 15.0
-        pier_base = arch_top - arch_h
-        add_box(bm_red_ruin, 3.8, 4.2, max(12.0, pier_base - (pz - 14.0)), loc=(px, py, pz - 14.0), rot=(0, 0, tang))
-        if i < len(aq_angles) - 1 and (i + 1) not in (5, 11):
-            a_next = aq_angles[i + 1]
-            am = 0.5 * (a + a_next)
-            mx, my = math.cos(am) * aq_r, math.sin(am) * aq_r
-            span = aq_r * (a_next - a) * 1.04
-            add_pointed_arch(bm_red_ruin, span, arch_h, 1.5, 3.6, segs=8, loc=(mx, my, pier_base), rot_z=am + math.pi * 0.5)
-            # Broken top aqueduct stone channel wall
-            add_box(bm_red_ruin, span + 1.2, 3.8, 2.6, loc=(mx, my, arch_top - 0.6), rot=(0, 0, am + math.pi * 0.5))
+        # Leave 2 poetic collapsed ruins gaps (indices 5 and 11) so it reads unmistakably as ancient ruins!
+        if i in (5, 11):
+            add_box(bm_red_ruin, 3.8, 4.2, max(10.0, 34.0 - (pz - 12.0)), loc=(px, py, pz - 12.0), rot=(0, 0, tang))
+            continue
+        # Tall soaring aqueduct piers plunging deep into the open canyon floor!
+        add_box(bm_red_ruin, 3.8, 4.2, max(14.0, pier_base - (pz - 14.0)), loc=(px, py, pz - 14.0), rot=(0, 0, tang))
+        if i < len(aq_pts) - 1 and (i + 1) not in (5, 11):
+            nx, ny, na = aq_pts[i + 1]
+            mx, my = 0.5 * (px + nx), 0.5 * (py + ny)
+            span = math.hypot(nx - px, ny - py) * 1.03
+            seg_yaw = math.atan2(ny - py, nx - px)
+            add_pointed_arch(bm_red_ruin, span, arch_h, 1.5, 3.6, segs=8, loc=(mx, my, pier_base), rot_z=seg_yaw)
+            # Continuous horizontal Roman aqueduct stone water channel crown
+            add_box(bm_red_ruin, span + 1.2, 3.8, 2.6, loc=(mx, my, arch_top - 0.6), rot=(0, 0, seg_yaw))
 
     # ==================== E. SILVERQUILL NORTHERN ACROPOLIS CURTAIN WALL & TWIN OBELISKS ====================
     # Crowns the elevated stepped northern mountain backdrop behind Grandloft Hall!

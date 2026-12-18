@@ -152,24 +152,28 @@ def mat_03_verdigris_patina_bronze(size=512):
 
 
 def mat_04_silverquill_obsidian_marble(size=512):
-    """4. Silverquill High-Contrast Dark Academia Obsidian & Veined Alabaster Marble."""
+    """4. Silverquill Refined Architectural Honed Obsidian & Fine-Veined Carrara Ivory Marble."""
     yy, xx = np.mgrid[0:size, 0:size].astype(np.float32) / size
-    warp = fbm(size, (4, 8, 16), (0.55, 0.3, 0.15), seed=401)
-    vein = np.abs(np.sin((xx * 4.0 + yy * 3.0 + warp * 2.8) * math.pi))
-    sharp_vein = np.exp(-((vein) / 0.06) ** 2)
+    # Fine-scale, delicate high-frequency marble veining (subtle palace stone, NOT giant bold stripes!)
+    warp_broad = fbm(size, (6, 12, 24), (0.55, 0.30, 0.15), seed=401)
+    warp_fine  = fbm(size, (14, 28, 56), (0.50, 0.32, 0.18), seed=409)
+    vein1 = np.abs(np.sin((xx * 11.0 + yy * 9.0 + warp_fine * 3.8) * math.pi))
+    vein2 = np.abs(np.sin((xx * 18.0 - yy * 14.0 + warp_broad * 4.2) * math.pi))
+    fine_vein = np.exp(-((vein1) / 0.032) ** 2) * 0.65 + np.exp(-((vein2) / 0.025) ** 2) * 0.35
 
-    # Split trim swatch: upper half honed obsidian-ink stone, lower half antique ivory marble with silver-gold trim!
-    obs = mix_col([0.11, 0.12, 0.15], [0.22, 0.24, 0.28], warp)
-    obs = obs * (1 - sharp_vein[:, :, None] * 0.45) + np.array([0.74, 0.72, 0.68])[None, None, :] * (sharp_vein[:, :, None] * 0.45)
+    # Upper half: honed obsidian-ink slate with only a whisper (12%) of delicate silver veining
+    obs = mix_col([0.13, 0.14, 0.18], [0.19, 0.21, 0.25], warp_broad * 0.7 + warp_fine * 0.3)
+    obs = obs * (1.0 - fine_vein[:, :, None] * 0.12) + np.array([0.56, 0.56, 0.58])[None, None, :] * (fine_vein[:, :, None] * 0.12)
 
-    marb = mix_col([0.72, 0.71, 0.68], [0.88, 0.86, 0.82], warp)
-    marb = marb * (1 - sharp_vein[:, :, None] * 0.4) + np.array([0.28, 0.30, 0.35])[None, None, :] * (sharp_vein[:, :, None] * 0.4)
+    # Lower half: luminous Carrara ivory marble with whisper-soft (13%) pale grey mineral hairlines
+    marb = mix_col([0.78, 0.77, 0.74], [0.87, 0.85, 0.82], warp_broad * 0.7 + warp_fine * 0.3)
+    marb = marb * (1.0 - fine_vein[:, :, None] * 0.13) + np.array([0.52, 0.53, 0.56])[None, None, :] * (fine_vein[:, :, None] * 0.13)
 
-    band = np.abs(yy - 0.50) < 0.028
+    band = np.abs(yy - 0.50) < 0.024
     albedo = np.where((yy < 0.50)[:, :, None], obs, marb)
     albedo = np.where(band[:, :, None], np.array([0.82, 0.73, 0.48])[None, None, :], albedo)
-    height = warp * 0.2 + sharp_vein * 0.08 + band.astype(np.float32) * 0.32
-    return albedo, height_to_normal(height, 2.8), height
+    height = warp_broad * 0.08 + fine_vein * 0.04 + band.astype(np.float32) * 0.22
+    return albedo, height_to_normal(height, 1.15), height
 
 
 def mat_05_lorehold_red_sandstone(size=512):

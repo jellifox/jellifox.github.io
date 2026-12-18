@@ -367,7 +367,7 @@ def evaluate_terrain(xx, yy):
     w_nw_rim = angular_sector(142.0, 0.56)
     w_sw_rim = angular_sector(-146.0, 0.46)
     w_n_rim  = angular_sector(92.0,  0.34)
-    rim_nw = smoothstep(196.0, 238.0, r + n_macro * 18.0) * w_nw_rim
+    rim_nw = smoothstep(218.0, 248.0, r + n_macro * 14.0) * w_nw_rim
     rim_sw = smoothstep(194.0, 238.0, r + n_macro * 18.0) * w_sw_rim
     rim_n  = smoothstep(182.0, 234.0, r + n_macro * 16.0) * w_n_rim
     # Horizontal sandstone mesa strata for NW Lorehold rim
@@ -1714,8 +1714,8 @@ def build_silverquill_college(col):
         pw = d_rm @ Vector((lx, -6.52, 0))
         add_framed_window(bm_obs, bm_frame, bm_win, (dx + pw.x, dy + pw.y, dz + 2.6), d_rot, 2.2, 4.6, arched=True, cols=2, rows=3)
 
-    create_obj("Silverquill_IvoryWalls", bm_ivory, col, PAL["silver_ivory_b"], PAL["silver_ivory_t"], mat=mat_cel, tex_slug="04_silverquill_marble", tile_m=14.0, uv_band="ivory")
-    create_obj("Silverquill_ObsidianSpires", bm_obs, col, PAL["silver_obsid_b"], PAL["silver_obsid_t"], mat=mat_cel, tex_slug="04_silverquill_marble", tile_m=12.0, uv_band="obs")
+    create_obj("Silverquill_IvoryWalls", bm_ivory, col, PAL["silver_ivory_b"], PAL["silver_ivory_t"], mat=mat_cel, tex_slug="04_silverquill_marble", tile_m=6.5, uv_band="ivory")
+    create_obj("Silverquill_ObsidianSpires", bm_obs, col, PAL["silver_obsid_b"], PAL["silver_obsid_t"], mat=mat_cel, tex_slug="04_silverquill_marble", tile_m=6.5, uv_band="obs")
     create_obj("Silverquill_InkRoses", bm_rose, col, PAL["rose_ink_b"], PAL["rose_ink_t"], mat=mat_cel)
     create_obj("Silverquill_GoldAccents", bm_gold, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
     create_obj("Silverquill_OakDoors", bm_wood, col, PAL["timber_b"], PAL["timber_t"], mat=mat_cel)
