@@ -125,39 +125,39 @@ def _add_3d_stone_road(
         skirt_depth = 2.4
 
         if slope >= 0.145:
-            # --- AUTOMATIC 3D STEPPED STONE STAIRCASE! ---
+            # --- AUTOMATIC 3D STEPPED STONE STAIRCASE (lifted +0.54m proud so hillside grass NEVER clips steps!) ---
             n_steps = max(2, int(math.ceil(abs(dz) / 0.34)))
             tread_len = seg_len / n_steps
             for s in range(n_steps):
                 t = (s + 0.5) / n_steps
                 sx = x0 + dx * t
                 sy = y0 + dy * t
-                sz = z0 + dz * t + 0.28
+                sz = z0 + dz * t + 0.54
                 # Solid stone tread extending deep below terrain so stairs NEVER float!
-                add_box(bm_pave, tread_len + 0.12, width, skirt_depth, loc=(sx, sy, sz - skirt_depth), rot=(0.0, 0.0, yaw))
+                add_box(bm_pave, tread_len + 0.14, width, skirt_depth, loc=(sx, sy, sz - skirt_depth), rot=(0.0, 0.0, yaw))
             # Stepped stone cheek-walls (balustrades) flanking stairs!
             pitch = -math.atan2(dz, seg_len)
             full_len = math.hypot(seg_len, dz)
             for side in (-1.0, 1.0):
                 cx = mx + nx * side * (hw + curb_w * 0.45)
                 cy = my + ny * side * (hw + curb_w * 0.45)
-                add_box(bm_curb, full_len + 0.18, curb_w * 1.15, skirt_depth + 0.72, loc=(cx, cy, mz - skirt_depth + 0.52), rot=(0.0, pitch, yaw))
+                add_box(bm_curb, full_len + 0.18, curb_w * 1.15, skirt_depth + 0.85, loc=(cx, cy, mz - skirt_depth + 0.65), rot=(0.0, pitch, yaw))
         else:
-            # --- SMOOTH RAISED 3D COBBLESTONE PAVEMENT + CURBS ---
+            # --- SMOOTH RAISED 3D COBBLESTONE PAVEMENT + CURBS (+0.42m proud so terrain slopes never poke through!) ---
             pitch = -math.atan2(dz, seg_len)
             full_len = math.hypot(seg_len, dz)
             # Raised road slab + deep retaining foundation skirt
-            add_box(bm_pave, full_len + 0.22, width, skirt_depth + 0.28, loc=(mx, my, mz - skirt_depth), rot=(0.0, pitch, yaw))
+            add_box(bm_pave, full_len + 0.24, width, skirt_depth + 0.42, loc=(mx, my, mz - skirt_depth), rot=(0.0, pitch, yaw))
             # Crisp raised left & right stone curbs (or low parapet walls on cliff overlooks!)
-            curb_h_top = 0.88 if parapets else 0.52
+            curb_h_top = 0.96 if parapets else 0.64
             for side in (-1.0, 1.0):
                 cx = mx + nx * side * (hw + curb_w * 0.42)
                 cy = my + ny * side * (hw + curb_w * 0.42)
-                add_box(bm_curb, full_len + 0.24, curb_w, skirt_depth + curb_h_top, loc=(cx, cy, mz - skirt_depth), rot=(0.0, pitch, yaw))
+                add_box(bm_curb, full_len + 0.26, curb_w, skirt_depth + curb_h_top, loc=(cx, cy, mz - skirt_depth), rot=(0.0, pitch, yaw))
                 if hedges and bm_hedge is not None:
                     hx = mx + nx * side * (hw + curb_w + 0.48)
                     hy = my + ny * side * (hw + curb_w + 0.48)
-                    add_box(bm_hedge, full_len + 0.20, 0.62, 0.82, loc=(hx, hy, mz + 0.05), rot=(0.0, pitch, yaw))
+                    add_box(bm_hedge, full_len + 0.20, 0.62, 0.85, loc=(hx, hy, mz + 0.16), rot=(0.0, pitch, yaw))
 
         acc_dist += seg_len
 
@@ -261,18 +261,34 @@ def build_roads_and_terraces(col, api):
         step_m=2.4, lamps=True, lamp_every_m=16.5, hedges=True,
         cypress_pts=cypress_alley_pts, cypress_every_m=15.0,
     )
-    # 3. West Commons Promenade: Archway Commons -> Firejolt Cafe -> Bow's End Tavern -> Dapplewing Manor
+    # 3. West Commons Promenade: Archway Commons -> Firejolt Cafe -> Flush into Bow's End Tavern Porch!
     _add_3d_stone_road(
-        [(-14.5, -60.5), (-25.5, -55.0), (-38.0, -45.5), (-49.0, -28.0), (-54.5, -17.0)],
+        [(-14.5, -60.5), (-25.5, -55.0), (-38.0, -45.5), (-49.0, -28.0), (-55.8, -13.2)],
         width=3.8, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.5, lamps=True, lamp_every_m=18.0, hedges=False,
     )
+    # Seamless West Bridge Landing -> Tavern Terrace -> Dapplewing Manor Front Oak Portal!
     _add_3d_stone_road(
-        [(-59.5, -2.5), (-64.0, 7.5)],
-        width=3.2, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
+        [(-49.0, -6.5), (-54.2, -8.5), (-58.0, 1.5), (-66.2, 11.8)],
+        width=3.6, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.4, lamps=False,
+        step_m=2.4, lamps=True, lamp_every_m=18.0,
+    )
+    # South Overlook Connector Paths linking Cross Avenue & Baroque South Steps smoothly onto the Southern Seawall!
+    for sx_c in (-17.5, 17.5):
+        _add_3d_stone_road(
+            [(sx_c, -88.0), (sx_c, -108.0), (sx_c * 0.86, -124.0)],
+            width=3.2, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
+            bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+            step_m=2.4, lamps=False,
+        )
+    # Baroque Dorms South Entrance Steps -> Seawall Overlook Promenade!
+    _add_3d_stone_road(
+        [(35.8, -109.5), (35.8, -121.8)],
+        width=4.0, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
+        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+        step_m=2.2, lamps=False,
     )
     # 4. East Market Promenade: Archway Commons -> Market Row Front -> Student Union & Healing Garden
     _add_3d_stone_road(
@@ -284,19 +300,32 @@ def build_roads_and_terraces(col, api):
     # 5. Clean level South Cliffside Overlook Promenade sits atop the solid Seawall (built cleanly in build_perimeter_edge_framing!)
 
     # --- B. FIVE COLLEGE CONNECTING ROADS & TERRACED STAIRCASES ---
-    # 1. Silverquill Acropolis Grand Marble Stairway (North Bridge -> Grandloft + Dramarium + Rose Stage)
+    # 1. Silverquill Acropolis Grand Marble Stairway (starts cleanly at North Viaduct landing y=114 -> Grandloft Forecourt!)
     _add_3d_stone_road(
-        [(0.0, 94.0), (0.0, 114.0), (0.0, 130.5)],
-        width=5.2, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
+        [(0.0, 113.5), (0.0, 123.0), (0.0, 134.5)],
+        width=5.4, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.2, lamps=True, lamp_every_m=15.0, hedges=True,
-        cypress_pts=cypress_alley_pts, cypress_every_m=14.0,
+        step_m=2.2, lamps=True, lamp_every_m=12.0, hedges=True,
+        cypress_pts=cypress_alley_pts, cypress_every_m=11.0,
     )
     _add_3d_stone_road(
-        [(-34.0, 123.0), (-16.0, 118.0), (0.0, 116.0), (16.0, 118.0), (36.0, 121.0)],
+        [(-43.5, 121.0), (-18.0, 117.5), (0.0, 115.5), (18.0, 117.5), (40.0, 121.5)],
         width=3.8, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.5, lamps=True, lamp_every_m=18.0,
+    )
+    # Connecting marble walkways from Grandloft Plaza to Silverquill Oratory Hall & Ink-Spire Dorms!
+    _add_3d_stone_road(
+        [(-18.0, 144.0), (-29.0, 154.0), (-34.0, 159.5)],
+        width=3.0, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
+        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+        step_m=2.4, lamps=False,
+    )
+    _add_3d_stone_road(
+        [(18.0, 144.0), (30.0, 152.0), (37.0, 156.5)],
+        width=3.0, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
+        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+        step_m=2.4, lamps=False,
     )
 
     # 2. Quandrix Geometric Causeway (Stadium NE -> Geometry Rotunda -> Fractal Gardens & Fibonacci Dorms)
@@ -319,22 +348,12 @@ def build_roads_and_terraces(col, api):
         step_m=2.5, lamps=False,
     )
 
-    # 3. Witherbloom Bayou Stone Descent + Stilted Bog-Oak Swamp Boardwalk!
+    # 3. Witherbloom Bayou Stone Descent (connects cleanly into Potion Hall; swamp boardwalk handled seamlessly by build_witherbloom_college!)
     _add_3d_stone_road(
-        [(73.0, -59.5), (84.0, -57.0), (94.0, -55.0)],
+        [(73.0, -59.5), (84.0, -57.0), (94.5, -55.0)],
         width=3.4, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=True, lamp_every_m=16.0,
-    )
-    _add_timber_boardwalk(
-        [(103.5, -62.5), (103.5, -78.5)],
-        width=2.8, deck_z=-5.0, api=api, bm_wood=bm_wood,
-        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-    )
-    _add_timber_boardwalk(
-        [(112.0, -99.5), (120.0, -106.0), (126.0, -110.0)],
-        width=3.0, deck_z=-6.6, api=api, bm_wood=bm_wood,
-        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
     )
 
     # 4. Prismari Basalt Cliff Ascent (Firejolt West -> Opus Walk -> Atelier Studio & Conjurot Hall)
@@ -370,6 +389,13 @@ def build_roads_and_terraces(col, api):
         width=3.6, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.5, lamps=True, lamp_every_m=18.0,
+    )
+    # Red-sandstone branch path connecting Effigy Row approach directly to Pillardrop Cliffside Temple portal!
+    _add_3d_stone_road(
+        [(-84.0, 69.0), (-91.0, 86.0), (-96.5, 102.0)],
+        width=3.2, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
+        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+        step_m=2.4, lamps=False,
     )
 
     # Create all road & terrace meshes
@@ -419,10 +445,9 @@ def build_perimeter_edge_framing(col, api):
     bm_glow = bmesh.new()
     bm_sail = bmesh.new()
 
-    # ==================== A. SOUTH COASTAL RETAINING SEAWALL & CLEAN LEVEL OVERLOOK PROMENADE ====================
+    # ==================== A. SOUTH COASTAL RETAINING SEAWALL (Cleanly capped by Twin Outer Round Bastions!) ====================
     seawall_pts = [
-        (-64.0, -118.0), (-44.0, -123.0), (-22.0, -125.0),
-        (  0.0, -126.0), ( 22.0, -124.5), ( 44.0, -121.5), ( 64.0, -116.5),
+        (-44.0, -123.6), (-22.0, -125.4), (0.0, -126.0), (22.0, -124.8), (44.0, -122.0),
     ]
     wall_top_z = 7.4
     for i in range(len(seawall_pts) - 1):
@@ -430,35 +455,40 @@ def build_perimeter_edge_framing(col, api):
         bx, by = seawall_pts[i + 1]
         seg_len = math.hypot(bx - ax, by - ay)
         yaw = math.atan2(by - ay, bx - ax)
+        # True outward seaward normal perpendicular to each angled seawall segment!
+        nx_sea, ny_sea = math.sin(yaw), -math.cos(yaw)
         mx, my = (ax + bx) * 0.5, (ay + by) * 0.5
-        # Smooth continuous battered stone cliff retaining curtain + level 3.6m stone overlook deck!
+        # Smooth continuous battered stone cliff retaining curtain + level 4.2m stone overlook deck!
         add_box(bm_wall, seg_len + 1.4, 4.2, 22.0, loc=(mx, my, wall_top_z - 22.0), rot=(0, 0, yaw))
-        # Crisp outer sea-facing stone parapet rail
-        add_box(bm_wall, seg_len + 1.2, 0.72, 1.15, loc=(mx, my - 1.75, wall_top_z), rot=(0, 0, yaw))
-        # Vertical masonry buttress ribs every ~11m for classical fortress rhythm
+        # Crisp outer sea-facing stone parapet rail aligned strictly along seaward lip!
+        add_box(bm_wall, seg_len + 1.2, 0.72, 1.15, loc=(mx + nx_sea * 1.72, my + ny_sea * 1.72, wall_top_z), rot=(0, 0, yaw))
+        # Vertical masonry buttress ribs every ~11m protruding strictly seaward!
         n_but = max(1, int(seg_len / 11.0))
         for b in range(n_but):
             t = (b + 0.5) / n_but
             px = ax + (bx - ax) * t
             py = ay + (by - ay) * t
-            add_box(bm_wall, 1.5, 5.2, 21.6, loc=(px, py - 0.6, wall_top_z - 21.6), rot=(0, 0, yaw))
+            add_box(bm_wall, 1.5, 5.2, 21.6, loc=(px + nx_sea * 0.55, py + ny_sea * 0.55, wall_top_z - 21.6), rot=(0, 0, yaw))
 
-    # 4 Semicircular Stone Coastal Overlook Bastions with coastal lanterns
-    for bx, by in [(-44.0, -123.6), (-15.0, -126.2), (15.0, -125.8), (44.0, -122.0)]:
+    # 4 Semicircular Stone Coastal Overlook Bastions with radially aligned coastal lanterns!
+    for bx, by, b_ang_deg in [(-44.0, -123.6, -104), (-15.0, -126.2, -94), (15.0, -125.8, -86), (44.0, -122.0, -76)]:
+        b_rad = math.radians(b_ang_deg)
+        lx_b = bx + math.cos(b_rad) * 3.1
+        ly_b = by + math.sin(b_rad) * 3.1
         add_cyl(bm_wall, 4.8, 4.3, 22.0, 14, loc=(bx, by, wall_top_z - 21.8))
         add_cyl(bm_wall, 4.5, 4.5, 0.95, 14, loc=(bx, by, wall_top_z + 0.2))
-        add_cyl(bm_wall, 0.42, 0.32, 2.2, 8, loc=(bx, by - 2.8, wall_top_z + 1.0))
-        add_cyl(bm_gold, 0.34, 0.14, 0.25, 6, loc=(bx, by - 2.8, wall_top_z + 3.65))
-        add_cyl(bm_glow, 0.24, 0.22, 0.50, 6, loc=(bx, by - 2.8, wall_top_z + 3.18))
+        add_cyl(bm_wall, 0.42, 0.32, 2.2, 8, loc=(lx_b, ly_b, wall_top_z + 1.0))
+        add_cyl(bm_gold, 0.34, 0.14, 0.25, 6, loc=(lx_b, ly_b, wall_top_z + 3.65))
+        add_cyl(bm_glow, 0.24, 0.22, 0.50, 6, loc=(lx_b, ly_b, wall_top_z + 3.18))
 
     # ==================== B. SOUTHERN ARRIVAL HARBOR QUAY & SCHOLAR'S BEACON LIGHTHOUSE ====================
     quay_z = WATER_LEVEL + 1.5
-    # Dramatic stone cliff staircase descending from Southern Overlook (0, -126) -> Harbor Quay (0, -142)!
+    # Dramatic stone cliff staircase descending flush from wall_top_z (7.4) -> Harbor Quay (quay_z)!
     n_cliff_steps = 26
     for s in range(n_cliff_steps):
         t = s / (n_cliff_steps - 1)
         sy = -126.8 - t * 14.5
-        sz = 8.4 * (1.0 - t) + quay_z * t
+        sz = wall_top_z * (1.0 - t) + quay_z * t
         add_box(bm_wall, 5.2, 0.95, 16.0, loc=(0.0, sy, sz - 16.0))
         for side in (-2.55, 2.55):
             add_box(bm_wall, 0.55, 1.0, 1.1, loc=(side, sy, sz))
@@ -490,15 +520,19 @@ def build_perimeter_edge_framing(col, api):
     add_cyl(bm_roof, 2.8, 0.12, 4.2, 8, loc=(lhx, lhy, quay_z + 17.6))
     add_cyl(bm_gold, 0.18, 0.02, 1.5, 6, loc=(lhx, lhy, quay_z + 21.7))
 
-    # 2 Moored Wooden Scholar Ferry Boats resting gently in the harbor basin!
-    for bx, by, brot in [(-5.8, -157.0, math.radians(16)), (4.5, -159.5, math.radians(-28))]:
-        # Tapered wooden hull + curved deck + mast + furled cream sail + warm bow lantern
-        add_box(bm_wood, 2.6, 7.6, 1.15, loc=(bx, by, WATER_LEVEL - 0.15), rot=(0, 0, brot))
-        add_box(bm_wood, 1.9, 9.2, 0.85, loc=(bx, by, WATER_LEVEL + 0.10), rot=(0, 0, brot))
-        add_box(bm_wood, 2.2, 1.6, 0.95, loc=(bx, by - 1.2, WATER_LEVEL + 0.9), rot=(0, 0, brot))
-        add_cyl(bm_wood, 0.11, 0.07, 6.2, 6, loc=(bx, by + 0.6, WATER_LEVEL + 0.8))
-        add_box(bm_sail, 2.8, 0.18, 3.6, loc=(bx, by + 0.9, WATER_LEVEL + 2.6), rot=(0.08, 0, brot))
-        add_cyl(bm_glow, 0.16, 0.16, 0.34, 6, loc=(bx + math.sin(brot) * 4.2, by + math.cos(brot) * 4.2, WATER_LEVEL + 1.35))
+    # 2 Moored Wooden Scholar Ferry Boats resting cleanly inside the calm harbor basin (BOTH with cream sails & clear of pier!)
+    for bx, by, brot in [(-5.4, -155.8, math.radians(12)), (1.8, -158.0, math.radians(-10))]:
+        b_rm = Matrix.Rotation(brot, 3, "Z")
+        def bp(lx, ly, lz):
+            p = b_rm @ Vector((lx, ly, 0.0))
+            return (bx + p.x, by + p.y, WATER_LEVEL + lz)
+        # Tapered wooden hull + curved deck + stern cabin + mast + cream square sail + warm bow lantern
+        add_box(bm_wood, 2.5, 7.2, 1.15, loc=bp(0.0,  0.0, -0.15), rot=(0, 0, brot))
+        add_box(bm_wood, 1.8, 8.6, 0.85, loc=bp(0.0,  0.0,  0.10), rot=(0, 0, brot))
+        add_box(bm_wood, 2.1, 1.7, 0.95, loc=bp(0.0, -1.6,  0.90), rot=(0, 0, brot))
+        add_cyl(bm_wood, 0.11, 0.07, 6.0, 6, loc=bp(0.0, 0.5, 0.80))
+        add_box(bm_sail, 2.7, 0.20, 3.4, loc=bp(0.0, 0.8, 2.55), rot=(0.08, 0, brot))
+        add_cyl(bm_glow, 0.16, 0.16, 0.34, 6, loc=bp(0.0, 4.0, 1.35))
 
     # ==================== C. EASTERN COASTAL BREAKWATER & ROCKY SEA-STACK ISLETS ====================
     for rx, ry, rad, h in [
@@ -520,10 +554,10 @@ def build_perimeter_edge_framing(col, api):
     for i, a in enumerate(aq_angles):
         # Leave 2 poetic collapsed ruins gaps (indices 5 and 11) so it reads unmistakably as ancient ruins!
         if i in (5, 11):
-            # Stubby broken pier footing in the gap
+            # Stubby broken pier footing aligned tangentially with standing piers!
             px, py = math.cos(a) * aq_r, math.sin(a) * aq_r
             pz = sample_z(px, py)
-            add_box(bm_red_ruin, 3.6, 3.6, 10.0, loc=(px, py, pz - 4.0), rot=(0, 0, a))
+            add_box(bm_red_ruin, 3.8, 4.2, 10.0, loc=(px, py, pz - 4.0), rot=(0, 0, a + math.pi * 0.5))
             continue
         px, py = math.cos(a) * aq_r, math.sin(a) * aq_r
         pz = sample_z(px, py)

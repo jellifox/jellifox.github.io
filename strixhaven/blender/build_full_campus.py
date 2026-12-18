@@ -171,8 +171,8 @@ TERRAIN_STAMPS = [
     dict(name="Dramarium",         shape="box",    cx= -50.0, cy= 126.0, z= 15.0, rx=16.5, ry=13.5, rot=0.16,              blend=11.0),
     dict(name="SilverquillTeach",  shape="box",    cx= -36.0, cy= 166.0, z= 18.0, rx=12.0, ry=10.0, rot=math.radians(-14), blend= 9.0),
     dict(name="SilverquillDorms",  shape="box",    cx=  40.0, cy= 162.0, z= 17.5, rx=13.0, ry=10.5, rot=math.radians(16),  blend= 9.0),
-    # --- 2. QUANDRIX (NORTHEAST) ---
-    dict(name="FractalGardens",    shape="box",    cx= 120.0, cy=  98.0, z=  4.5, rx=32.0, ry=25.0, rot=math.radians(40),  blend=11.0),
+    # --- 2. QUANDRIX (NORTHEAST) — Stamp ONLY Terrace 1 so Terraces 2 & 3 cascade freely above the coastal slope! ---
+    dict(name="FractalGardens",    shape="box",    cx= 107.0, cy=  88.0, z=  4.5, rx=11.0, ry=19.0, rot=math.radians(40),  blend= 8.5),
     dict(name="Arithmodrome",      shape="circle", cx=  88.0, cy= 132.0, z=  6.5, rx=14.5, ry=14.5, rot=0.0,               blend=10.0),
     dict(name="TorusBay",          shape="circle", cx= 164.0, cy= 138.0, z=-13.5, rx=30.0, ry=30.0, rot=0.0,               blend=16.0),
     dict(name="QuandrixTeach",     shape="circle", cx=  88.0, cy=  70.0, z=  6.5, rx=12.5, ry=12.5, rot=0.0,               blend= 9.0),
@@ -350,17 +350,17 @@ def evaluate_terrain(xx, yy):
     z = z * (1.0 - on_island) + (3.0 + n_detail * 0.25) * on_island
 
     # --- HYBRID PERIMETER CONTAINMENT (ZERO BALD EMPTY MARGINS!) ---
-    # 1. South Crescent Bay & Cliff Drop-off: tightens right behind Central South Quarter (y ~ -126) into golden sea!
-    south_bay_sector = angular_sector(-90.0, 0.44)
-    south_coast_r = r + n_macro * 14.0 + n_detail * 4.5 + np.sin(ang * 7.0) * 3.5
-    south_bay_drop = smoothstep(126.0, 146.0, south_coast_r) * south_bay_sector
-    z = z * (1.0 - south_bay_drop) + (-14.0) * south_bay_drop
+    # 1. South Crescent Bay & Cliff Drop-off: smooth semicircular harbor cove behind Central South Quarter!
+    south_bay_sector = angular_sector(-90.0, 0.48)
+    south_coast_r = r + n_macro * 10.0 + n_detail * 3.0 + np.sin(ang * 7.0) * 2.0
+    south_bay_drop = smoothstep(123.0, 139.0, south_coast_r) * south_bay_sector
+    z = z * (1.0 - south_bay_drop) + (-15.0) * south_bay_drop
 
-    # 2. East & Southeast Open Sea Drop-off (keeps far outer terrain ring cleanly submerged below WATER_LEVEL!)
-    east_sea_sector = angular_sector(-10.0, 1.15)
-    jagged_r = r + n_macro * 32.0 + n_detail * 10.0 + np.sin(ang * 5.0) * 10.0
-    east_sea = smoothstep(182.0, 214.0, jagged_r) * east_sea_sector
-    z = z * (1.0 - east_sea) + (-16.5) * east_sea
+    # 2. East & Southeast Open Sea Drop-off (guarantees outer disk edge stays cleanly submerged below WATER_LEVEL!)
+    east_sea_sector = angular_sector(-14.0, 1.25)
+    jagged_r = r + n_macro * 30.0 + n_detail * 9.0 + np.sin(ang * 5.0) * 9.0
+    east_sea = np.clip(smoothstep(182.0, 212.0, jagged_r) * np.minimum(1.0, east_sea_sector * 1.45), 0.0, 1.0)
+    z = z * (1.0 - east_sea) + (-17.0) * east_sea
 
     # 3. West & North Dramatic Stratified Mountain & Canyon Rim Framing (Lorehold NW, Prismari SW, Silverquill N!)
     # Sculpted stratified escarpment rises behind outer colleges to frame the horizon like a Ghibli/Ligne Claire diorama
@@ -869,23 +869,33 @@ def make_empty(name, col, loc):
     return e
 
 
-def add_waterfall_ribbon(name, col, mat, loc, w, h, rz):
+def add_waterfall_ribbon(name, col, mat, top_loc, drop_h, w, out_ang):
+    """
+    Physically anchored curved waterfall ribbon:
+      - `top_loc = (x, y, z_top)` sits at the cliff/terrace crest lip
+      - `drop_h` plunges straight down from `z_top` to the pool below
+      - `out_ang` is the exact world XY angle the water pours OUTWARD toward!
+      - Blender UV V=(1 - tv) so glTF V-flip yields vUv.y=0 at TOP, 1 at BOTTOM (true downward flow!).
+    """
     bm_wf = bmesh.new()
     uv_layer = bm_wf.loops.layers.uv.new("UVMap")
     rows = []
-    for iv in range(9):
-        tv = iv / 8.0
-        out_y = math.sin(tv * math.pi * 0.5) * 1.6
-        z = (0.5 - tv) * h
+    for iv in range(11):
+        tv = iv / 10.0
+        # Start tucked 1.6m inside the cliff/terrace lip so corners NEVER poke out in mid-air!
+        out_y = -1.6 + math.sin(tv * math.pi * 0.5) * 3.8
+        z = -tv * drop_h
         rows.append((bm_wf.verts.new((-w * 0.5, out_y, z)), bm_wf.verts.new((w * 0.5, out_y, z)), tv))
-    for iv in range(8):
+    for iv in range(10):
         a0, a1, tv0 = rows[iv]
         b0, b1, tv1 = rows[iv + 1]
         f = bm_wf.faces.new((a0, a1, b1, b0))
-        for loop, uv in zip(f.loops, [(0, tv0), (1, tv0), (1, tv1), (0, tv1)]):
+        for loop, uv in zip(f.loops, [(0.0, 1.0 - tv0), (1.0, 1.0 - tv0), (1.0, 1.0 - tv1), (0.0, 1.0 - tv1)]):
             loop[uv_layer].uv = uv
     bmesh.ops.recalc_face_normals(bm_wf, faces=bm_wf.faces[:])
-    create_obj(name, bm_wf, col, PAL["waterfall"], "#ffffff", mat=mat, smooth=True, loc=loc, rot=(0, 0, rz), ao_base=0.0)
+    # Map local +Y to (cos(out_ang), sin(out_ang)) => rz = out_ang - pi/2
+    rz = out_ang - math.pi * 0.5
+    create_obj(name, bm_wf, col, PAL["waterfall"], "#ffffff", mat=mat, smooth=True, loc=top_loc, rot=(0, 0, rz), ao_base=0.0)
 
 
 # ---------------------------------------------------------------------------
@@ -1042,19 +1052,24 @@ def build_full_terrain_and_hydrology(col):
         bm_sr = build_sculpted_rock(sc * 1.4, sc * 1.15, sc * 3.0, seed=900 + idx * 17)
         create_obj(f"Lagoon_SeaRock_{idx+1}", bm_sr, col, PAL["dawnbow_bot"], PAL["dawnbow_top"], loc=(rx, ry, WATER_LEVEL + sc * 0.4), tex_slug="02_star_arch_basalt", tile_m=10.0)
 
-    # Cascading Cel Waterfalls across Central Chasm, Prismari, Lorehold & Quandrix
+    # Cascading Cel Waterfalls — z_top sampled AT the cliff face (minus 0.8m) so crests tuck cleanly into rock!
     wf_mat = get_emissive_mat("Mat_Waterfall_Flow", PAL["waterfall"], strength=0.62)
-    for name, loc, w, h, rz in [
-        ("WATERFALL_West_Main",   (-42.0,   7.5, -1.8), 10.0, 15.0, math.radians(16)),
-        ("WATERFALL_East_Main",   ( 42.5,   6.5, -1.5), 10.0, 15.5, math.radians(-16)),
-        ("WATERFALL_Island_SW",   (-19.0, -15.5, -3.0),  5.2, 12.2, math.radians(-50)),
-        ("WATERFALL_Island_SE",   ( 19.0, -15.0, -3.0),  5.2, 12.2, math.radians(50)),
-        ("WATERFALL_Prismari_1",  (-76.0, -58.0,  2.5),  8.5, 13.5, math.radians(40)),
-        ("WATERFALL_Lorehold_1",  (-54.0,  40.0,  1.5),  7.5, 13.0, math.radians(-42)),
-        ("WATERFALL_Quandrix_1",  (132.0, 108.0, -2.5), 11.0,  8.5, math.radians(-42)),
-        ("WATERFALL_Quandrix_2",  (144.0, 118.0, -5.8), 13.0,  7.0, math.radians(-42)),
-    ]:
-        add_waterfall_ribbon(name, col, wf_mat, loc, w, h, rz)
+    waterfall_specs = [
+        # Central Chasm Rim waterfalls tucked cleanly beneath cliff rim & clear of East/West bridges!
+        ("WATERFALL_West_Main",  (-47.5,  15.5, min(3.8, sample_z(-47.5,  15.5) - 0.8)), 13.8,  7.2, math.radians(-16)),
+        ("WATERFALL_East_Main",  ( 47.5,  15.0, min(3.8, sample_z( 47.5,  15.0) - 0.8)), 13.8,  7.2, math.radians(196)),
+        ("WATERFALL_South_W",    (-33.5, -34.0, min(3.5, sample_z(-33.5, -34.0) - 0.8)), 13.4,  6.2, math.radians(46)),
+        ("WATERFALL_South_E",    ( 33.5, -34.0, min(3.5, sample_z( 33.5, -34.0) - 0.8)), 13.4,  6.2, math.radians(134)),
+        # Biblioplex Island cliffside cascades pouring OUTWARD into the surrounding lagoon
+        ("WATERFALL_Island_SW",  (-18.5, -15.2, 2.2), 11.8, 4.6, math.radians(-140)),
+        ("WATERFALL_Island_SE",  ( 18.5, -15.2, 2.2), 11.8, 4.6, math.radians(-40)),
+        # Quandrix Fractal Gardens — exact mathematical marble lip edges of Terraces 1, 2 & 3!
+        ("WATERFALL_Quandrix_1", (113.2,  93.4,  5.15),  3.4, 13.0, math.radians(40)),
+        ("WATERFALL_Quandrix_2", (125.5, 103.6,  1.95),  3.6, 14.5, math.radians(40)),
+        ("WATERFALL_Quandrix_3", (137.4, 113.6, -1.65),  8.0, 16.0, math.radians(40)),
+    ]
+    for name, top_loc, drop_h, w, out_ang in waterfall_specs:
+        add_waterfall_ribbon(name, col, wf_mat, top_loc, drop_h, w, out_ang)
 
 
 # ---------------------------------------------------------------------------
@@ -1122,14 +1137,14 @@ def build_biblioplex_and_dawnbow(col):
             add_arched_portal(bm_trim, bm_wood, bm_gold, bm_win, front_p, rz, width=3.2, height=5.8)
             add_framed_window(bm_trim, bm_frame, bm_win, front_p + Vector((0, 0, 6.8)), rz, width=2.4, height=4.0, arched=True, cols=2, rows=2)
 
-    # Flying Buttresses & Outer Needle Turrets
+    # Flying Buttresses & Outer Needle Turrets (dv = p_in - p_out points INWARD along ang + pi!)
     for i in range(8):
         ang = math.radians(i * 45 + 22.5)
         p_out = Vector((math.cos(ang) * 15.2, math.sin(ang) * 15.2, drum_z + 9.4))
         p_in  = Vector((math.cos(ang) * 8.4,  math.sin(ang) * 8.4,  drum_z + 18.6))
         dv = p_in - p_out
         pitch = math.atan2(dv.z, math.hypot(dv.x, dv.y))
-        add_box(bm_trim, dv.length, 0.76, 1.30, loc=(p_out + p_in) * 0.5, rot=(0, -pitch, ang), center_z=True)
+        add_box(bm_trim, dv.length, 0.76, 1.30, loc=(p_out + p_in) * 0.5, rot=(0, -pitch, ang + math.pi), center_z=True)
         add_box(bm_stone, 2.0, 2.0, 5.6, loc=(p_out.x, p_out.y, drum_z + 9.0), rot=(0, 0, ang))
         add_cyl(bm_roof, 1.48, 0.05, 7.0, 4, loc=(p_out.x, p_out.y, drum_z + 14.5), rot=(0, 0, ang + math.pi * 0.25))
         add_cyl(bm_gold, 0.16, 0.02, 1.5, 6, loc=(p_out.x, p_out.y, drum_z + 21.4))
@@ -1371,9 +1386,12 @@ def build_bridges(col):
     build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (17.5, 0.0), (49.5, 2.5), width=4.8, deck_z0=4.8, deck_z1=7.6, arches=4, obelisks=True)
     # 3. WEST CHASM VIADUCT -> Bow's End Tavern
     build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (-17.5, 0.0), (-49.0, -6.5), width=4.8, deck_z0=4.8, deck_z1=7.6, arches=4, obelisks=True)
-    # 4. NORTH CHASM BRIDGE + SILVERQUILL NORTHERN MOAT CAUSEWAY
+    # 4. NORTH CHASM BRIDGE + SEAMLESS BRIDGEHEAD TERRACE + SILVERQUILL NORTHERN MOAT CAUSEWAY
+    # Causeway lands cleanly at y=114.0 (z=15.0) where Silverquill Grand Marble Stairway ascends to Grandloft Hall!
     build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (0.0, 17.5), (0.0, 56.0), width=5.6, deck_z0=4.8, deck_z1=7.2, arches=4, obelisks=True)
-    build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (0.0, 62.0), (0.0, 128.0), width=6.4, deck_z0=7.5, deck_z1=18.2, arches=6, obelisks=True)
+    add_box(bm_stone, 8.6, 10.0, 14.0, loc=(0.0, 59.0, 7.35 - 14.0))
+    add_box(bm_trim,  9.2, 10.6,  0.55, loc=(0.0, 59.0, 7.25))
+    build_viaduct(bm_stone, bm_trim, bm_gold, bm_flame, (0.0, 62.0), (0.0, 114.0), width=6.4, deck_z0=7.4, deck_z1=15.0, arches=5, obelisks=True)
 
     create_obj("Viaduct_Bridges_Masonry", bm_stone, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=15.0, uv_band="limestone")
     create_obj("Viaduct_Bridges_Trim", bm_trim, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=13.0, uv_band="limestone")
@@ -1556,9 +1574,9 @@ def build_campus_life(col):
     create_obj("Firejolt_WindowFrames", bm_frame, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)
     create_obj("Firejolt_Windows", bm_win, col, PAL["window_warm"], "#fff2c6", mat=mat_win, ao_base=0.0)
 
-    # --- B. BOW'S END TAVERN (Deep Retaining Plinth + 3D Oak Beams + Real Mullioned Windows!) ---
+    # --- B. BOW'S END TAVERN (Deep Retaining Plinth + 3D Oak Beams + Properly Rotated Chimney & Road-Facing Entrance!) ---
     tx, ty, tz = -58.0, -10.0, 7.5
-    t_rot = math.radians(22)
+    t_rot = math.radians(36)
     t_rm = Matrix.Rotation(t_rot, 3, "Z")
     bm_tb, bm_tp, bm_tt, bm_tr, bm_tg, bm_tf, bm_tw = (
         bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
@@ -1576,9 +1594,10 @@ def build_campus_life(col):
             add_box(bm_tt, 0.24, 0.24, 3.45, loc=(tx + p.x, ty + p.y, tz + 0.55), rot=(0, 0, t_rot))
     for z_beam in (0.65, 2.15, 3.75):
         add_box(bm_tt, 6.96, 4.66, 0.22, loc=(tx, ty, tz + z_beam), rot=(0, 0, t_rot))
-    add_box(bm_tb, 1.0, 1.0, 7.0, loc=(tx - 2.2, ty + 1.4, tz + 0.4), rot=(0, 0, t_rot))
+    p_chim = t_rm @ Vector((-2.2, 1.35, 0))
+    add_box(bm_tb, 1.0, 1.0, 7.0, loc=(tx + p_chim.x, ty + p_chim.y, tz + 0.4), rot=(0, 0, t_rot))
 
-    # Real Tavern Door & Mullioned Windows
+    # Real Tavern Door & Mullioned Windows facing approaching promenade
     pd = t_rm @ Vector((1.8, -3.52, 0))
     add_arched_portal(bm_tb, bm_tt, bm_tg, bm_tw, (tx + pd.x, ty + pd.y, tz + 0.58), t_rot, width=1.15, height=2.1)
     for wx_o in (-2.2, -0.1):
@@ -1593,22 +1612,28 @@ def build_campus_life(col):
     create_obj("BowsEnd_WindowFrames", bm_tf, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)
     create_obj("BowsEnd_Windows", bm_tw, col, PAL["window_warm"], "#fff2c6", mat=mat_win, ao_base=0.0)
 
-    # --- C. CAPTAIN DAPPLEWING'S MANOR ---
+    # --- C. CAPTAIN DAPPLEWING'S MANOR (Properly Rotated Corner Turret + Recessed Front Oak Portal!) ---
     mx, my, mz = -68.0, 16.0, 8.0
     m_rot = math.radians(-18)
     m_rm = Matrix.Rotation(m_rot, 3, "Z")
-    bm_ms, bm_mr, bm_mf, bm_mw = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    bm_ms, bm_mr, bm_mf, bm_mw, bm_md, bm_mg = (
+        bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    )
     add_retaining_skirt_box(bm_ms, 9.4, 6.2, mz, depth=10.0, loc=(mx, my), rot_z=m_rot)
     add_box(bm_ms, 8.6, 5.2, 4.2, loc=(mx, my, mz), rot=(0, 0, m_rot))
     add_gable_roof(bm_mr, 9.2, 5.8, 3.1, loc=(mx, my, mz + 4.15), rot_z=m_rot)
-    add_cyl(bm_ms, 1.6, 1.5, 6.8, 10, loc=(mx + 4.1, my - 1.5, mz))
-    add_cyl(bm_mr, 1.9, 0.05, 3.8, 10, loc=(mx + 4.1, my - 1.5, mz + 6.75))
-    for wx_o in (-2.4, 0.0, 2.4):
+    p_mtur = m_rm @ Vector((4.1, -1.6, 0))
+    add_cyl(bm_ms, 1.6, 1.5, 6.8, 10, loc=(mx + p_mtur.x, my + p_mtur.y, mz))
+    add_cyl(bm_mr, 1.9, 0.05, 3.8, 10, loc=(mx + p_mtur.x, my + p_mtur.y, mz + 6.75))
+    p_mdoor = m_rm @ Vector((0.0, -2.62, 0))
+    add_arched_portal(bm_ms, bm_md, bm_mg, bm_mw, (mx + p_mdoor.x, my + p_mdoor.y, mz), m_rot, width=1.4, height=2.4)
+    for wx_o in (-2.6, 2.2):
         pw = m_rm @ Vector((wx_o, -2.62, 0))
         add_framed_window(bm_ms, bm_mf, bm_mw, (mx + pw.x, my + pw.y, mz + 1.5), m_rot, width=1.05, height=1.55, arched=True, cols=2, rows=2)
     create_obj("DapplewingManor_Walls", bm_ms, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=11.0, uv_band="limestone")
-    # Clean dark-slate manor roof (distinct from Biblioplex copper!)
     create_obj("DapplewingManor_Roof", bm_mr, col, PAL["tavern_roof_b"], PAL["tavern_roof_t"], mat=mat_cel)
+    create_obj("DapplewingManor_Door", bm_md, col, PAL["timber_b"], PAL["timber_t"], mat=mat_cel)
+    create_obj("DapplewingManor_Gold", bm_mg, col, PAL["gold_bot"], PAL["gold_top"], mat=mat_cel)
     create_obj("DapplewingManor_Frames", bm_mf, col, PAL["iron_frame_b"], PAL["iron_frame_t"], mat=mat_cel)
     create_obj("DapplewingManor_Windows", bm_mw, col, PAL["window_warm"], "#fff2c6", mat=mat_win, ao_base=0.0)
 
@@ -1730,8 +1755,8 @@ def build_quandrix_college(col):
         add_pointed_arch(bm_stone, 4.2, 7.4, 0.60, 1.2, segs=10, loc=(ax, ay, fz + 1.05), rot_z=a + math.pi * 0.5)
         add_box(bm_trim, 4.6, 1.45, 0.65, loc=(ax, ay, fz + 8.45), rot=(0, 0, a + math.pi * 0.5))
 
-    # Ascending geometric ramp viaduct extending from Fractal Gardens out toward Torus Hall!
-    build_viaduct(bm_stone, bm_trim, bm_gold, bm_pool, (124.0, 102.0), (154.0, 128.0), width=5.0, deck_z0=3.2, deck_z1=7.8, arches=4, obelisks=False)
+    # Ascending geometric ramp viaduct springing seamlessly from Terrace 1 -> over Terraces 2 & 3 -> into Torus Hall!
+    build_viaduct(bm_stone, bm_trim, bm_gold, bm_pool, (114.5, 94.5), (154.0, 128.0), width=5.0, deck_z0=5.0, deck_z1=8.2, arches=5, obelisks=False)
 
     # B. THE ARITHMODROME (+88, +132, z=6.5) — Floating Solid-Water 10ft Cube inside Geometric Stone Rings!
     ax, ay, az = 88.0, 132.0, 6.5
@@ -1794,10 +1819,10 @@ def build_witherbloom_college(col):
         bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     )
 
-    # Winding wooden boardwalk piers connecting Stadium Rim -> Conservatory -> Widdershins -> Detention Bog!
+    # Unified non-overlapping winding bog-oak boardwalk connecting Potion Hall plinth -> Conservatory -> Widdershins -> Detention Bog!
     boardwalk_pts = [
-        (82.0, -18.0), (94.0, -44.0), (104.0, -72.0), (104.0, -90.0),
-        (120.0, -102.0), (134.0, -114.0), (154.0, -90.0), (168.0, -64.0)
+        (104.0, -58.0), (104.0, -76.0), (104.0, -88.0),
+        (119.0, -102.0), (134.0, -114.0), (149.0, -93.0), (164.0, -68.0)
     ]
     bw_z = WATER_LEVEL + 1.6
     for i in range(len(boardwalk_pts) - 1):
@@ -2035,9 +2060,9 @@ def build_lorehold_college(col):
         add_cyl(bm_terra, 1.5, 0.35, 16.5, 4, loc=(kx + ox, ky + oy, kz + 2.0), rot=(0, 0, math.pi * 0.25))
         add_cyl(bm_gold,  0.42, 0.03, 2.2, 4, loc=(kx + ox, ky + oy, kz + 18.5), rot=(0, 0, math.pi * 0.25))
 
-    # C. PILLARDROP CLIFFSIDE (-102, +110, z=16.5) — Cliff-Carved Archaeological Temple & Ruin Pillars!
+    # C. PILLARDROP CLIFFSIDE (-102, +110, z=16.5) — Cliff-Carved Temple facing SE toward Effigy Row & Camera!
     px, py, pz = -102.0, 110.0, 16.5
-    p_rot = math.radians(-35)
+    p_rot = math.radians(35)
     p_rm = Matrix.Rotation(p_rot, 3, "Z")
     add_retaining_skirt_box(bm_terra, 22.0, 16.0, pz + 0.5, depth=18.0, loc=(px, py), rot_z=p_rot)
     add_box(bm_terra, 18.0, 11.0, 11.5, loc=(px, py, pz + 0.5), rot=(0, 0, p_rot))
@@ -2159,8 +2184,8 @@ def build_foliage_and_torches(col):
 # ---------------------------------------------------------------------------
 def build_markers(col):
     stops = {
-        # Global University Overview (sweeping panorama capturing Southern Harbor + Lighthouse + Seawall + 3D Roads + Central + 5 Colleges + Aqueduct Rim!)
-        "Overview":           {"poi": (  0.0,  -34.0, 14.0), "cam": (-10.0, -242.0, 104.0)},
+        # Global University Overview (sweeping panorama capturing Southern Harbor Quay + Lighthouse + Seawall + 3D Roads + Central + 5 Colleges + Aqueduct Rim!)
+        "Overview":           {"poi": (  0.0,  -40.0, 12.0), "cam": (-12.0, -256.0, 108.0)},
         # --- 0. CENTRAL CAMPUS (Overview + 9 Landmarks: Classics + Trinity Quad + Baroque Dorms + Student Life!) ---
         "Campus_Central":     {"poi": (  0.0,  -42.0, 14.0), "cam": (-22.0, -162.0, 66.0)},
         "Biblioplex":         {"poi": (  0.0,    0.0, 26.0), "cam": (-44.0,  -66.0, 42.0)},
@@ -2173,7 +2198,7 @@ def build_markers(col):
         "BowsEndTavern":      {"poi": (-58.0,  -10.0, 10.0), "cam": (-34.0,  -36.0, 21.0)},
         "Stadium":            {"poi": ( 66.0,    4.0, 13.0), "cam": ( 30.0,  -38.0, 30.0)},
         # --- 1. SILVERQUILL (Overview + 5 Landmarks) ---
-        "Campus_Silverquill": {"poi": (  0.0,  144.0, 28.0), "cam": (  0.0,   44.0, 84.0)},
+        "Campus_Silverquill": {"poi": (  0.0,  146.0, 34.0), "cam": (  0.0,   14.0, 106.0)},
         "GrandloftHall":      {"poi": (  0.0,  148.0, 34.0), "cam": (-28.0,   86.0, 48.0)},
         "RoseStage":          {"poi": ( 52.0,  122.0, 19.0), "cam": ( 22.0,   84.0, 34.0)},
         "Dramarium":          {"poi": (-50.0,  126.0, 21.0), "cam": (-30.0,   84.0, 35.0)},
@@ -2183,7 +2208,7 @@ def build_markers(col):
         "Campus_Quandrix":    {"poi": (122.0,   98.0, 10.0), "cam": ( 48.0,   28.0, 68.0)},
         "TorusHall":          {"poi": (164.0,  138.0, 18.5), "cam": (106.0,   84.0, 40.0)},
         "Arithmodrome":       {"poi": ( 88.0,  132.0, 15.0), "cam": ( 52.0,   92.0, 30.0)},
-        "FractalGardens":     {"poi": (114.0,   94.0,  6.0), "cam": ( 68.0,   54.0, 34.0)},
+        "FractalGardens":     {"poi": (126.0,  106.0,  4.0), "cam": (166.0,   62.0, 44.0)},
         "QuandrixTeach":      {"poi": ( 88.0,   70.0, 14.0), "cam": ( 56.0,   38.0, 28.0)},
         "QuandrixDorms":      {"poi": (132.0,   52.0, 10.0), "cam": (104.0,   18.0, 26.0)},
         # --- 3. WITHERBLOOM (Overview + 5 Landmarks) ---
@@ -2199,7 +2224,7 @@ def build_markers(col):
         "OpusWalk":           {"poi": ( -96.0, -78.0, 14.0), "cam": (-60.0,  -44.0, 30.0)},
         "Furygale":           {"poi": (-118.0,-160.0, 28.0), "cam": (-78.0, -118.0, 46.0)},
         "PrismariTeach":      {"poi": (-122.0, -60.0, 19.0), "cam": (-108.0, -96.0, 29.0)},
-        "PrismariDorms":      {"poi": (-176.0, -76.0, 26.0), "cam": (-136.0, -48.0, 38.0)},
+        "PrismariDorms":      {"poi": (-176.0, -76.0, 26.0), "cam": (-158.0, -40.0, 34.0)},
         # --- 5. LOREHOLD (Overview + 5 Landmarks) ---
         "Campus_Lorehold":    {"poi": (-138.0, 100.0, 24.0), "cam": (-54.0,   24.0, 74.0)},
         "KollemaHall":        {"poi": (-158.0, 128.0, 32.0), "cam": (-110.0,  76.0, 48.0)},

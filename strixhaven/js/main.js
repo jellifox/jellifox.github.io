@@ -337,15 +337,17 @@ function createCelWaterfallMaterial() {
       uniform vec3 uFoam;
       varying vec2 vUv;
       void main() {
-        float s1 = sin(vUv.x * 26.0 + sin(vUv.y * 7.0 - uTime * 3.2)) * 0.5 + 0.5;
-        float s2 = sin(vUv.y * 14.0 - uTime * 4.4 + vUv.x * 8.0) * 0.5 + 0.5;
-        float raw = s1 * 0.6 + s2 * 0.4;
-        float band = step(0.46, raw) * 0.55 + step(0.75, raw) * 0.45;
-        float topLip = smoothstep(0.14, 0.0, vUv.y);
-        float botSplash = smoothstep(0.80, 0.98, vUv.y);
-        vec3 col = mix(uAqua, uFoam, clamp(band + topLip + botSplash, 0.0, 1.0));
-        float edge = smoothstep(0.0, 0.09, vUv.x) * smoothstep(1.0, 0.91, vUv.x);
-        gl_FragColor = vec4(col, (0.86 + 0.14 * botSplash) * edge);
+        // vUv.y = 0.0 at TOP crest, 1.0 at BOTTOM plunge splash (downward flow!)
+        float vDown = vUv.y;
+        float streak1 = sin(vUv.x * 22.0 + sin(vDown * 6.0 - uTime * 3.0) * 0.7) * 0.5 + 0.5;
+        float streak2 = sin(vDown * 16.0 - uTime * 4.6 + sin(vUv.x * 12.0)) * 0.5 + 0.5;
+        float raw = streak1 * 0.65 + streak2 * 0.35;
+        float band = step(0.52, raw) * 0.45 + step(0.78, raw) * 0.55;
+        float topLip = smoothstep(0.16, 0.0, vDown) * 0.85;
+        float botSplash = smoothstep(0.78, 0.99, vDown);
+        vec3 col = mix(uAqua, uFoam, clamp(band * 0.72 + topLip + botSplash, 0.0, 1.0));
+        float edge = smoothstep(0.0, 0.11, vUv.x) * smoothstep(1.0, 0.89, vUv.x);
+        gl_FragColor = vec4(col, (0.84 + 0.16 * botSplash) * edge);
       }
     `,
   });
@@ -652,7 +654,8 @@ function mountWorld(object, sourceLabel) {
         child.material = lagoonMat;
         child.castShadow = false;
         child.receiveShadow = true;
-        excludeFromOutline.push(child);
+        // Keep water IN the depth/normal pass so it cleanly occludes underwater pier pilings,
+        // submerged bog roots, and the outer underwater terrain disk rim!
         return;
       }
 
@@ -1227,5 +1230,5 @@ function animate() {
   composer.render();
 }
 
-loadCampusGLB('./assets/strixhaven_campus.glb?v=dark11', 'Blender 六区完整校园 · 阶梯台地/石板大道/海湾群山全实装', true);
+loadCampusGLB('./assets/strixhaven_campus.glb?v=dark14', 'Blender 六区完整校园 · 阶梯台地/石板大道/海湾群山全实装', true);
 animate();

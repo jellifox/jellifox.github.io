@@ -241,14 +241,15 @@ def build_central_baroque_dorms(col, api):
         a = rot + 2.0 * math.pi * k / 8
         api["add_framed_window"](bm_trim, bm_frame, bm_win, wp(math.cos(a) * 4.2, math.sin(a) * 4.2, cup_z + 0.5), a + math.pi * 0.5, 1.15, 2.0, arched=True, cols=1, rows=2)
 
-    # Formal Baroque Front Parterre Hedges & Sweeping Balustrade Steps (North side)
-    for lx in (-9.5, 9.5):
-        api["add_box"](bm_hedge, 6.4, 2.6, 0.85, loc=wp(lx, 12.6, 0.65), rot=(0, 0, rot))
-    for st in range(3):
-        api["add_box"](bm_trim, 8.4, 1.1, 0.35, loc=wp(0, 12.5 + st * 0.7, 0.45 - st * 0.14), rot=(0, 0, rot))
-    for sx_u in (-4.6, 4.6):
-        api["add_cyl"](bm_trim, 0.45, 0.36, 1.6, 8, loc=wp(sx_u, 13.6, 0.55))
-        api["add_cyl"](bm_gold, 0.32, 0.42, 0.65, 8, loc=wp(sx_u, 13.6, 2.15))
+    # Formal Baroque Parterre Hedges & Sweeping Balustrade Steps on BOTH North (Avenue) & South (Harbor Overlook) facades!
+    for sy_g in (1.0, -1.0):
+        for lx in (-9.5, 9.5):
+            api["add_box"](bm_hedge, 6.4, 2.6, 0.85, loc=wp(lx, sy_g * 12.6, 0.65), rot=(0, 0, rot))
+        for st in range(3):
+            api["add_box"](bm_trim, 8.4, 1.1, 0.35, loc=wp(0, sy_g * (12.5 + st * 0.7), 0.45 - st * 0.14), rot=(0, 0, rot))
+        for sx_u in (-4.6, 4.6):
+            api["add_cyl"](bm_trim, 0.45, 0.36, 1.6, 8, loc=wp(sx_u, sy_g * 13.6, 0.55))
+            api["add_cyl"](bm_gold, 0.32, 0.42, 0.65, 8, loc=wp(sx_u, sy_g * 13.6, 2.15))
 
     api["create_obj"]("BaroqueDorms_Masonry", bm_stone, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=13.0, uv_band="limestone")
     api["create_obj"]("BaroqueDorms_Trim", bm_trim, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=11.0, uv_band="limestone")
@@ -473,17 +474,21 @@ def build_five_college_halls_and_dorms(cols, api):
     c_wb = cols["witherbloom"]
     bm_ww, bm_wr, bm_ws, bm_wf, bm_wg, bm_wn = (bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new())
 
-    # A. Witherbloom Potioncraft & Herbology Workshop Hall (104.0, -54.0, z=-5.5) — Clean Bog-Oak + Stone Hearth!
+    # A. Witherbloom Potioncraft & Herbology Workshop Hall (104.0, -54.0, z=-5.5) — Dual-Faced Entrance & Windows!
     wx, wy, wz = 104.0, -54.0, -5.5
+    w_rot = math.radians(-26)
     api["add_retaining_skirt_cyl"](bm_ws, 9.6, wz + 0.5, depth=8.0, segs=16, loc=(wx, wy))
-    api["add_box"](bm_ww, 11.6, 7.6, 4.4, loc=(wx, wy, wz + 0.5), rot=(0, 0, math.radians(-18)))
-    api["add_gable_roof"](bm_wr, 12.6, 8.8, 3.6, loc=(wx, wy, wz + 4.85), rot_z=math.radians(-18))
-    # Twin tall stone alchemy furnace chimneys + open herb-drying timber shed
-    api["add_box"](bm_ws, 1.3, 1.3, 10.0, loc=_local_to_world(wx, wy, wz + 0.5, math.radians(-18), -4.2, 2.4), rot=(0, 0, math.radians(-18)))
-    api["add_box"](bm_ws, 1.3, 1.3,  9.2, loc=_local_to_world(wx, wy, wz + 0.5, math.radians(-18),  4.2, 2.4), rot=(0, 0, math.radians(-18)))
-    api["add_arched_portal"](bm_ws, bm_ww, bm_wg, bm_wn, _local_to_world(wx, wy, wz + 0.5, math.radians(-18), 0.0, -3.82), math.radians(-18), width=2.0, height=3.1)
-    for lx in (-3.4, 3.4):
-        api["add_framed_window"](bm_ww, bm_wf, bm_wn, _local_to_world(wx, wy, wz + 1.6, math.radians(-18), lx, -3.82), math.radians(-18), 1.4, 2.0, arched=True, cols=2, rows=2)
+    api["add_box"](bm_ww, 11.6, 7.6, 4.4, loc=(wx, wy, wz + 0.5), rot=(0, 0, w_rot))
+    api["add_gable_roof"](bm_wr, 12.6, 8.8, 3.6, loc=(wx, wy, wz + 4.85), rot_z=w_rot)
+    # Twin tall stone alchemy furnace chimneys placed symmetrically on gable ends (clear of front & rear facades!)
+    api["add_box"](bm_ws, 1.3, 1.3, 10.0, loc=_local_to_world(wx, wy, wz + 0.5, w_rot, -5.3, 0.0), rot=(0, 0, w_rot))
+    api["add_box"](bm_ws, 1.3, 1.3,  9.2, loc=_local_to_world(wx, wy, wz + 0.5, w_rot,  5.3, 0.0), rot=(0, 0, w_rot))
+    # Arched entrances & mullioned workshop windows on BOTH NW (road & camera facing!) and SE (bayou facing!) sides!
+    api["add_arched_portal"](bm_ws, bm_ww, bm_wg, bm_wn, _local_to_world(wx, wy, wz + 0.5, w_rot, 0.0, -3.82), w_rot,           width=2.0, height=3.1)
+    api["add_arched_portal"](bm_ws, bm_ww, bm_wg, bm_wn, _local_to_world(wx, wy, wz + 0.5, w_rot, 0.0,  3.82), w_rot + math.pi, width=2.0, height=3.1)
+    for lx in (-3.2, 3.2):
+        api["add_framed_window"](bm_ww, bm_wf, bm_wn, _local_to_world(wx, wy, wz + 1.6, w_rot, lx, -3.82), w_rot,           1.4, 2.0, arched=True, cols=2, rows=2)
+        api["add_framed_window"](bm_ww, bm_wf, bm_wn, _local_to_world(wx, wy, wz + 1.6, w_rot, lx,  3.82), w_rot + math.pi, 1.4, 2.0, arched=True, cols=2, rows=2)
 
     # B. Witherbloom Bayou Stilt-Root Treehouse Dorms (168.0, -118.0) — 3 Stilted Bog-Oak Cabins + Boardwalk!
     bw_z = -7.4
@@ -537,16 +542,24 @@ def build_five_college_halls_and_dorms(cols, api):
     api["add_cyl"](bm_pb, 1.5, 1.3, 1.4, 8, loc=pp( 5.2, -7.0, 0.6))
     api["add_cyl"](bm_pfr, 0.9, 0.06, 4.2, 6, loc=pp( 5.2, -7.0, 2.0))
 
-    # B. Prismari Cliffside Stepped Atelier Dorms (-176.0, -76.0, z=20.0, rot=24°)
+    # B. Prismari Cliffside Stepped Atelier Dorms (-176.0, -76.0, z=20.0, rot=24°) — Correct Roof Span & Dual-Faced Studio Windows!
     dx, dy, dz, d_rot = -176.0, -76.0, 20.0, math.radians(24)
     def pdp(lx, ly, lz=0.0):
         return _local_to_world(dx, dy, dz, d_rot, lx, ly, lz)
     api["add_retaining_skirt_box"](bm_pb, 22.0, 15.5, dz + 0.6, depth=16.0, loc=(dx, dy), rot_z=d_rot)
     for ox, oz, h in [(-6.2, 0.6, 5.8), (0.0, 2.4, 7.2), (6.2, 4.2, 6.4)]:
-        api["add_box"](bm_pb, 5.8, 8.6, h, loc=pdp(ox, 0, oz), rot=(0, 0, d_rot))
-        api["add_gable_roof"](bm_pc, 6.4, 9.4, 3.0, loc=pdp(ox, 0, oz + h - 0.1), rot_z=d_rot + math.pi * 0.5)
-        api["add_framed_window"](bm_pg, bm_pf, bm_pw, pdp(ox, -4.32, oz + 1.8), d_rot, 2.4, 3.2, arched=True, cols=3, rows=2)
+        # Ground every stepped tower solidly onto the z=0.6 basalt plinth (ZERO floating tower corners!)
+        total_h = (oz - 0.6) + h
+        api["add_box"](bm_pb, 5.8, 8.6, total_h, loc=pdp(ox, 0, 0.6), rot=(0, 0, d_rot))
+        # Ridge runs along tower depth (8.6 -> 9.4) and eaves span tower width (5.8 -> 6.4) when rotated +pi/2!
+        api["add_gable_roof"](bm_pc, 9.4, 6.4, 3.0, loc=pdp(ox, 0, oz + h - 0.1), rot_z=d_rot + math.pi * 0.5)
+        # Studio windows & golden balconies on BOTH SW sea-facing (-Y) AND NE campus/camera-facing (+Y) facades!
+        api["add_framed_window"](bm_pg, bm_pf, bm_pw, pdp(ox, -4.32, oz + 1.8), d_rot,           2.4, 3.2, arched=True, cols=3, rows=2)
         api["add_box"](bm_pg, 3.4, 1.4, 0.35, loc=pdp(ox, -4.9, oz + 1.4), rot=(0, 0, d_rot))
+        api["add_framed_window"](bm_pg, bm_pf, bm_pw, pdp(ox,  4.32, oz + 1.8), d_rot + math.pi, 2.4, 3.2, arched=True, cols=3, rows=2)
+        api["add_box"](bm_pg, 3.4, 1.4, 0.35, loc=pdp(ox,  4.9, oz + 1.4), rot=(0, 0, d_rot))
+    # Arched end-wall studio window on the exposed tall easternmost tower (zero blank end-wall!)
+    api["add_framed_window"](bm_pg, bm_pf, bm_pw, pdp(9.12, 0.0, 6.0), d_rot + math.pi * 0.5, 2.2, 3.2, arched=True, cols=2, rows=2)
 
     api["create_obj"]("Prismari_HallsDorms_Basalt", bm_pb, c_pr, PAL["basalt_bot"], PAL["basalt_top"], mat=mat_cel)
     api["create_obj"]("Prismari_HallsDorms_Copper", bm_pc, c_pr, PAL["prism_copper_b"], PAL["prism_copper_t"], mat=mat_cel)
