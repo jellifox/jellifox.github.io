@@ -43,16 +43,16 @@ from mathutils import Vector, Matrix, Euler
 PARK_VIGNETTE_CLEARANCE = [
     (-24.5, -73.5, 8.5),   # Central SW Owl-Post & Star-Arch Reading Pavilion
     ( 22.5, -71.5, 8.2),   # Central SE Inter-College Club Fair Plaza
-    (-52.0, -40.0, 9.0),   # Central W Cloister Study Pergola & Scrying Basin
-    ( 52.0, -32.0, 11.0),  # Central E Mage Tower Varsity Tailgate & Practice Pitch
+    (-68.0, -26.0, 8.5),   # Central W Cloister Study Pergola & Scrying Basin (flat dry!)
+    ( 90.0,  26.0, 10.5),  # Central E Mage Tower Varsity Tailgate & Practice Pitch (flat dry meadow!)
     (-36.0,  56.0, 9.0),   # Central NW Star-Arch Astrolabe Belvedere
     ( 38.0,  56.0, 10.5),  # Central NE Five-Founders Fountain & Laurel Court
     (-24.0, 108.0, 7.5),   # Silverquill West Crossed-Quill Ink-Mirror Salon
     ( 24.0, 108.0, 7.5),   # Silverquill East Open-Air Rhetoric Soapbox
     (106.0,  44.0, 10.5),  # Quandrix Fibonacci Spiral & Tesseract Proof Garden
-    (128.0, -76.0, 9.0),   # Witherbloom Bubbling Cauldron & Toadstool Glade
-    (-112.0,-124.0, 9.5),  # Prismari Elemental Wave-Flame Rehearsal Stage
-    (-108.0, 78.0, 10.5),  # Lorehold Relic Excavation Camp & Spirit-Bound Ruins
+    (128.0, -76.0, 9.0),   # Witherbloom Bayou Stilt-Deck Cauldron & Toadstool Glade
+    (-152.0,-61.0, 9.0),   # Prismari Elemental Wave-Flame Rehearsal Stage (flat plateau!)
+    (-116.0,144.0, 10.0),  # Lorehold High-Mesa Relic Excavation Camp (flat sunlit mesa!)
 ]
 
 
@@ -74,6 +74,54 @@ def _add_ico(bm, radius, loc, scale=(1.0, 1.0, 1.0), rot=(0.0, 0.0, 0.0)):
         bmesh.ops.rotate(bm, verts=verts, matrix=Euler(rot, "XYZ").to_matrix())
     bmesh.ops.translate(bm, verts=verts, vec=loc)
     return verts
+
+
+def _add_beam_between(bm, p0, p1, w=0.14, h=0.14):
+    """Exact point-to-point 3D rectangular beam using quaternion tracking (ZERO Euler angle bugs!)."""
+    v0, v1 = Vector(p0), Vector(p1)
+    diff = v1 - v0
+    length = diff.length
+    if length < 1e-4:
+        return
+    mid = (v0 + v1) * 0.5
+    q = diff.normalized().to_track_quat("X", "Z")
+    res = bmesh.ops.create_cube(bm, size=1.0)
+    verts = res["verts"]
+    bmesh.ops.scale(bm, verts=verts, vec=(length, w, h))
+    bmesh.ops.rotate(bm, verts=verts, matrix=q.to_matrix())
+    bmesh.ops.translate(bm, verts=verts, vec=mid)
+
+
+def _add_swept_arch_tube(bm, pts, rw=0.34, rh=0.22, segs=6):
+    """Watertight continuous 3D swept sculptural arch ribbon along a polyline (ZERO disconnected floating blocks!)."""
+    vecs = [Vector(p) for p in pts]
+    rings = []
+    n = len(vecs)
+    for i, p in enumerate(vecs):
+        if i == 0:
+            tang = (vecs[1] - vecs[0]).normalized()
+        elif i == n - 1:
+            tang = (vecs[-1] - vecs[-2]).normalized()
+        else:
+            tang = (vecs[i + 1] - vecs[i - 1]).normalized()
+        up_ref = Vector((0.0, 0.0, 1.0))
+        if abs(tang.dot(up_ref)) > 0.94:
+            up_ref = Vector((1.0, 0.0, 0.0))
+        side = tang.cross(up_ref).normalized()
+        normal = side.cross(tang).normalized()
+        ring = []
+        for s in range(segs):
+            a = 2.0 * math.pi * s / segs
+            offset = side * (math.cos(a) * rw) + normal * (math.sin(a) * rh)
+            ring.append(bm.verts.new(p + offset))
+        rings.append(ring)
+    for i in range(n - 1):
+        r0, r1 = rings[i], rings[i + 1]
+        for s in range(segs):
+            s2 = (s + 1) % segs
+            bm.faces.new((r0[s], r0[s2], r1[s2], r1[s]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
 
 
 def _add_scholar_bench(bm_stone, bm_wood, cx, cy, cz, yaw, with_books=False, bm_book=None):
@@ -202,37 +250,29 @@ def _add_five_college_portal_arch(bm_iron, bm_gold, bm_glow, bms_five, p0, p1, z
         bz_i = z_base + height + rise
         _box(bm_gold, 0.66, 0.12, 0.08, (bx_i, by_i, bz_i - 0.12), (0, 0, yaw))
         _box(b_bm,    0.56, 0.08, 1.32, (bx_i, by_i, bz_i - 1.44), (0, 0, yaw))
-        _cyl(bm_gold, 0.28, 0.02, 0.26, 3, (bx_i, by_i, bz_i - 1.70), rot=(0, 0, yaw))
+        _cyl(bm_gold, 0.02, 0.28, 0.26, 3, (bx_i, by_i, bz_i - 1.70), rot=(0, 0, yaw))
 
 
-def _add_varsity_pavilion(bm_wood, bm_slate, bm_accent, bm_gold, cx, cy, cz, rad=3.1, wall_h=2.7, roof_h=3.4):
-    """Dark-Academia Strixhaven Mage Tower varsity command tent (deep slate + gold trim + college spire)."""
+def _add_varsity_pavilion(bm_wood, bm_vellum, bm_slate, bm_accent, bm_gold, cx, cy, cz, rad=3.1, wall_h=2.7, roof_h=3.4):
+    """Dark-Academia Strixhaven Mage Tower varsity command tent (clean flush ribs via exact apex->eave beams!)."""
     for k in range(8):
         a = k * math.pi * 0.25
         _cyl(bm_wood, 0.10, 0.08, wall_h, 5, (cx + math.cos(a) * rad * 0.92, cy + math.sin(a) * rad * 0.92, cz))
-    # Rear dark drapery + gold valance ring
+    # Rear cream-parchment drapery + gilded cornice band
     for k in range(4):
         a = math.radians(150 + k * 45)
-        _box(bm_slate, rad * 0.72, 0.12, wall_h * 0.90, (cx + math.cos(a) * rad * 0.92, cy + math.sin(a) * rad * 0.92, cz), (0, 0, a + math.pi * 0.5))
-    _cyl(bm_gold, rad * 1.02, rad * 1.02, 0.20, 8, (cx, cy, cz + wall_h - 0.08))
-    # Steep Gothic conical pavilion roof in dignified slate-velvet with college accent ribs!
+        _box(bm_vellum, rad * 0.72, 0.12, wall_h * 0.90, (cx + math.cos(a) * rad * 0.92, cy + math.sin(a) * rad * 0.92, cz), (0, 0, a + math.pi * 0.5))
+    _cyl(bm_gold,   rad * 1.03, rad * 1.03, 0.22, 8, (cx, cy, cz + wall_h - 0.08))
+    # Two-tier stately conical pavilion roof (deep slate main canopy + gilded accent ribs hugging slope flush!)
     _cyl(bm_slate,  rad * 1.06, 0.14, roof_h, 8, (cx, cy, cz + wall_h + 0.08))
-    for k in range(4):
-        a = k * math.pi * 0.5
-        mid_r = rad * 0.54
-        slope_pitch = math.atan2(roof_h, rad)
-        _box(
-            bm_accent,
-            0.34,
-            math.hypot(rad * 1.05, roof_h),
-            0.14,
-            (cx + math.cos(a) * mid_r, cy + math.sin(a) * mid_r, cz + wall_h + roof_h * 0.50),
-            (slope_pitch, 0.0, a - math.pi * 0.5),
-            center_z=True,
-        )
+    apex = Vector((cx, cy, cz + wall_h + roof_h + 0.05))
+    for k in range(8):
+        a = k * math.pi * 0.25
+        eave = Vector((cx + math.cos(a) * rad * 1.07, cy + math.sin(a) * rad * 1.07, cz + wall_h + 0.12))
+        _add_beam_between(bm_accent if k % 2 == 0 else bm_gold, apex, eave, w=0.22, h=0.14)
     # Tall brass finial spire + fluttering college pennant
-    _cyl(bm_gold,   0.09, 0.05, 2.3, 6, (cx, cy, cz + wall_h + roof_h - 0.1))
-    _box(bm_accent, 1.55, 0.08, 0.64, (cx + 0.78, cy, cz + wall_h + roof_h + 1.40))
+    _cyl(bm_gold,   0.09, 0.05, 2.2, 6, (cx, cy, cz + wall_h + roof_h - 0.05))
+    _box(bm_accent, 1.55, 0.08, 0.62, (cx + 0.78, cy, cz + wall_h + roof_h + 1.35))
 
 
 def _add_lorehold_tent(bm_wood, bm_cream, bm_crimson, bm_gold, cx, cy, cz, yaw, length=4.2, width=3.0, h=2.55):
@@ -366,9 +406,9 @@ def build_storybook_park_details(col, api, road_clearance_pts):
             _add_star_milestone(bm_stone, bm_obsidian, bm_wood, bm_gold, bm_glow, wx, wy, wz, wyaw)
 
     # =========================================================================
-    # 4. CENTRAL WEST LAWN (-52, -40) — SCHOLAR CLOISTER PERGOLA & SCRYING BASIN
+    # 4. CENTRAL WEST LAWN (-68, -26) — SCHOLAR CLOISTER PERGOLA & SCRYING BASIN
     # =========================================================================
-    wx, wy = -52.0, -40.0
+    wx, wy = -68.0, -26.0
     wz = sample_z(wx, wy) + 0.30
     add_skirt_cyl(bm_stone, 5.4, wz + 0.1, depth=4.5, segs=12, loc=(wx, wy))
     _cyl(bm_stone, 5.3, 5.1, 0.36, 12, (wx, wy, wz - 0.1))
@@ -387,15 +427,15 @@ def build_storybook_park_details(col, api, road_clearance_pts):
     _add_scholar_bench(bm_stone, bm_wood, wx + 3.2, wy - 2.6, wz + 0.25, math.radians(140), with_books=True, bm_book=bm_indigo)
 
     # =========================================================================
-    # 5. CENTRAL EAST LAWN (52, -32) — MAGE TOWER VARSITY TAILGATE & PRACTICE PITCH
+    # 5. CENTRAL EAST MEADOW (90, 26) — MAGE TOWER VARSITY TAILGATE & PRACTICE PITCH
     # =========================================================================
-    fx, fy = 52.0, -32.0
+    fx, fy = 90.0, 26.0
     fz = sample_z(fx, fy) + 0.35
     add_skirt_cyl(bm_stone, 8.2, fz + 0.1, depth=5.0, segs=14, loc=(fx, fy))
     _cyl(bm_stone, 8.1, 7.9, 0.34, 14, (fx, fy, fz - 0.1))
-    # Twin dignified Dark-Academia Mage Tower varsity command pavilions (slate + gold + teal/crimson accents)
-    _add_varsity_pavilion(bm_wood, bm_obsidian, bm_crimson, bm_gold, fx - 3.6, fy + 2.4, fz + 0.24, rad=3.0, wall_h=2.7, roof_h=3.4)
-    _add_varsity_pavilion(bm_wood, bm_obsidian, bm_teal,    bm_gold, fx + 3.8, fy - 1.8, fz + 0.24, rad=2.9, wall_h=2.5, roof_h=3.2)
+    # Twin dignified Dark-Academia Mage Tower varsity command pavilions (flush apex->eave ribs!)
+    _add_varsity_pavilion(bm_wood, bm_vellum, bm_obsidian, bm_crimson, bm_gold, fx - 3.6, fy + 2.4, fz + 0.24, rad=3.0, wall_h=2.7, roof_h=3.4)
+    _add_varsity_pavilion(bm_wood, bm_vellum, bm_obsidian, bm_teal,    bm_gold, fx + 3.8, fy - 1.8, fz + 0.24, rad=2.9, wall_h=2.5, roof_h=3.2)
     # Iconic 3-Ring Mage Tower Practice Goal Frame (tall center gold spire + twin flanking goal hoops!)
     for ox, oy, gh, hr in [(-2.6, -4.4, 5.6, 1.05), (-4.2, -3.6, 4.1, 0.78), (-1.0, -5.2, 4.1, 0.78)]:
         _cyl(bm_gold, 0.10, 0.07, gh, 6, (fx + ox, fy + oy, fz + 0.24))
@@ -513,21 +553,15 @@ def build_storybook_park_details(col, api, road_clearance_pts):
         _box(bm_vellum, 3.6, 3.6, 0.55, (qx, qy, qz + 0.24))
         _box(bm_teal,   3.1, 3.1, 0.14, (qx, qy, qz + 0.72))
         _cyl(bm_gold,   0.18, 0.12, 1.75, 4, (qx, qy, qz + 0.78))
-        # Outer tilted brass cube wireframe (12 edges as crisp beams!)
+        # Outer tilted brass cube wireframe (12 edges connected flush vertex-to-vertex!)
         rot_t = Euler((0.62, 0.48, 0.35), "XYZ").to_matrix()
         tc = Vector((qx, qy, qz + 3.35))
-        hs = 1.15
-        for ax_i in range(3):
-            for s1 in (-hs, hs):
-                for s2 in (-hs, hs):
-                    if ax_i == 0:
-                        mid, dims = Vector((0, s1, s2)), (hs * 2.1, 0.11, 0.11)
-                    elif ax_i == 1:
-                        mid, dims = Vector((s1, 0, s2)), (0.11, hs * 2.1, 0.11)
-                    else:
-                        mid, dims = Vector((s1, s2, 0)), (0.11, 0.11, hs * 2.1)
-                    wp = tc + rot_t @ mid
-                    _box(bm_gold, dims[0], dims[1], dims[2], (wp.x, wp.y, wp.z), (0.62, 0.48, 0.35), center_z=True)
+        hs = 1.12
+        corners = [tc + rot_t @ Vector((sx, sy, sz)) for sx in (-hs, hs) for sy in (-hs, hs) for sz in (-hs, hs)]
+        for i in range(8):
+            for j in range(i + 1, 8):
+                if bin(i ^ j).count("1") == 1:
+                    _add_beam_between(bm_gold, corners[i], corners[j], w=0.11, h=0.11)
         _add_ico(bm_bio, 0.58, (tc.x, tc.y, tc.z))
         # 4 hexagonal slate geometry-proof chalk monoliths around the outer rim!
         for k in range(4):
@@ -550,9 +584,11 @@ def build_storybook_park_details(col, api, road_clearance_pts):
     _add_ico(bm_obsidian, 1.25, (wbx, wby, wbz + 1.55), scale=(1.05, 1.05, 0.82))
     _cyl(bm_obsidian, 1.18, 1.24, 0.24, 10, (wbx, wby, wbz + 2.28))
     _cyl(bm_bio,      0.98, 0.98, 0.16, 10, (wbx, wby, wbz + 2.44))  # Glowing bubbling green brew!
+    tripod_apex = (wbx, wby, wbz + 4.35)
     for k in range(3):
         a = k * (2.0 * math.pi / 3.0) + 0.3
-        _cyl(bm_wood, 0.14, 0.10, 4.4, 6, (wbx + math.cos(a) * 2.0, wby + math.sin(a) * 2.0, wbz + 0.28), rot=(math.sin(a) * 0.42, -math.cos(a) * 0.42, 0.0))
+        base_pt = (wbx + math.cos(a) * 2.1, wby + math.sin(a) * 2.1, wbz + 0.25)
+        _add_beam_between(bm_wood, base_pt, tripod_apex, w=0.18, h=0.18)
     # Hanging dried-herb wooden drying rack + glowing potion-vial shelf
     _cyl(bm_wood, 0.10, 0.08, 2.6, 5, (wbx - 3.0, wby + 1.2, wbz + 0.30))
     _cyl(bm_wood, 0.10, 0.08, 2.6, 5, (wbx - 1.6, wby + 2.8, wbz + 0.30))
@@ -574,42 +610,52 @@ def build_storybook_park_details(col, api, road_clearance_pts):
         _add_ico(bm_amber if is_amber_cap else bm_topiary, mr, (wbx + ox, wby + oy, wbz + 0.30 + mh + 0.16), scale=(1.0, 1.0, 0.50))
 
     # =========================================================================
-    # 11. PRISMARI CLIFFSIDE (-112, -124) — ELEMENTAL WAVE-FLAME REHEARSAL STAGE
+    # 11. PRISMARI PLATEAU (-152, -61) — ELEMENTAL WAVE-FLAME REHEARSAL STAGE
     # =========================================================================
-    prx, pry = -112.0, -124.0
+    prx, pry = -152.0, -61.0
     prz = sample_z(prx, pry) + 0.35
-    add_skirt_cyl(bm_obsidian, 6.4, prz + 0.1, depth=5.5, segs=12, loc=(prx, pry))
-    _cyl(bm_obsidian, 6.2, 6.0, 0.38, 12, (prx, pry, prz - 0.1))
-    _cyl(bm_gold,     4.6, 4.5, 0.14, 12, (prx, pry, prz + 0.28))
-    # Dual sweeping copper-and-crimson sculptural Prismari elemental ribbon arches framing the stage!
+    add_skirt_cyl(bm_obsidian, 6.2, prz + 0.1, depth=5.5, segs=12, loc=(prx, pry))
+    _cyl(bm_obsidian, 6.1, 5.9, 0.38, 12, (prx, pry, prz - 0.1))
+    _cyl(bm_stone,    4.8, 4.6, 0.28, 12, (prx, pry, prz + 0.22))
+    # Dual CONTINUOUS SWEPT sculptural Prismari wave-flame arches solidly anchored into the stage rim!
     for arch_yaw, rib_bm in [(0.45, bm_crimson), (1.95, bm_teal)]:
         rm_a = Matrix.Rotation(arch_yaw, 3, "Z")
-        for k in range(11):
-            t = k / 10.0
+        arch_pts = []
+        gold_pts = []
+        for k in range(17):
+            t = k / 16.0
             ang = t * math.pi
             lx = math.cos(ang) * 5.2
-            lz = math.sin(ang) * 5.6 + 0.4
-            ly = math.sin(ang * 2.0) * 1.15
+            lz = math.sin(ang) * 5.4 + 0.18
+            ly = math.sin(ang * 2.0) * 0.85
             vp = rm_a @ Vector((lx, ly, 0.0))
-            _box(rib_bm, 1.45, 0.42, 0.22, (prx + vp.x, pry + vp.y, prz + lz), (0.25, ang - math.pi * 0.5, arch_yaw), center_z=True)
-            _box(bm_gold, 1.45, 0.14, 0.28, (prx + vp.x, pry + vp.y, prz + lz + 0.16), (0.25, ang - math.pi * 0.5, arch_yaw), center_z=True)
-    # Centerpiece: Dynamic clashing Ice-Crystal & Molten-Flame Twist Sculpture on cracked basalt plinth!
-    _cyl(bm_obsidian, 1.75, 1.45, 1.15, 7, (prx, pry, prz + 0.34))
-    _cyl(bm_bio,  0.65, 0.05, 3.65, 5, (prx - 0.45, pry + 0.15, prz + 1.25), rot=(0.30, -0.35, 0.5))
-    _cyl(bm_glow, 0.62, 0.05, 3.45, 5, (prx + 0.45, pry - 0.15, prz + 1.25), rot=(-0.28, 0.38, 1.3))
-    # Slanted basalt critique boulders + 2 crooked wooden artist easels with bright canvases!
+            arch_pts.append((prx + vp.x, pry + vp.y, prz + lz))
+            gold_pts.append((prx + vp.x, pry + vp.y, prz + lz + 0.24))
+        _add_swept_arch_tube(rib_bm,  arch_pts, rw=0.30, rh=0.20, segs=6)
+        _add_swept_arch_tube(bm_gold, gold_pts, rw=0.12, rh=0.10, segs=5)
+    # Centerpiece: Dynamic clashing Ice-Crystal & Molten-Flame Twist Sculpture on carved basalt plinth!
+    _cyl(bm_obsidian, 1.65, 1.38, 1.10, 7, (prx, pry, prz + 0.45))
+    _cyl(bm_bio,  0.60, 0.05, 3.55, 5, (prx - 0.42, pry + 0.14, prz + 1.35), rot=(0.28, -0.32, 0.5))
+    _cyl(bm_glow, 0.58, 0.05, 3.35, 5, (prx + 0.42, pry - 0.14, prz + 1.35), rot=(-0.26, 0.34, 1.3))
+    # Slanted basalt critique seats + 2 full A-frame wooden artist easels with elemental canvases!
     for k in range(4):
         a = math.radians(k * 90 + 25)
-        _cyl(bm_obsidian, 0.72, 0.58, 0.65, 6, (prx + math.cos(a) * 4.1, pry + math.sin(a) * 4.1, prz + 0.34), rot=(0.12, -0.08, a))
-    for ex, ey, er in [(-3.4, 2.2, -0.6), (3.3, -2.1, 2.4)]:
-        _box(bm_wood,   0.12, 0.12, 2.1, (prx + ex, pry + ey, prz + 0.35), (0.18, 0.12, er))
-        _box(bm_vellum, 1.25, 0.10, 1.45, (prx + ex, pry + ey, prz + 1.10), (0.18, 0, er))
-        _box(bm_crimson if ex < 0 else bm_indigo, 0.82, 0.14, 0.65, (prx + ex, pry + ey, prz + 1.48), (0.18, 0.08, er))
+        _cyl(bm_obsidian, 0.68, 0.56, 0.62, 6, (prx + math.cos(a) * 4.0, pry + math.sin(a) * 4.0, prz + 0.45))
+    for ex, ey, er in [(-3.1, 1.9, -0.6), (3.0, -1.8, 2.4)]:
+        rm_e = Matrix.Rotation(er, 3, "Z")
+        def ep(lx, ly, lz):
+            v = rm_e @ Vector((lx, ly, 0.0))
+            return (prx + ex + v.x, pry + ey + v.y, prz + 0.48 + lz)
+        _add_beam_between(bm_wood, ep(-0.45, 0.0, 0.0), ep(0.0, 0.15, 2.15), 0.10, 0.10)
+        _add_beam_between(bm_wood, ep( 0.45, 0.0, 0.0), ep(0.0, 0.15, 2.15), 0.10, 0.10)
+        _add_beam_between(bm_wood, ep( 0.0, 0.72, 0.0), ep(0.0, 0.15, 2.05), 0.10, 0.10)
+        _box(bm_vellum, 1.18, 0.10, 1.35, ep(0.0, -0.04, 0.68), (0.14, 0, er))
+        _box(bm_crimson if ex < 0 else bm_indigo, 0.78, 0.14, 0.62, ep(0.0, -0.06, 1.05), (0.14, 0.08, er))
 
     # =========================================================================
-    # 12. LOREHOLD MESA (-108, 78) — RELIC EXCAVATION CAMP & SPIRIT-BOUND RUINS
+    # 12. LOREHOLD HIGH MESA (-116, 144) — RELIC EXCAVATION CAMP & SPIRIT-BOUND RUINS
     # =========================================================================
-    lhx, lhy = -108.0, 78.0
+    lhx, lhy = -116.0, 144.0
     lhz = sample_z(lhx, lhy) + 0.35
     add_skirt_cyl(bm_stone, 7.6, lhz + 0.1, depth=5.5, segs=12, loc=(lhx, lhy))
     _cyl(bm_stone, 7.4, 7.2, 0.34, 12, (lhx, lhy, lhz - 0.1))

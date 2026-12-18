@@ -1506,26 +1506,43 @@ def build_archway_commons(col):
     add_cyl(bm_stone, 17.4, 17.0, 0.9, 48, loc=(cx, cy, z0 - 0.1))
     add_cyl(bm_trim,  14.4, 14.2, 0.32, 48, loc=(cx, cy, z0 + 0.65))
 
-    # Canonical Archway Commons: Circular Reflecting Fountain + Cloaked Sage Statue + Radial Star-Arch Halo!
+    # Canonical Archway Commons: Circular Reflecting Fountain + Sculpted Hooded Sage Statue + Crisp Star-Arch Halo!
     add_cyl(bm_trim, 6.2, 6.0, 0.65, 32, loc=(cx, cy, z0 + 0.85))
     add_cyl(bm_pool, 5.4, 5.4, 0.14, 32, loc=(cx, cy, z0 + 1.38))
-    add_cyl(bm_stone, 1.85, 1.55, 1.25, 12, loc=(cx, cy, z0 + 1.35))
-    # Sculpted dark-stone Cloaked Founder Sage Statue holding arcane orb
-    add_cyl(bm_stat, 1.15, 0.62, 3.6, 10, loc=(cx, cy, z0 + 2.55))
-    add_cyl(bm_stat, 0.55, 0.45, 1.05, 10, loc=(cx, cy, z0 + 6.1))
-    add_cyl(bm_gold, 0.10, 0.08, 4.6, 6, loc=(cx + 0.95, cy - 0.2, z0 + 2.6))
-    add_cyl(bm_flame, 0.28, 0.28, 0.28, 8, loc=(cx + 0.95, cy - 0.2, z0 + 7.25), center_z=True)
+    add_cyl(bm_stone, 2.05, 1.72, 1.25, 12, loc=(cx, cy, z0 + 1.35))
+    add_cyl(bm_trim,  1.80, 1.65, 0.25, 12, loc=(cx, cy, z0 + 2.55))
 
-    # Radial Sunburst Halo of 11 Floating Dark-Stone Star-Arch Shards behind the Sage Statue!
-    for i in range(11):
-        t = i / 10.0
-        ang = math.radians(170 - t * 160)
-        sh_r = 4.9 + (0.6 if i % 2 == 0 else 0.0)
+    # Sculpted dark-stone Cloaked Founder Sage Statue (draped robe, shoulders, hooded head, arm holding Star-Arch staff & open tome!)
+    add_cyl(bm_stat, 1.18, 0.72, 3.05, 12, loc=(cx, cy, z0 + 2.75))          # Draped floor-length cloak robe
+    add_cyl(bm_stat, 0.78, 0.92, 0.85, 12, loc=(cx, cy, z0 + 5.65))          # Broad layered scholar mantle/shoulders
+    res_sh = bmesh.ops.create_icosphere(bm_stat, subdivisions=2, radius=0.82)
+    bmesh.ops.scale(bm_stat, verts=res_sh["verts"], vec=(1.22, 0.82, 0.52))
+    bmesh.ops.translate(bm_stat, verts=res_sh["verts"], vec=(cx, cy, z0 + 6.45))
+    # Sculpted rounded stone head tucked inside a pointed Gothic scholar cowl/hood!
+    res_hd = bmesh.ops.create_icosphere(bm_stat, subdivisions=2, radius=0.46)
+    bmesh.ops.translate(bm_stat, verts=res_hd["verts"], vec=(cx, cy - 0.08, z0 + 7.12))
+    add_cyl(bm_stat, 0.56, 0.14, 1.15, 10, loc=(cx, cy + 0.10, z0 + 6.72), rot=(-0.22, 0.0, 0.0))  # Pointed cowl back
+    # Right draped arm extending smoothly to grip the gilded Star-Arch staff
+    add_box(bm_stat, 0.92, 0.36, 0.38, loc=(cx + 0.58, cy - 0.16, z0 + 5.92), rot=(0.0, -0.22, -0.18), center_z=True)
+    # Left forearm cradling an open gilded spellbook against the chest
+    add_box(bm_stat, 0.62, 0.34, 0.32, loc=(cx - 0.45, cy - 0.42, z0 + 5.55), rot=(0.15, 0.22, 0.45), center_z=True)
+    add_box(bm_gold, 0.64, 0.46, 0.14, loc=(cx - 0.35, cy - 0.68, z0 + 5.72), rot=(0.48, 0.12, -0.25), center_z=True)
+    # Gilded Star-Arch Staff passing cleanly through right hand + radiant orb + miniature golden crest
+    add_cyl(bm_gold, 0.10, 0.08, 5.25, 8, loc=(cx + 0.96, cy - 0.22, z0 + 2.75))
+    add_cyl(bm_flame, 0.30, 0.30, 0.30, 10, loc=(cx + 0.96, cy - 0.22, z0 + 8.15), center_z=True)
+    add_cyl(bm_gold, 0.58, 0.58, 0.09, 14, loc=(cx + 0.96, cy - 0.22, z0 + 8.15), rot=(math.pi * 0.5, 0.0, 0.0), center_z=True)
+
+    # Stately Elevated Sunburst Halo of 9 Tapered Obelisk Star-Arch Shards strictly OVER the reflecting pool behind the Sage!
+    for i in range(9):
+        t = i / 8.0
+        ang = math.radians(156 - t * 132)
+        sh_r = 3.55 + (0.35 if i % 2 == 0 else 0.0)
         ex = cx + math.cos(ang) * sh_r
-        ey = cy + 0.6
-        ez = z0 + 3.8 + math.sin(ang) * sh_r
-        sh_len = 1.9 if i == 5 else (1.55 if i % 2 == 0 else 1.05)
-        bm_echo = build_sculpted_rock(0.68, 0.55, sh_len, seed=610 + i * 11, taper_top=0.22)
+        ey = cy + 1.35
+        ez = z0 + 5.65 + math.sin(ang) * sh_r
+        sh_len = 2.35 if i == 4 else (1.75 if i % 2 == 0 else 1.25)
+        bm_echo = bmesh.new()
+        add_cyl(bm_echo, 0.34, 0.08, sh_len, 6, loc=(0, 0, 0), center_z=True)
         rot_e = Vector((math.cos(ang), 0.0, math.sin(ang))).normalized().to_track_quat("Z", "Y").to_euler()
         create_obj(f"FLOAT_Commons_EchoArch_{i+1}", bm_echo, col, PAL["dawnbow_bot"], PAL["dawnbow_top"], mat=mat_cel, loc=(ex, ey, ez), rot=rot_e, tex_slug="02_star_arch_basalt", tile_m=7.0)
 
