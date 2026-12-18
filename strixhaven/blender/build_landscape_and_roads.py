@@ -113,12 +113,78 @@ def _add_3d_stone_road(
             nxt[i] = 0.25 * zs[i - 1] + 0.50 * zs[i] + 0.25 * zs[i + 1]
         zs = nxt
 
-    curb_w = 0.42
+    curb_w = 0.44
+    skirt_depth = 3.6
+    deck_lift = 0.44
+    curb_rise = 0.56 if parapets else 0.30
+    n_pts = len(poly)
+    if n_pts < 2:
+        return
+
+    # Compute smooth mitered left normals at every polyline vertex (ZERO V-notches, ZERO sawtooth corners!)
+    left_vecs = []
+    for i in range(n_pts):
+        if i == 0:
+            dx, dy = poly[1][0] - poly[0][0], poly[1][1] - poly[0][1]
+            l = math.hypot(dx, dy) + 1e-6
+            left_vecs.append((-dy / l, dx / l, 1.0))
+        elif i == n_pts - 1:
+            dx, dy = poly[-1][0] - poly[-2][0], poly[-1][1] - poly[-2][1]
+            l = math.hypot(dx, dy) + 1e-6
+            left_vecs.append((-dy / l, dx / l, 1.0))
+        else:
+            dx0, dy0 = poly[i][0] - poly[i - 1][0], poly[i][1] - poly[i - 1][1]
+            l0 = math.hypot(dx0, dy0) + 1e-6
+            n0x, n0y = -dy0 / l0, dx0 / l0
+            dx1, dy1 = poly[i + 1][0] - poly[i][0], poly[i + 1][1] - poly[i][1]
+            l1 = math.hypot(dx1, dy1) + 1e-6
+            n1x, n1y = -dy1 / l1, dx1 / l1
+            mx_n, my_n = n0x + n1x, n0y + n1y
+            ml = math.hypot(mx_n, my_n)
+            if ml < 1e-4:
+                left_vecs.append((n0x, n0y, 1.0))
+            else:
+                mx_n /= ml
+                my_n /= ml
+                dot = max(0.68, mx_n * n0x + my_n * n0y)
+                left_vecs.append((mx_n, my_n, min(1.42, 1.0 / dot)))
+
+    def _extrude_ribbon(bm, off_l, off_r, z_top_add, z_bot_sub):
+        rings = []
+        for i in range(n_pts):
+            x, y = poly[i]
+            z = zs[i]
+            nx_i, ny_i, ms = left_vecs[i]
+            ol, or_ = off_l * ms, off_r * ms
+            zt = z + z_top_add
+            zb = z - z_bot_sub
+            v0 = bm.verts.new((x + nx_i * ol,  y + ny_i * ol,  zb))
+            v1 = bm.verts.new((x + nx_i * or_, y + ny_i * or_, zb))
+            v2 = bm.verts.new((x + nx_i * or_, y + ny_i * or_, zt))
+            v3 = bm.verts.new((x + nx_i * ol,  y + ny_i * ol,  zt))
+            rings.append((v0, v1, v2, v3))
+        for i in range(n_pts - 1):
+            a, b = rings[i], rings[i + 1]
+            for k in range(4):
+                kn = (k + 1) % 4
+                bm.faces.new((a[k], a[kn], b[kn], b[k]))
+        bm.faces.new((rings[0][3], rings[0][2], rings[0][1], rings[0][0]))
+        bm.faces.new((rings[-1][0], rings[-1][1], rings[-1][2], rings[-1][3]))
+
+    # 1. Continuous watertight mitered stone roadbed & deep retaining skirt!
+    _extrude_ribbon(bm_pave, hw, -hw, deck_lift, skirt_depth)
+    # 2. Continuous watertight mitered left & right stone curbs (ZERO step jumps between ramps & stairs!)
+    _extrude_ribbon(bm_curb, hw + curb_w, hw - 0.04, deck_lift + curb_rise, skirt_depth)
+    _extrude_ribbon(bm_curb, -(hw - 0.04), -(hw + curb_w), deck_lift + curb_rise, skirt_depth)
+    if hedges and bm_hedge is not None:
+        _extrude_ribbon(bm_hedge, hw + curb_w + 0.72, hw + curb_w + 0.10, deck_lift + 0.56, 0.25)
+        _extrude_ribbon(bm_hedge, -(hw + curb_w + 0.10), -(hw + curb_w + 0.72), deck_lift + 0.56, 0.25)
+
     acc_dist = 0.0
     next_lamp = lamp_every_m * 0.45
     next_cyp = cypress_every_m * 0.40
 
-    for i in range(len(poly) - 1):
+    for i in range(n_pts - 1):
         x0, y0 = poly[i]
         x1, y1 = poly[i + 1]
         z0, z1 = zs[i], zs[i + 1]
@@ -130,71 +196,61 @@ def _add_3d_stone_road(
         yaw = math.atan2(dy, dx)
         mx, my = (x0 + x1) * 0.5, (y0 + y1) * 0.5
         mz = (z0 + z1) * 0.5
-        nx, ny = -dy / seg_len, dx / seg_len  # Left normal
+        nx, ny = -dy / seg_len, dx / seg_len
 
         ROAD_CLEARANCE_PTS.append((mx, my, hw + 1.2))
 
         slope = abs(dz) / seg_len
-        skirt_depth = 3.6
-
         if slope >= 0.145:
-            # --- AUTOMATIC 3D STEPPED STONE STAIRCASE (lifted +0.52m proud so hillside grass NEVER clips steps!) ---
+            # --- CRISP HORIZONTAL 3D STAIR TREADS INSET CLEANLY INSIDE CONTINUOUS STONE CURBS! ---
             n_steps = max(2, int(math.ceil(abs(dz) / 0.34)))
             tread_len = seg_len / n_steps
             for s in range(n_steps):
                 t = (s + 0.5) / n_steps
                 sx = x0 + dx * t
                 sy = y0 + dy * t
-                sz = z0 + dz * t + 0.52
-                # Solid stone tread extending deep below terrain so stairs NEVER float!
-                add_box(bm_pave, tread_len + 0.22, width, skirt_depth, loc=(sx, sy, sz - skirt_depth), rot=(0.0, 0.0, yaw))
-            # Stepped stone cheek-walls (balustrades) matched seamlessly to ramp curb height!
-            pitch = -math.atan2(dz, seg_len)
-            full_len = math.hypot(seg_len, dz)
-            for side in (-1.0, 1.0):
-                cx = mx + nx * side * (hw + curb_w * 0.42)
-                cy = my + ny * side * (hw + curb_w * 0.42)
-                add_box(bm_curb, full_len + 0.38, curb_w * 1.12, skirt_depth + 0.72, loc=(cx, cy, mz - skirt_depth + 0.12), rot=(0.0, pitch, yaw))
-        else:
-            # --- SMOOTH RAISED 3D COBBLESTONE PAVEMENT + CURBS (+0.44m proud so terrain slopes never poke through!) ---
-            pitch = -math.atan2(dz, seg_len)
-            full_len = math.hypot(seg_len, dz)
-            # Raised road slab + deep retaining foundation skirt
-            add_box(bm_pave, full_len + 0.36, width, skirt_depth + 0.44, loc=(mx, my, mz - skirt_depth), rot=(0.0, pitch, yaw))
-            # Crisp raised left & right stone curbs (or low parapet walls on cliff overlooks!)
-            curb_h_top = 0.96 if parapets else 0.70
-            for side in (-1.0, 1.0):
-                cx = mx + nx * side * (hw + curb_w * 0.42)
-                cy = my + ny * side * (hw + curb_w * 0.42)
-                add_box(bm_curb, full_len + 0.38, curb_w, skirt_depth + curb_h_top, loc=(cx, cy, mz - skirt_depth), rot=(0.0, pitch, yaw))
-                if hedges and bm_hedge is not None:
-                    hx = mx + nx * side * (hw + curb_w + 0.48)
-                    hy = my + ny * side * (hw + curb_w + 0.48)
-                    add_box(bm_hedge, full_len + 0.26, 0.62, 0.85, loc=(hx, hy, mz + 0.16), rot=(0.0, pitch, yaw))
+                sz = z0 + dz * t + deck_lift + 0.10
+                add_box(bm_pave, tread_len + 0.18, width - 0.06, 0.65, loc=(sx, sy, sz - 0.65), rot=(0.0, 0.0, yaw))
 
         acc_dist += seg_len
 
         # --- RESTRAINED RHYTHMIC STREETLAMPS ---
-        if lamps and acc_dist >= next_lamp and i < len(poly) - 2:
+        if lamps and acc_dist >= next_lamp and i < n_pts - 2:
             next_lamp += lamp_every_m
-            # Place on alternating or paired curb pedestals
             sides = (-1.0, 1.0) if width >= 4.4 else (1.0 if int(acc_dist / lamp_every_m) % 2 == 0 else -1.0,)
             for side in sides:
-                lx = mx + nx * side * (hw + curb_w * 0.45)
-                ly = my + ny * side * (hw + curb_w * 0.45)
-                lz = mz + (0.72 if parapets else 0.36)
-                add_cyl(bm_curb, 0.28, 0.22, 0.55, 6, loc=(lx, ly, lz - 0.1))
-                add_cyl(bm_lamp_post, 0.11, 0.07, 3.15, 6, loc=(lx, ly, lz + 0.42))
-                add_cyl(bm_gold, 0.26, 0.12, 0.24, 6, loc=(lx, ly, lz + 3.92))
-                add_cyl(bm_lamp_glow, 0.18, 0.16, 0.42, 6, loc=(lx, ly, lz + 3.52))
+                lx = mx + nx * side * (hw + curb_w * 0.48)
+                ly = my + ny * side * (hw + curb_w * 0.48)
+                lz = mz + deck_lift + curb_rise - 0.10
+                add_cyl(bm_curb, 0.26, 0.20, 0.45, 6, loc=(lx, ly, lz - 0.1))
+                add_cyl(bm_lamp_post, 0.11, 0.07, 3.15, 6, loc=(lx, ly, lz + 0.32))
+                add_cyl(bm_gold, 0.26, 0.12, 0.24, 6, loc=(lx, ly, lz + 3.82))
+                add_cyl(bm_lamp_glow, 0.18, 0.16, 0.42, 6, loc=(lx, ly, lz + 3.42))
 
         # --- FORMAL CYPRESS ALLEY MARKERS ---
-        if cypress_pts is not None and acc_dist >= next_cyp and i < len(poly) - 2:
+        if cypress_pts is not None and acc_dist >= next_cyp and i < n_pts - 2:
             next_cyp += cypress_every_m
             for side in (-1.0, 1.0):
                 cx = mx + nx * side * (hw + 2.35)
                 cy = my + ny * side * (hw + 2.35)
                 cypress_pts.append((cx, cy))
+
+
+def _add_junction_pad(cx, cy, radius, api, bm_pave, bm_curb, z_override=None):
+    """Seamless circular stone landing plaza (samples 8-point rim max-Z so terrain NEVER buries it, 14m deep skirt!)."""
+    if z_override is not None:
+        z0 = z_override
+    else:
+        sz = api["sample_z"]
+        z0 = sz(cx, cy)
+        for k in range(8):
+            a = k * math.pi * 0.25
+            z0 = max(z0, sz(cx + math.cos(a) * radius * 0.78, cy + math.sin(a) * radius * 0.78) - 0.12)
+    top_z = z0 + 0.50
+    api["add_retaining_skirt_cyl"](bm_curb, radius + 0.52, top_z, depth=14.0, segs=20, loc=(cx, cy))
+    api["add_cyl"](bm_curb, radius + 0.45, radius + 0.40, 0.36, 20, loc=(cx, cy, top_z - 0.24))
+    api["add_cyl"](bm_pave, radius, radius, 0.20, 20, loc=(cx, cy, top_z - 0.02))
+    ROAD_CLEARANCE_PTS.append((cx, cy, radius + 1.5))
 
 
 def _add_timber_boardwalk(pts, width, deck_z, api, bm_wood, bm_lamp_post, bm_lamp_glow, bm_gold):
@@ -257,40 +313,57 @@ def build_roads_and_terraces(col, api):
 
     cypress_alley_pts = []
 
-    # --- A. CENTRAL CAMPUS GRAND AVENUES & STAIRCASES ---
-    # 1. South Grand Avenue: Archway Commons (0, -79.5) -> Crossroads (0, -88) -> Monumental Stairs up to Great Refectory (0, -99.5)
+    # --- A. CENTRAL CAMPUS GRAND AVENUES & SEAMLESS JUNCTION PLAZAS ---
+    # Central Crossroads Medallion Plaza uniting South Grand Avenue & West/East Academic Avenues!
+    _add_junction_pad(0.0, -88.0, 5.5, api, bm_pave, bm_curb)
+    # 1. South Grand Avenue split cleanly at Crossroads Medallion rim (ZERO crossed curbs!)
     _add_3d_stone_road(
-        [(0.0, -79.5), (0.0, -88.0), (0.0, -99.5)],
+        [(0.0, -79.5), (0.0, -84.0)],
         width=5.4, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
-        step_m=2.2, lamps=True, lamp_every_m=12.0, hedges=False,
+        step_m=2.2, lamps=False, hedges=False,
+    )
+    _add_3d_stone_road(
+        [(0.0, -91.8), (0.0, -99.5)],
+        width=5.4, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
+        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+        step_m=2.2, lamps=True, lamp_every_m=10.0, hedges=False,
         cypress_pts=cypress_alley_pts, cypress_every_m=12.0,
     )
-    # 2. Split Cross Academic Avenue cleanly at left/right curbs of South Grand Avenue (ZERO hedges crossing the avenue or clipping walls!)
+    # 2. Split Cross Academic Avenue cleanly at Medallion Plaza rim!
     _add_3d_stone_road(
-        [(-29.5, -83.0), (-18.0, -86.5), (-3.4, -88.0)],
+        [(-29.5, -83.0), (-18.0, -86.5), (-3.8, -88.0)],
         width=4.4, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=True, lamp_every_m=16.5, hedges=False,
         cypress_pts=cypress_alley_pts, cypress_every_m=15.0,
     )
     _add_3d_stone_road(
-        [(3.4, -88.0), (18.0, -86.0), (27.5, -83.5)],
+        [(3.8, -88.0), (18.0, -86.0), (27.5, -83.5)],
         width=4.4, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=True, lamp_every_m=16.5, hedges=False,
         cypress_pts=cypress_alley_pts, cypress_every_m=15.0,
     )
-    # 3. West Commons Promenade: Archway Commons -> Firejolt Cafe -> Flush to Bow's End Tavern Porch (lamps clear of timber eave!)
+    # Seamless Bow's End Tavern Arrival Plaza (-52.2, -10.8) & Dapplewing Manor Courtyard Plaza (-70.6, 11.4)!
+    _add_junction_pad(-52.2, -10.8, 4.4, api, bm_pave, bm_curb, z_override=7.55)
+    _add_junction_pad(-70.6,  11.4, 4.5, api, bm_pave, bm_curb, z_override=7.85)
+    # 3. West Commons Promenade: Archway Commons -> Firejolt Cafe -> Flush into Tavern Arrival Plaza!
     _add_3d_stone_road(
-        [(-14.5, -60.5), (-25.5, -55.0), (-38.0, -45.5), (-49.0, -28.0), (-54.2, -14.8)],
+        [(-14.5, -60.5), (-25.5, -55.0), (-38.0, -45.5), (-48.5, -28.0), (-52.2, -14.2)],
         width=3.8, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.5, lamps=True, lamp_every_m=18.0, hedges=False,
     )
-    # Seamless West Bridge Landing -> Tavern Terrace -> Dapplewing Manor SW Front Apron (100% clear of turret & walls!)
+    # West Bridge Landing -> Tavern Arrival Plaza -> Dapplewing Manor Courtyard Plaza (100% seamless!)
     _add_3d_stone_road(
-        [(-49.0, -6.5), (-54.2, -8.5), (-61.5, 2.0), (-71.5, 9.8)],
+        [(-48.8, -6.8), (-51.2, -9.2)],
+        width=3.8, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
+        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+        step_m=2.2, lamps=False,
+    )
+    _add_3d_stone_road(
+        [(-53.5, -7.2), (-61.0, 2.5), (-68.5, 9.2)],
         width=3.6, api=api, bm_pave=bm_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=True, lamp_every_m=18.0,
@@ -320,23 +393,24 @@ def build_roads_and_terraces(col, api):
     # 5. Clean level South Cliffside Overlook Promenade sits atop the solid Seawall (built cleanly in build_perimeter_edge_framing!)
 
     # --- B. FIVE COLLEGE CONNECTING ROADS & TERRACED STAIRCASES ---
-    # 1. Silverquill Acropolis Grand Marble Stairway (starts cleanly at North Viaduct landing y=114 -> Grandloft Forecourt!)
+    # 1. Silverquill Acropolis Grand Marble Stairway + Seamless Landing Plaza at (0, 115.5)!
+    _add_junction_pad(0.0, 115.5, 4.3, api, bm_marble_pave, bm_curb)
     _add_3d_stone_road(
-        [(0.0, 113.5), (0.0, 123.0), (0.0, 134.5)],
+        [(0.0, 118.8), (0.0, 126.0), (0.0, 134.5)],
         width=5.4, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.2, lamps=True, lamp_every_m=12.0, hedges=True,
         cypress_pts=cypress_alley_pts, cypress_every_m=11.0,
     )
-    # Split cross-walkway cleanly at left/right curbs of the Grand Stairway so ZERO streetlamp ever stands inside the stairs!
+    # Split cross-walkway cleanly at left/right rims of the Grand Landing Plaza (ZERO crossed curbs!)
     _add_3d_stone_road(
-        [(-43.5, 121.0), (-18.0, 117.5), (-3.2, 115.5)],
+        [(-43.5, 121.0), (-18.0, 117.5), (-3.8, 115.5)],
         width=3.8, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.5, lamps=True, lamp_every_m=20.0,
     )
     _add_3d_stone_road(
-        [(3.2, 115.5), (18.0, 117.5), (40.0, 121.5)],
+        [(3.8, 115.5), (18.0, 117.5), (40.0, 121.5)],
         width=3.8, api=api, bm_pave=bm_marble_pave, bm_curb=bm_curb, bm_hedge=bm_hedge,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.5, lamps=True, lamp_every_m=20.0,
@@ -371,7 +445,8 @@ def build_roads_and_terraces(col, api):
 
     # 3. Witherbloom Bayou River Crossing is now spanned by a 2-arch stone bridge + octagonal tower + dry-bank stair in build_bridges()!
 
-    # 4. Prismari Basalt Cliff Ascent (Firejolt West -> Opus Walk -> Atelier Studio & Conjurot Hall)
+    # 4. Prismari Basalt Cliff Ascent + Seamless Fork Landing at (-105.5, -84.5)!
+    _add_junction_pad(-105.5, -84.5, 4.2, api, bm_basalt_pave, bm_basalt_pave)
     _add_3d_stone_road(
         [(-42.0, -55.0), (-64.0, -64.0), (-84.0, -72.5)],
         width=4.0, api=api, bm_pave=bm_basalt_pave, bm_curb=bm_basalt_pave, bm_hedge=None,
@@ -379,38 +454,46 @@ def build_roads_and_terraces(col, api):
         step_m=2.4, lamps=True, lamp_every_m=17.0,
     )
     _add_3d_stone_road(
-        [(-105.0, -83.0), (-113.5, -76.5), (-118.5, -68.5)],
+        [(-108.5, -81.8), (-114.0, -75.8), (-118.5, -68.5)],
         width=3.4, api=api, bm_pave=bm_basalt_pave, bm_curb=bm_basalt_pave, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=False,
     )
     _add_3d_stone_road(
-        [(-106.0, -86.0), (-118.0, -95.0), (-128.0, -102.0)],
+        [(-108.2, -87.2), (-118.0, -95.0), (-128.0, -102.0)],
         width=4.0, api=api, bm_pave=bm_basalt_pave, bm_curb=bm_basalt_pave, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=True, lamp_every_m=16.0,
     )
 
-    # 5. Lorehold Red-Sandstone Complete Logical Road Network (Circular Arrival Plaza + Inland Ridge Ascent!)
-    # Circular carved red-sandstone & limestone roundabout plaza at Effigy Row Bridgehead (-82.0, 66.0, z=15.5)
-    # so all 4 approaches meet cleanly on the plaza rim with ZERO overlapping X-shaped curb tangles!
+    # 5. Lorehold Red-Sandstone Complete Logical Road Network (Twin Circular Plazas — ZERO crossed curbs!)
+    # 5-Main: Circular carved red-sandstone & limestone Arrival Roundabout at Effigy Row Bridgehead (-82.0, 66.0, z=15.5)
     api["add_retaining_skirt_cyl"](bm_curb, 8.8, 15.65, depth=12.0, segs=24, loc=(-82.0, 66.0))
     api["add_cyl"](bm_curb,     8.6, 8.5, 0.50, 24, loc=(-82.0, 66.0, 15.40))
     api["add_cyl"](bm_red_pave, 7.8, 7.8, 0.16, 24, loc=(-82.0, 66.0, 15.82))
     api["add_cyl"](bm_curb,     2.0, 1.8, 0.45, 16, loc=(-82.0, 66.0, 15.90))
     ROAD_CLEARANCE_PTS.append((-82.0, 66.0, 10.5))
 
-    # 5a. Gentle Inland Ridge Ascent: Dapplewing SW Front Apron -> Western Hillside -> SW Rim of Arrival Plaza (100% clear of Manor & cliff!)
+    # 5-Fork: Circular Hillside Fork Roundabout (-88.5, 46.2) uniting Dapplewing ascent, Teaching Hall branch & Arrival Plaza!
+    _add_junction_pad(-88.5, 46.2, 4.3, api, bm_red_pave, bm_curb)
+
+    # 5a. Gentle Inland Ridge Ascent: Dapplewing Courtyard NW Rim -> Hillside Fork Roundabout -> Arrival Roundabout SW Rim!
     _add_3d_stone_road(
-        [(-75.0, 14.5), (-83.5, 28.5), (-88.5, 45.5), (-86.0, 58.8)],
+        [(-73.4, 14.0), (-82.0, 28.0), (-88.5, 42.5)],
         width=4.0, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=True, lamp_every_m=17.0,
         cypress_pts=cypress_alley_pts, cypress_every_m=18.0,
     )
-    # 5b. Sunlit Mesa Avenue from SW Hillside Junction -> Archaeology Teaching Hall SE Front Courtyard (100% clear of gorge!)
     _add_3d_stone_road(
-        [(-88.5, 46.5), (-102.0, 44.5), (-116.5, 48.0), (-127.5, 55.5)],
+        [(-87.8, 49.8), (-85.8, 58.2)],
+        width=4.0, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
+        bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
+        step_m=2.2, lamps=False,
+    )
+    # 5b. Sunlit Mesa Avenue from Hillside Fork West Rim -> Archaeology Teaching Hall SE Front Courtyard (ZERO crossed curbs!)
+    _add_3d_stone_road(
+        [(-92.2, 46.0), (-104.0, 44.8), (-116.5, 48.2), (-127.5, 55.5)],
         width=3.6, api=api, bm_pave=bm_red_pave, bm_curb=bm_curb, bm_hedge=None,
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.4, lamps=True, lamp_every_m=18.0,
@@ -429,6 +512,11 @@ def build_roads_and_terraces(col, api):
         bm_lamp_post=bm_post, bm_lamp_glow=bm_glow, bm_gold=bm_gold,
         step_m=2.2, lamps=True, lamp_every_m=16.0,
     )
+
+    # Guarantee 100% outward-pointing normals on all continuous mitered road/curb ribbons for FrontSide WebGL!
+    for bm_r in (bm_pave, bm_curb, bm_marble_pave, bm_red_pave, bm_basalt_pave, bm_hedge):
+        if len(bm_r.faces):
+            bmesh.ops.recalc_face_normals(bm_r, faces=bm_r.faces)
 
     # Create all road & terrace meshes
     api["create_obj"]("Roads_CentralCobble", bm_pave, col, "#8c7f68", "#cfc2a8", mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=10.0, uv_band="limestone")

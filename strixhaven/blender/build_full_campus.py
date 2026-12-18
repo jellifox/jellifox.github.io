@@ -1602,6 +1602,25 @@ def build_archway_commons(col):
     create_obj("Archway_Commons_Braziers", bm_flame, col, PAL["torch_flame"], "#ffffff", mat=mat_flame, ao_base=0.0)
 
 
+def _add_oval_prism(bm, rx, ry, z_bot, z_top, segs=36, loc=(0.0, 0.0), rot_z=0.0, top_scale=1.0):
+    """Exact rotated elliptical prism/skirt (ZERO circular-plinth-under-oval-building mismatch!)."""
+    rm = Matrix.Rotation(rot_z, 3, "Z")
+    cx, cy = loc
+    bot_v, top_v = [], []
+    for i in range(segs):
+        a = 2.0 * math.pi * i / segs
+        ca, sa = math.cos(a), math.sin(a)
+        pb = rm @ Vector((ca * rx, sa * ry, 0.0))
+        pt = rm @ Vector((ca * rx * top_scale, sa * ry * top_scale, 0.0))
+        bot_v.append(bm.verts.new((cx + pb.x, cy + pb.y, z_bot)))
+        top_v.append(bm.verts.new((cx + pt.x, cy + pt.y, z_top)))
+    for i in range(segs):
+        i2 = (i + 1) % segs
+        bm.faces.new((bot_v[i], bot_v[i2], top_v[i2], top_v[i]))
+    bm.faces.new(top_v)
+    bm.faces.new(list(reversed(bot_v)))
+
+
 def build_stadium(col):
     sx, sy, z0 = 66.0, 4.0, 7.5
     rot_z = math.radians(-16)
@@ -1610,10 +1629,11 @@ def build_stadium(col):
     mat_flame = get_emissive_mat("Mat_Torch_Flame", PAL["torch_flame"], strength=1.08)
     bm_stone, bm_trim, bm_gold, bm_flame = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
 
-    # Deep cliff retaining foundation skirt
-    add_retaining_skirt_cyl(bm_trim, 16.0, z0 + 0.2, depth=12.0, segs=32, loc=(sx, sy))
-
     rx, ry = 15.2, 11.2
+
+    # TRUE MATCHING ROTATED OVAL cliff-retaining foundation plinth (uniform +1.5m promenade margin all around!)
+    _add_oval_prism(bm_trim, rx + 2.2, ry + 2.2, z0 - 12.0, z0 + 0.25, segs=40, loc=(sx, sy), rot_z=rot_z, top_scale=0.96)
+
     num_arches = 24
     for tier_z, tier_h, r_scale in [(0.0, 4.0, 1.0), (4.0, 3.8, 0.98)]:
         for i in range(num_arches):
@@ -1628,24 +1648,24 @@ def build_stadium(col):
             add_pointed_arch(bm_stone, seg_len * 0.96, tier_h, 0.48, 2.0, segs=8, loc=w_mid, rot_z=seg_ang + rot_z)
             add_box(bm_trim, seg_len * 1.04, 2.25, 0.54, loc=(w_mid.x, w_mid.y, z0 + tier_z + tier_h - 0.1), rot=(0, 0, seg_ang + rot_z))
 
-    # Canonical Twin Sweeping White-Limestone Arch-Rib Roof Canopies soaring over West & East grandstands (Piotr Dura official art!)
+    # Canonical Twin Sweeping White-Limestone Arch-Rib Roof Canopies LOCKED STRICTLY ONTO THE TRUE ELLIPSE RIM!
     for side_x in (-1.0, 1.0):
-        n_arc = 14
+        n_arc = 16
         prev_ring = None
         for ai in range(n_arc + 1):
             t = ai / n_arc
-            ang_a = (t - 0.5) * math.pi * 0.78  # spans front-to-back along grandstand curve
-            # Outer rim sits on stadium crown (z0 + 7.8), rising dramatically to z0 + 16.2 at apex!
-            lift = math.cos(ang_a * 1.28)
-            lx_out = side_x * (15.4 - (1.0 - lift) * 1.0)
-            lx_in  = side_x * (10.4 + (1.0 - lift) * 2.2)
-            ly_cur = math.sin(ang_a) * 10.6
-            z_cur  = z0 + 7.8 + max(0.0, lift) * 7.6
-            # Sweeping curved roof slab cross-section (outer edge + inner overhanging edge)
-            p_out_b = s_rm @ Vector((lx_out, ly_cur, z_cur - 0.45)) + Vector((sx, sy, 0.0))
-            p_out_t = s_rm @ Vector((lx_out, ly_cur, z_cur + 0.35)) + Vector((sx, sy, 0.0))
-            p_in_t  = s_rm @ Vector((lx_in,  ly_cur, z_cur + 0.85)) + Vector((sx, sy, 0.0))
-            p_in_b  = s_rm @ Vector((lx_in,  ly_cur, z_cur + 0.15)) + Vector((sx, sy, 0.0))
+            ang_e = (t - 0.5) * math.pi * 0.66  # spans cleanly along West & East grandstand curves
+            lift = math.sin(t * math.pi) ** 1.15  # 0.0 flush at both ends, 1.0 soaring at apex!
+            ca_e, sa_e = math.cos(ang_e), math.sin(ang_e)
+            lx_out = side_x * ca_e * (rx * 1.01)
+            ly_out = sa_e * (ry * 1.01)
+            lx_in  = side_x * ca_e * (rx * 0.72)
+            ly_in  = sa_e * (ry * 0.72)
+            z_cur  = z0 + 7.95 + lift * 6.8
+            p_out_b = s_rm @ Vector((lx_out, ly_out, z_cur - 0.35)) + Vector((sx, sy, 0.0))
+            p_out_t = s_rm @ Vector((lx_out, ly_out, z_cur + 0.35)) + Vector((sx, sy, 0.0))
+            p_in_t  = s_rm @ Vector((lx_in,  ly_in,  z_cur + 0.80)) + Vector((sx, sy, 0.0))
+            p_in_b  = s_rm @ Vector((lx_in,  ly_in,  z_cur + 0.12)) + Vector((sx, sy, 0.0))
             ring = [bm_stone.verts.new(p) for p in (p_out_b, p_out_t, p_in_t, p_in_b)]
             if prev_ring is not None:
                 for k in range(4):
@@ -1655,19 +1675,18 @@ def build_stadium(col):
                 bm_stone.faces.new(ring[::-1])
             if ai == n_arc:
                 bm_stone.faces.new(ring)
-            # Ribbed arch support struts tying canopy cleanly down to grandstand rim
-            if ai in (2, 5, 7, 9, 12):
-                foot = s_rm @ Vector((side_x * 14.8, ly_cur, z0 + 7.7)) + Vector((sx, sy, 0.0))
+            # Support struts anchored EXACTLY on the oval Colosseum cornice rim!
+            if ai in (2, 5, 8, 11, 14):
+                foot = s_rm @ Vector((side_x * ca_e * (rx * 0.98), sa_e * (ry * 0.98), z0 + 7.75)) + Vector((sx, sy, 0.0))
                 dv = p_out_b - foot
-                if dv.length > 0.6:
+                if dv.length > 0.45:
                     rot_q = dv.normalized().to_track_quat("Z", "Y").to_euler()
-                    add_cyl(bm_trim, 0.32, 0.24, dv.length + 0.3, 6, loc=(foot + p_out_b) * 0.5, rot=rot_q, center_z=True)
+                    add_cyl(bm_trim, 0.30, 0.24, dv.length + 0.25, 6, loc=(foot + p_out_b) * 0.5, rot=rot_q, center_z=True)
             prev_ring = ring
 
     # Canonical Twin Gilded Openwork Mage Tower Goal Spires rising inside opposite ends of the emerald pitch!
     for side_x in (-6.2, 6.2):
         wp = s_rm @ Vector((side_x, 0.0, 0.0)) + Vector((sx, sy, z0 + 2.15))
-        # Tripod tapered golden lattice base + mid-tier ring + glowing golden mascot beacon!
         for k in range(4):
             la = k * math.pi * 0.5 + rot_z
             add_cyl(bm_gold, 0.14, 0.09, 5.2, 6, loc=(wp.x + math.cos(la) * 0.9, wp.y + math.sin(la) * 0.9, wp.z), rot=(math.sin(la) * 0.16, -math.cos(la) * 0.16, 0.0))
@@ -1676,13 +1695,15 @@ def build_stadium(col):
         add_cyl(bm_gold, 1.10, 1.10, 0.28, 12, loc=(wp.x, wp.y, wp.z + 8.6))
         add_cyl(bm_flame, 0.48, 0.12, 1.4, 8, loc=(wp.x, wp.y, wp.z + 8.9))
 
-    add_cyl(bm_trim, 12.8, 13.8, 2.4, 32, loc=(sx, sy, z0 - 0.3))
-    # Golden boundary ring around the lush green circular Mage Tower pitch
-    add_cyl(bm_gold, 10.9, 10.9, 0.24, 32, loc=(sx, sy, z0 + 2.02))
+    # TRUE MATCHING OVAL inner stadium floor & golden pitch border (ZERO circular overhang poking through walls!)
+    _add_oval_prism(bm_trim, 14.0, 10.0, z0 - 0.3, z0 + 2.02, segs=36, loc=(sx, sy), rot_z=rot_z, top_scale=0.98)
+    _add_oval_prism(bm_gold, 10.9,  7.6, z0 + 1.98, z0 + 2.12, segs=36, loc=(sx, sy), rot_z=rot_z)
     bm_p = bmesh.new()
-    bmesh.ops.create_circle(bm_p, cap_ends=True, radius=1.0, segments=32)
+    bmesh.ops.create_circle(bm_p, cap_ends=True, radius=1.0, segments=36)
     bmesh.ops.scale(bm_p, verts=bm_p.verts, vec=(10.5, 7.2, 1.0))
     bmesh.ops.recalc_face_normals(bm_stone, faces=bm_stone.faces)
+    bmesh.ops.recalc_face_normals(bm_trim, faces=bm_trim.faces)
+    bmesh.ops.recalc_face_normals(bm_gold, faces=bm_gold.faces)
     create_obj("Stadium_Pitch", bm_p, col, PAL["tree_bot"], PAL["tree_top"], mat=mat_cel, loc=(sx, sy, z0 + 2.15), rot=(0, 0, rot_z))
     create_obj("Stadium_Colosseum", bm_stone, col, PAL["stone_bot"], PAL["stone_top"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=13.0, uv_band="limestone")
     create_obj("Stadium_Trim", bm_trim, col, PAL["stone_trim_b"], PAL["stone_trim_t"], mat=mat_cel, tex_slug="01_biblioplex_trim", tile_m=12.0, uv_band="limestone")
@@ -1779,7 +1800,7 @@ def build_campus_life(col):
         bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     )
 
-    add_retaining_skirt_box(bm_tb, 11.4, 8.2, tz + 0.55, depth=10.0, loc=(tx, ty), rot_z=t_rot)
+    add_retaining_skirt_box(bm_tb, 12.0, 8.8, tz + 0.55, depth=10.0, loc=(tx, ty), rot_z=t_rot)
     add_box(bm_tp, 6.8, 4.5, 3.4, loc=(tx, ty, tz + 0.55), rot=(0, 0, t_rot))
     add_gable_roof(bm_tr, 7.5, 5.2, 3.1, loc=(tx, ty, tz + 3.90), rot_z=t_rot)
     pw_off = t_rm @ Vector((1.8, -2.2, 0))
@@ -1816,7 +1837,8 @@ def build_campus_life(col):
     bm_ms, bm_mr, bm_mf, bm_mw, bm_md, bm_mg = (
         bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     )
-    add_retaining_skirt_box(bm_ms, 9.4, 6.2, mz, depth=10.0, loc=(mx, my), rot_z=m_rot)
+    # Broad enough retaining foundation so BOTH main hall AND corner turret sit 100% flush inside the plinth!
+    add_retaining_skirt_box(bm_ms, 12.0, 7.6, mz, depth=10.0, loc=(mx + 0.6, my - 0.2), rot_z=m_rot)
     add_box(bm_ms, 8.6, 5.2, 4.2, loc=(mx, my, mz), rot=(0, 0, m_rot))
     add_gable_roof(bm_mr, 9.2, 5.8, 3.1, loc=(mx, my, mz + 4.15), rot_z=m_rot)
     p_mtur = m_rm @ Vector((4.1, -1.6, 0))
