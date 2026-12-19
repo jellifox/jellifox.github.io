@@ -4,6 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>jellifox · AERO TV</title>
+    <link rel="preload" as="image" href="./assets/aero_backdrop.jpg" />
+    <link rel="preload" as="image" href="./assets/ch01_dnd.jpg" />
+    <link rel="preload" as="image" href="./strixhaven/assets/preview.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -56,7 +59,7 @@
       }
 
       /* =====================================================================
-         CONCEPT C BACKDROP: Frutiger Aero Sunlit Aquarium & Sky Paradise
+         CONCEPT C BACKDROP: High-Craft Multimodal Frutiger Aero Aquarium World
          ===================================================================== */
       .aero-world {
         position: fixed;
@@ -66,71 +69,39 @@
         z-index: 0;
       }
 
-      /* Sunlit water-surface ceiling caustics + diagonal god-rays */
+      /* Photographic-gloss Frutiger Aero aquarium artwork with gentle depth parallax */
+      .aero-photo {
+        position: absolute;
+        inset: -20px;
+        background: url('./assets/aero_backdrop.jpg') center center / cover no-repeat;
+        will-change: transform;
+        transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      /* Whisper-soft live sunlight shimmer over the photographic water caustics */
       .sun-rays {
         position: absolute;
-        inset: -10% -10% auto -10%;
-        height: 62vh;
+        inset: -8% -8% auto -8%;
+        height: 58vh;
         background:
           repeating-conic-gradient(
             from 156deg at 52% -12%,
-            rgba(255, 255, 255, 0.22) 0deg 5deg,
-            rgba(255, 255, 255, 0) 5deg 14deg
+            rgba(255, 255, 255, 0.16) 0deg 5deg,
+            rgba(255, 255, 255, 0) 5deg 16deg
           );
-        mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.35) 55%, transparent 100%);
-        -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.35) 55%, transparent 100%);
-        filter: blur(8px);
+        mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.25) 55%, transparent 100%);
+        -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.25) 55%, transparent 100%);
+        mix-blend-mode: screen;
+        filter: blur(10px);
+        opacity: 0.48;
         animation: ray-sway 14s ease-in-out infinite alternate;
       }
       @keyframes ray-sway {
-        0%   { transform: translateX(-2%) skewX(-2deg); opacity: 0.78; }
-        100% { transform: translateX(2%) skewX(2deg); opacity: 0.95; }
+        0%   { transform: translateX(-1.8%) skewX(-1.5deg); opacity: 0.36; }
+        100% { transform: translateX(1.8%) skewX(1.5deg); opacity: 0.56; }
       }
 
-      /* Top rippled water surface sheen */
-      .water-surface {
-        position: absolute;
-        left: -6%;
-        right: -6%;
-        top: -28px;
-        height: 120px;
-        background:
-          radial-gradient(50% 60% at 24% 40%, rgba(255, 255, 255, 0.65), transparent 68%),
-          radial-gradient(45% 55% at 76% 32%, rgba(224, 255, 255, 0.68), transparent 66%),
-          radial-gradient(60% 50% at 50% 10%, rgba(255, 255, 255, 0.55), transparent 72%);
-        filter: blur(10px);
-        opacity: 0.85;
-      }
-
-      /* Sweeping iridescent Aero aurora glass ribbons */
-      .aurora-svg {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        opacity: 0.88;
-      }
-      .aurora-wave-1 { animation: wave-drift 18s ease-in-out infinite alternate; transform-origin: center; }
-      .aurora-wave-2 { animation: wave-drift 23s ease-in-out infinite alternate-reverse; transform-origin: center; }
-      @keyframes wave-drift {
-        0%   { transform: translateY(-8px) scaleY(0.98); }
-        100% { transform: translateY(10px) scaleY(1.03); }
-      }
-
-      /* Sunlit aqua caustic floor plane under the TV */
-      .caustic-floor {
-        position: absolute;
-        left: -10%;
-        right: -10%;
-        bottom: -8vh;
-        height: 30vh;
-        background:
-          radial-gradient(60% 60% at 50% 24%, rgba(255, 255, 255, 0.78), rgba(182, 248, 244, 0.44) 55%, transparent 82%),
-          repeating-radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, 0.24) 0 8px, transparent 8px 34px);
-        filter: blur(6px);
-      }
-
-      /* Iridescent Frutiger Aero glossy soap bubbles */
+      /* Delicate live rising glass bubbles along outer left & right streams */
       .bubbles {
         position: fixed;
         inset: 0;
@@ -140,84 +111,23 @@
       }
       .bubble {
         position: absolute;
-        bottom: -14vh;
+        bottom: -10vh;
         border-radius: 50%;
         background:
-          radial-gradient(circle at 28% 26%, rgba(255, 255, 255, 0.96) 0 11%, rgba(255, 255, 255, 0.28) 25%, transparent 48%),
-          radial-gradient(circle at 78% 76%, rgba(164, 242, 255, 0.62), rgba(214, 178, 255, 0.28) 44%, transparent 68%),
-          radial-gradient(circle at 50% 50%, transparent 56%, rgba(255, 255, 255, 0.42) 86%, rgba(154, 248, 236, 0.68) 100%);
-        border: 1px solid rgba(255, 255, 255, 0.72);
-        box-shadow:
-          inset 0 0 14px rgba(255, 255, 255, 0.65),
-          inset -6px -8px 14px rgba(178, 162, 255, 0.26),
-          0 6px 16px rgba(16, 118, 152, 0.16);
+          radial-gradient(circle at 28% 26%, rgba(255, 255, 255, 0.94) 0 12%, rgba(255, 255, 255, 0.24) 28%, transparent 50%),
+          radial-gradient(circle at 76% 76%, rgba(164, 242, 255, 0.5), rgba(214, 178, 255, 0.22) 48%, transparent 70%);
+        border: 1px solid rgba(255, 255, 255, 0.65);
+        box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.55);
         animation: bubble-rise linear infinite;
         opacity: 0;
       }
       @keyframes bubble-rise {
         0%   { transform: translateY(0) translateX(0) scale(0.86); opacity: 0; }
-        10%  { opacity: 0.92; }
-        50%  { transform: translateY(-56vh) translateX(22px) scale(1); }
-        88%  { opacity: 0.84; }
-        100% { transform: translateY(-118vh) translateX(-12px) scale(1.05); opacity: 0; }
+        12%  { opacity: 0.72; }
+        50%  { transform: translateY(-54vh) translateX(14px) scale(1); }
+        88%  { opacity: 0.6; }
+        100% { transform: translateY(-114vh) translateX(-10px) scale(1.04); opacity: 0; }
       }
-
-      /* Swimming Frutiger Aero goldfish */
-      .fish-layer {
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        overflow: hidden;
-        z-index: 2;
-      }
-      .fish {
-        position: absolute;
-        will-change: transform;
-        filter: drop-shadow(0 8px 14px rgba(14, 108, 138, 0.22));
-      }
-      .fish.f-right {
-        top: 26%;
-        left: -18vw;
-        width: 146px;
-        animation: swim-ltr 29s linear infinite;
-      }
-      .fish.f-left {
-        top: 56%;
-        right: -16vw;
-        width: 122px;
-        opacity: 0.92;
-        animation: swim-rtl 36s linear infinite;
-        animation-delay: -11s;
-      }
-      .fish .body-bob { animation: fish-bob 3.2s ease-in-out infinite; transform-origin: center; }
-      .fish .tail-wag { animation: tail-wag 0.68s ease-in-out infinite; transform-origin: 108px 45px; }
-      @keyframes swim-ltr {
-        0%   { transform: translateX(0) scaleX(-1); }
-        100% { transform: translateX(136vw) scaleX(-1); }
-      }
-      @keyframes swim-rtl {
-        0%   { transform: translateX(0); }
-        100% { transform: translateX(-136vw); }
-      }
-      @keyframes fish-bob {
-        0%, 100% { transform: translateY(-6px) rotate(-2deg); }
-        50%      { transform: translateY(6px) rotate(2deg); }
-      }
-      @keyframes tail-wag {
-        0%, 100% { transform: rotate(-10deg); }
-        50%      { transform: rotate(10deg); }
-      }
-
-      /* Fresh dewy green leaves framing bottom-left & bottom-right corners */
-      .corner-flora {
-        position: fixed;
-        bottom: -8px;
-        z-index: 3;
-        pointer-events: none;
-        filter: drop-shadow(0 8px 18px rgba(18, 102, 86, 0.24));
-      }
-      .corner-flora.fl-left { left: -12px; width: clamp(130px, 16vw, 230px); }
-      .corner-flora.fl-right { right: -12px; width: clamp(130px, 16vw, 230px); transform: scaleX(-1); }
 
       /* =====================================================================
          STAGE & CONCEPT A TELEVISION: Translucent Bondi-Aqua Y2K CRT TV
@@ -466,6 +376,9 @@
         display: block;
         transform: scale(1.03);
         animation: gentle-broadcast-pan 22s ease-in-out infinite alternate;
+      }
+      .channel-feed img.feed-photo-dnd {
+        object-position: 68% center;
       }
       @keyframes gentle-broadcast-pan {
         0%   { transform: scale(1.03) translate(0%, 0%); }
@@ -1153,19 +1066,26 @@
         filter: blur(5px);
       }
 
-      /* Quiet Unobtrusive Footer */
+      /* Quiet Frosted Aero Footer Pill */
       footer {
-        margin-top: 10px;
+        margin-top: 12px;
+        padding: 6px 16px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.42);
+        border: 1px solid rgba(255, 255, 255, 0.65);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        box-shadow: 0 4px 14px rgba(10, 82, 112, 0.14);
         display: flex;
         align-items: center;
         justify-content: center;
         flex-wrap: wrap;
         gap: 10px;
         font-size: 12px;
-        color: rgba(12, 76, 98, 0.88);
+        color: #0b4a62;
       }
       footer a {
-        color: #0a5f7a;
+        color: #07526c;
         text-decoration: none;
         font-weight: 700;
       }
@@ -1213,148 +1133,34 @@
         .brand-badge { display: none; }
         .tv-feet { width: 72%; }
         .tv-foot { width: 48px; height: 11px; }
-        .corner-flora { width: 108px; opacity: 0.85; }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .sun-rays, .aurora-wave-1, .aurora-wave-2, .bubble, .fish,
-        .fish .body-bob, .fish .tail-wag, .channel-feed img.feed-photo,
-        .feed-d20-float, .feed-ring-spin {
+        .sun-rays, .bubble, .channel-feed img.feed-photo {
           animation: none !important;
         }
-        .fish { display: none; }
+        .aero-photo { transform: none !important; }
       }
     </style>
   </head>
   <body>
     <!-- ===================================================================
-         CONCEPT C BACKDROP: Frutiger Aero Sunlit Aquarium, Bubbles & Goldfish
+         CONCEPT C BACKDROP: High-Craft Multimodal Frutiger Aero Aquarium World
          =================================================================== -->
     <div class="aero-world" aria-hidden="true">
-      <div class="water-surface"></div>
+      <div class="aero-photo" id="aero-photo"></div>
       <div class="sun-rays"></div>
-
-      <!-- Swirling Pearlescent Aurora Glass Ribbons -->
-      <svg class="aurora-svg" viewBox="0 0 1600 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="aur-1" x1="0" y1="0" x2="1" y2="0.4">
-            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.06"/>
-            <stop offset="28%" stop-color="#b8fff6" stop-opacity="0.46"/>
-            <stop offset="64%" stop-color="#ffffff" stop-opacity="0.34"/>
-            <stop offset="100%" stop-color="#a2f2ff" stop-opacity="0.06"/>
-          </linearGradient>
-          <linearGradient id="aur-2" x1="1" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.08"/>
-            <stop offset="40%" stop-color="#8cf5e6" stop-opacity="0.4"/>
-            <stop offset="72%" stop-color="#d4f9ff" stop-opacity="0.32"/>
-            <stop offset="100%" stop-color="#ffffff" stop-opacity="0.04"/>
-          </linearGradient>
-        </defs>
-        <path
-          class="aurora-wave-1"
-          d="M-80 490 C 260 350, 560 610, 960 470 C 1260 365, 1460 420, 1680 330 L 1680 470 C 1420 560, 1210 510, 920 595 C 540 705, 250 470, -80 610 Z"
-          fill="url(#aur-1)"
-        />
-        <path
-          class="aurora-wave-2"
-          d="M-60 600 C 310 520, 620 390, 1020 540 C 1290 640, 1480 510, 1680 450 L 1680 535 C 1450 615, 1260 715, 980 620 C 600 490, 290 610, -60 680 Z"
-          fill="url(#aur-2)"
-        />
-      </svg>
-
-      <div class="caustic-floor"></div>
     </div>
 
-    <!-- Glossy Floating Soap Bubbles -->
+    <!-- Subtle Live Rising Soap Bubbles along Outer Left & Right Streams -->
     <div class="bubbles" aria-hidden="true">
-      <span class="bubble" style="left:6%;  width:24px; height:24px; animation-duration:17s; animation-delay:0s"></span>
-      <span class="bubble" style="left:15%; width:54px; height:54px; animation-duration:25s; animation-delay:-6s"></span>
-      <span class="bubble" style="left:24%; width:16px; height:16px; animation-duration:14s; animation-delay:-2s"></span>
-      <span class="bubble" style="left:36%; width:28px; height:28px; animation-duration:21s; animation-delay:-11s"></span>
-      <span class="bubble" style="left:68%; width:18px; height:18px; animation-duration:16s; animation-delay:-4s"></span>
-      <span class="bubble" style="left:79%; width:48px; height:48px; animation-duration:24s; animation-delay:-9s"></span>
-      <span class="bubble" style="left:87%; width:32px; height:32px; animation-duration:19s; animation-delay:-1s"></span>
-      <span class="bubble" style="left:93%; width:14px; height:14px; animation-duration:15s; animation-delay:-7s"></span>
+      <span class="bubble" style="left:8%;  width:18px; height:18px; animation-duration:18s; animation-delay:-2s"></span>
+      <span class="bubble" style="left:15%; width:28px; height:28px; animation-duration:23s; animation-delay:-9s"></span>
+      <span class="bubble" style="left:21%; width:12px; height:12px; animation-duration:15s; animation-delay:-5s"></span>
+      <span class="bubble" style="left:80%; width:14px; height:14px; animation-duration:16s; animation-delay:-4s"></span>
+      <span class="bubble" style="left:86%; width:26px; height:26px; animation-duration:22s; animation-delay:-11s"></span>
+      <span class="bubble" style="left:92%; width:16px; height:16px; animation-duration:19s; animation-delay:-1s"></span>
     </div>
-
-    <!-- Two Glossy Frutiger Aero Goldfish -->
-    <div class="fish-layer" aria-hidden="true">
-      <svg class="fish f-right" viewBox="0 0 164 96" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <radialGradient id="gf-b1" cx="35%" cy="32%" r="74%">
-            <stop offset="0%" stop-color="#ffe7a6"/>
-            <stop offset="40%" stop-color="#ffa133"/>
-            <stop offset="86%" stop-color="#f05f18"/>
-            <stop offset="100%" stop-color="#c93e0c"/>
-          </radialGradient>
-          <linearGradient id="gf-f1" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#ffd080" stop-opacity="0.92"/>
-            <stop offset="100%" stop-color="#ff7828" stop-opacity="0.48"/>
-          </linearGradient>
-        </defs>
-        <g class="body-bob">
-          <g class="tail-wag">
-            <path d="M104 47 C134 14 156 10 160 22 C148 36 150 42 158 47 C150 53 148 59 160 73 C155 85 134 80 104 47 Z" fill="url(#gf-f1)"/>
-          </g>
-          <path d="M64 21 C82 4 100 8 98 25 C90 31 78 32 68 35 Z" fill="url(#gf-f1)"/>
-          <path d="M62 66 C74 86 92 86 94 70 C86 65 74 63 68 59 Z" fill="url(#gf-f1)"/>
-          <ellipse cx="58" cy="47" rx="50" ry="31" fill="url(#gf-b1)"/>
-          <ellipse cx="42" cy="35" rx="24" ry="11" fill="#ffffff" opacity="0.42"/>
-          <circle cx="26" cy="43" r="7.5" fill="#ffffff"/>
-          <circle cx="24" cy="44" r="4.1" fill="#142d38"/>
-          <circle cx="22.4" cy="42.4" r="1.5" fill="#ffffff"/>
-          <path d="M68 41 q14 6 0 12" fill="none" stroke="#d84910" stroke-width="2.4" stroke-linecap="round" opacity="0.45"/>
-        </g>
-      </svg>
-
-      <svg class="fish f-left" viewBox="0 0 164 96" xmlns="http://www.w3.org/2000/svg">
-        <g class="body-bob">
-          <g class="tail-wag">
-            <path d="M104 47 C134 14 156 10 160 22 C148 36 150 42 158 47 C150 53 148 59 160 73 C155 85 134 80 104 47 Z" fill="url(#gf-f1)"/>
-          </g>
-          <path d="M64 21 C82 4 100 8 98 25 C90 31 78 32 68 35 Z" fill="url(#gf-f1)"/>
-          <path d="M62 66 C74 86 92 86 94 70 C86 65 74 63 68 59 Z" fill="url(#gf-f1)"/>
-          <ellipse cx="58" cy="47" rx="50" ry="31" fill="url(#gf-b1)"/>
-          <ellipse cx="42" cy="35" rx="24" ry="11" fill="#ffffff" opacity="0.4"/>
-          <circle cx="26" cy="43" r="7.5" fill="#ffffff"/>
-          <circle cx="24" cy="44" r="4.1" fill="#142d38"/>
-          <circle cx="22.4" cy="42.4" r="1.5" fill="#ffffff"/>
-        </g>
-      </svg>
-    </div>
-
-    <!-- Sunlit Dewy Green Leaves Framing Bottom Corners -->
-    <svg class="corner-flora fl-left" viewBox="0 0 240 180" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <linearGradient id="lf-1" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#c6ff68"/>
-          <stop offset="48%" stop-color="#5cd04e"/>
-          <stop offset="100%" stop-color="#1e8a3c"/>
-        </linearGradient>
-        <linearGradient id="lf-2" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#b4fa64"/>
-          <stop offset="100%" stop-color="#2ca64a"/>
-        </linearGradient>
-      </defs>
-      <path d="M-8 176 C12 104 72 56 146 58 C120 116 66 158 -8 176 Z" fill="url(#lf-1)"/>
-      <path d="M2 168 C48 124 94 92 140 62" fill="none" stroke="rgba(232,255,196,0.68)" stroke-width="2" stroke-linecap="round"/>
-      <path d="M24 182 C54 128 118 112 184 128 C144 168 88 184 24 182 Z" fill="url(#lf-2)"/>
-      <path d="M-12 132 C8 74 44 26 98 16 C86 68 48 110 -12 132 Z" fill="url(#lf-2)" opacity="0.92"/>
-      <!-- Glossy water droplets resting on leaves -->
-      <circle cx="88" cy="84" r="6" fill="rgba(232,254,255,0.78)" stroke="#ffffff" stroke-width="1"/>
-      <circle cx="86" cy="82" r="2" fill="#ffffff"/>
-      <circle cx="116" cy="142" r="4.5" fill="rgba(232,254,255,0.74)" stroke="#ffffff" stroke-width="0.9"/>
-      <circle cx="52" cy="56" r="4.2" fill="rgba(232,254,255,0.76)" stroke="#ffffff" stroke-width="0.9"/>
-    </svg>
-    <svg class="corner-flora fl-right" viewBox="0 0 240 180" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M-8 176 C12 104 72 56 146 58 C120 116 66 158 -8 176 Z" fill="url(#lf-1)"/>
-      <path d="M2 168 C48 124 94 92 140 62" fill="none" stroke="rgba(232,255,196,0.68)" stroke-width="2" stroke-linecap="round"/>
-      <path d="M24 182 C54 128 118 112 184 128 C144 168 88 184 24 182 Z" fill="url(#lf-2)"/>
-      <path d="M-12 132 C8 74 44 26 98 16 C86 68 48 110 -12 132 Z" fill="url(#lf-2)" opacity="0.92"/>
-      <circle cx="88" cy="84" r="6" fill="rgba(232,254,255,0.78)" stroke="#ffffff" stroke-width="1"/>
-      <circle cx="86" cy="82" r="2" fill="#ffffff"/>
-      <circle cx="116" cy="142" r="4.5" fill="rgba(232,254,255,0.74)" stroke="#ffffff" stroke-width="0.9"/>
-    </svg>
 
     <!-- ===================================================================
          MAIN STAGE: CONCEPT A TRANSLUCENT Y2K TV + CONCEPT B LEFT OSD
@@ -1528,86 +1334,8 @@
           osdSub: 'LIVE · DND 5R',
           href: './dnd/',
           cta: 'Enter →',
-          renderFeed: () => `
-            <svg class="feed-art" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DND 5R 自动车卡频道画面">
-              <defs>
-                <linearGradient id="f-dnd-sky" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#0b465c"/>
-                  <stop offset="46%" stop-color="#147c8a"/>
-                  <stop offset="100%" stop-color="#3bc49f"/>
-                </linearGradient>
-                <radialGradient id="f-dnd-sun" cx="62%" cy="44%" r="48%">
-                  <stop offset="0%" stop-color="#d8fff6" stop-opacity="0.82"/>
-                  <stop offset="48%" stop-color="#58e6c8" stop-opacity="0.22"/>
-                  <stop offset="100%" stop-color="#0a394b" stop-opacity="0"/>
-                </radialGradient>
-                <linearGradient id="f-d20-hi" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#f2fffe"/>
-                  <stop offset="50%" stop-color="#7ef2da"/>
-                  <stop offset="100%" stop-color="#22a594"/>
-                </linearGradient>
-                <linearGradient id="f-d20-body" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#44cbb2"/>
-                  <stop offset="100%" stop-color="#0d5b66"/>
-                </linearGradient>
-                <linearGradient id="f-card-g" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.88"/>
-                  <stop offset="100%" stop-color="#cef6ef" stop-opacity="0.56"/>
-                </linearGradient>
-              </defs>
-              <rect width="800" height="600" fill="url(#f-dnd-sky)"/>
-              <rect width="800" height="600" fill="url(#f-dnd-sun)"/>
-              <!-- Flowing Frutiger Aero aurora streak -->
-              <path d="M180 470 C360 350, 560 460, 820 310 L820 430 C590 540, 390 450, 180 560 Z" fill="rgba(182, 255, 240, 0.16)"/>
-              <!-- Orbital arcane rings centered in right-center broadcast viewport -->
-              <g class="feed-ring-spin">
-                <circle cx="492" cy="268" r="190" fill="none" stroke="rgba(224,255,250,0.28)" stroke-width="1.6"/>
-                <circle cx="492" cy="268" r="144" fill="none" stroke="rgba(224,255,250,0.42)" stroke-width="1.4" stroke-dasharray="7 9"/>
-                <circle cx="492" cy="78" r="6" fill="#d8fff6"/>
-                <circle cx="682" cy="268" r="5" fill="#92ffe4"/>
-              </g>
-              <!-- Frosted Aero Character Sheet Cards -->
-              <g transform="translate(274 146) rotate(-7)">
-                <rect width="184" height="232" rx="16" fill="url(#f-card-g)" stroke="rgba(255,255,255,0.85)" stroke-width="2"/>
-                <rect x="18" y="22" width="88" height="12" rx="6" fill="#177c7e" opacity="0.78"/>
-                <rect x="18" y="46" width="144" height="7" rx="3.5" fill="#2c9898" opacity="0.42"/>
-                <rect x="18" y="72" width="42" height="42" rx="10" fill="#50d4b4" opacity="0.44"/>
-                <rect x="70" y="72" width="42" height="42" rx="10" fill="#50d4b4" opacity="0.44"/>
-                <rect x="122" y="72" width="42" height="42" rx="10" fill="#50d4b4" opacity="0.44"/>
-                <rect x="18" y="134" width="144" height="8" rx="4" fill="#147378" opacity="0.34"/>
-                <rect x="18" y="154" width="118" height="8" rx="4" fill="#147378" opacity="0.28"/>
-                <rect x="18" y="174" width="132" height="8" rx="4" fill="#147378" opacity="0.22"/>
-              </g>
-              <g transform="translate(552 174) rotate(8)">
-                <rect width="176" height="212" rx="16" fill="url(#f-card-g)" stroke="rgba(255,255,255,0.82)" stroke-width="2"/>
-                <circle cx="46" cy="46" r="21" fill="#2cb399" opacity="0.42"/>
-                <rect x="80" y="34" width="76" height="10" rx="5" fill="#15757a" opacity="0.62"/>
-                <rect x="80" y="54" width="56" height="7" rx="3.5" fill="#299496" opacity="0.38"/>
-                <rect x="22" y="92" width="132" height="38" rx="10" fill="#46c9aa" opacity="0.32"/>
-                <rect x="22" y="144" width="132" height="38" rx="10" fill="#46c9aa" opacity="0.22"/>
-              </g>
-              <!-- Center Floating Glossy Crystal D20 -->
-              <g class="feed-d20-float">
-                <g transform="translate(492 268)">
-                  <polygon points="0,-130 112,-65 112,65 0,130 -112,65 -112,-65" fill="url(#f-d20-body)" stroke="#effffd" stroke-width="2.6"/>
-                  <polygon points="0,-130 72,-20 -72,-20" fill="url(#f-d20-hi)" stroke="rgba(255,255,255,0.88)" stroke-width="1.8"/>
-                  <polygon points="-72,-20 72,-20 0,92" fill="rgba(232,255,250,0.36)" stroke="rgba(255,255,255,0.8)" stroke-width="1.8"/>
-                  <line x1="-112" y1="-65" x2="-72" y2="-20" stroke="rgba(255,255,255,0.72)" stroke-width="1.8"/>
-                  <line x1="112" y1="-65" x2="72" y2="-20" stroke="rgba(255,255,255,0.72)" stroke-width="1.8"/>
-                  <line x1="-112" y1="65" x2="-72" y2="-20" stroke="rgba(255,255,255,0.58)" stroke-width="1.6"/>
-                  <line x1="112" y1="65" x2="72" y2="-20" stroke="rgba(255,255,255,0.58)" stroke-width="1.6"/>
-                  <line x1="-112" y1="65" x2="0" y2="92" stroke="rgba(255,255,255,0.55)" stroke-width="1.6"/>
-                  <line x1="112" y1="65" x2="0" y2="92" stroke="rgba(255,255,255,0.55)" stroke-width="1.6"/>
-                  <line x1="0" y1="92" x2="0" y2="130" stroke="rgba(255,255,255,0.68)" stroke-width="1.8"/>
-                  <text x="0" y="34" text-anchor="middle" fill="#ffffff" font-family="Plus Jakarta Sans, sans-serif" font-size="44" font-weight="800">20</text>
-                </g>
-              </g>
-              <!-- Specular floating glass spheres -->
-              <circle cx="332" cy="108" r="18" fill="rgba(255,255,255,0.28)" stroke="rgba(255,255,255,0.72)" stroke-width="1.4"/>
-              <circle cx="694" cy="126" r="13" fill="rgba(255,255,255,0.34)" stroke="rgba(255,255,255,0.76)" stroke-width="1.2"/>
-              <circle cx="672" cy="460" r="22" fill="rgba(255,255,255,0.22)" stroke="rgba(255,255,255,0.6)" stroke-width="1.4"/>
-            </svg>
-          `,
+          renderFeed: () =>
+            `<img class="feed-photo feed-photo-dnd" src="./assets/ch01_dnd.jpg" alt="DND 5R 自动车卡频道画面" />`,
         },
         {
           ch: '02',
@@ -2027,6 +1755,21 @@
           osdSidebar.classList.toggle('is-collapsed');
         }
       });
+
+      // Gentle spatial depth parallax for the Frutiger Aero aquarium backdrop
+      const aeroPhoto = document.getElementById('aero-photo');
+      if (aeroPhoto && !prefersReducedMotion) {
+        window.addEventListener(
+          'pointermove',
+          (e) => {
+            if (e.pointerType !== 'mouse') return;
+            const nx = (e.clientX / window.innerWidth - 0.5) * -18;
+            const ny = (e.clientY / window.innerHeight - 0.5) * -12;
+            aeroPhoto.style.transform = `translate3d(${nx.toFixed(1)}px, ${ny.toFixed(1)}px, 0)`;
+          },
+          { passive: true },
+        );
+      }
 
       // Boot TV cleanly onto CH 02 with a subtle initial warm-up sheen
       renderChannelList();
