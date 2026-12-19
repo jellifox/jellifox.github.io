@@ -8,7 +8,6 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CAMPUSES, LANDMARKS, MOODS } from './data.js';
-import { buildProceduralCampus } from './proceduralCampus.js';
 
 // ---------------------------------------------------------------------------
 // DOM References
@@ -1056,7 +1055,7 @@ function tickIntroLoader() {
 }
 requestAnimationFrame(tickIntroLoader);
 
-function loadCampusGLB(url, label, allowFallback = false) {
+function loadCampusGLB(url, label) {
   gltfLoader.load(
     url,
     (gltf) => {
@@ -1070,12 +1069,9 @@ function loadCampusGLB(url, label, allowFallback = false) {
         loadTargetPct = Math.max(loadTargetPct, ratio);
       }
     },
-    () => {
-      if (allowFallback) {
-        mountWorld(buildProceduralCampus(), '预览白模 · 等待导出 Blender GLB');
-        selectCampus('all', false);
-        dismissIntro();
-      }
+    (err) => {
+      console.error('Failed to load Strixhaven GLB:', err);
+      if (introPhase) introPhase.textContent = '模型加载失败，请刷新重试';
     },
   );
 }
@@ -1381,7 +1377,7 @@ window.addEventListener('keydown', (e) => {
 // ---------------------------------------------------------------------------
 function loadLocalFile(file) {
   if (!file) return;
-  loadCampusGLB(URL.createObjectURL(file), `本地预览 · ${file.name}`, false);
+  loadCampusGLB(URL.createObjectURL(file), `本地预览 · ${file.name}`);
 }
 
 let dragDepth = 0;
@@ -1582,5 +1578,5 @@ function animate() {
   composer.render();
 }
 
-loadCampusGLB('./assets/strixhaven_campus.glb?v=dark47', 'Blender 六区完整校园 · 阶梯台地/石板大道/海湾群山全实装', true);
+loadCampusGLB('./assets/strixhaven_campus.glb?v=dark47', 'Blender 六区完整校园 · 阶梯台地/石板大道/海湾群山全实装');
 animate();

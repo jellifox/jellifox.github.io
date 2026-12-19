@@ -6,10 +6,11 @@
 
 | 路径 | 说明 |
 | --- | --- |
-| `index.html` | 落地页（Frutiger Aero 风格），含进入各项目的按钮 |
+| `index.html` | 落地页（Frutiger Aero × 复古 CRT 电视橱窗风格），可拓展展示各项目频道 |
 | `dnd-builder/` | **DND 5R 自动车卡工具的源码**（Vite + React + TypeScript） |
 | `dnd/` | 车卡工具的**构建产物**，由 `dnd-builder` 构建生成，直接对外发布 |
 | `dnd/sheet.html` | 内嵌的面团角色卡（源文件在 `dnd-builder/public/sheet.html`） |
+| `strixhaven/` | **斯翠海文魔法大学 3D 校园漫游地图**（Three.js + Blender 建模源码与定稿 `.glb`） |
 
 源码与产物都在本仓库里：`dnd-builder/` 负责开发，`dnd/` 负责发布。
 

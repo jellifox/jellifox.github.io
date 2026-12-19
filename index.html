@@ -3,219 +3,997 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>jellifox</title>
+    <title>jellifox · 项目橱窗</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
     <style>
-      * { box-sizing: border-box; }
+      *, *::before, *::after { box-sizing: border-box; }
+
       :root {
-        --sky-1: #bfeaff;
-        --sky-2: #8fd6f2;
-        --aqua: #4fc3d9;
-        --mint: #b8f0d8;
-        --leaf: #57c98a;
-        --leaf-d: #2f9e63;
-        --ink: #0d4a5c;
+        --sky-top: #cdefff;
+        --sky-mid: #88d6f3;
+        --aqua-deep: #3eaec9;
+        --mint-glow: #c0f5df;
+        --chassis-light: #f4fcff;
+        --chassis-mid: #d7f0f8;
+        --chassis-shade: #9dd4e6;
+        --crt-bg-top: #0c3547;
+        --crt-bg-mid: #0e4f64;
+        --crt-bg-bot: #136d78;
+        --phosphor: #78ffd1;
+        --ink: #0d4456;
+        --font-display: 'Plus Jakarta Sans', 'PingFang SC', 'Hiragino Sans GB', system-ui, sans-serif;
+        --font-sans: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
       }
-      html, body { margin: 0; height: 100%; }
+
+      html, body {
+        margin: 0;
+        min-height: 100%;
+      }
+
       body {
         min-height: 100vh;
         overflow-x: hidden;
-        font-family: 'PingFang SC', 'Hiragino Sans GB', 'Segoe UI', system-ui, sans-serif;
+        font-family: var(--font-sans);
         color: var(--ink);
         background:
-          radial-gradient(120% 90% at 50% 120%, var(--mint) 0%, transparent 55%),
-          linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 45%, var(--aqua) 100%);
+          radial-gradient(125% 75% at 50% 112%, var(--mint-glow) 0%, rgba(192, 245, 223, 0.35) 38%, transparent 66%),
+          radial-gradient(62% 48% at 84% 8%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.12) 58%, transparent 78%),
+          linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 46%, var(--aqua-deep) 100%);
         background-attachment: fixed;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
       }
 
-      /* soft sun glow + gloss across the whole sky */
-      body::before {
-        content: "";
-        position: fixed; inset: 0; pointer-events: none;
+      /* ---------- Sunlit Aero Atmosphere & Bokeh Horizon ---------- */
+      .aero-bg {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+        z-index: 0;
+      }
+
+      /* Soft luminous caustic wave at bottom horizon */
+      .aero-horizon {
+        position: absolute;
+        left: -12%;
+        right: -12%;
+        bottom: -22vh;
+        height: 48vh;
+        border-radius: 50% 50% 0 0;
         background:
-          radial-gradient(40% 30% at 78% 12%, rgba(255,255,255,.85), transparent 70%),
-          radial-gradient(60% 40% at 20% 0%, rgba(255,255,255,.45), transparent 60%);
-        mix-blend-mode: screen;
+          radial-gradient(65% 58% at 50% 18%, rgba(255, 255, 255, 0.52), rgba(176, 244, 228, 0.28) 54%, transparent 78%),
+          linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(84, 206, 198, 0.16));
+        filter: blur(18px);
       }
 
-      /* ---------- floating bubbles ---------- */
-      .bubbles { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+      /* Soft floating glass bokeh orbs */
+      .bokeh {
+        position: absolute;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 32%, rgba(255, 255, 255, 0.72), rgba(185, 242, 255, 0.22) 55%, transparent 75%);
+        filter: blur(6px);
+        opacity: 0.6;
+      }
+      .bokeh.b1 { width: 240px; height: 240px; left: 4%; top: 8%; }
+      .bokeh.b2 { width: 170px; height: 170px; right: 7%; top: 14%; }
+      .bokeh.b3 { width: 290px; height: 290px; right: 12%; bottom: 4%; opacity: 0.45; }
+
+      /* Delicate translucent soap bubbles */
+      .bubbles {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+        z-index: 1;
+      }
       .bubble {
         position: absolute;
-        bottom: -12vh;
+        bottom: -10vh;
         border-radius: 50%;
         background:
-          radial-gradient(circle at 32% 28%, rgba(255,255,255,.95) 0 8%, rgba(255,255,255,.25) 22%, rgba(255,255,255,0) 45%),
-          radial-gradient(circle at 70% 78%, rgba(120,220,255,.5), rgba(120,220,255,0) 60%);
-        border: 1px solid rgba(255,255,255,.55);
-        box-shadow: inset 0 0 12px rgba(255,255,255,.6), 0 2px 8px rgba(40,120,150,.18);
+          radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.95) 0 10%, rgba(255, 255, 255, 0.22) 26%, transparent 48%),
+          radial-gradient(circle at 72% 76%, rgba(128, 240, 222, 0.45), transparent 62%);
+        border: 1px solid rgba(255, 255, 255, 0.62);
+        box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.55), 0 4px 12px rgba(25, 118, 145, 0.14);
         animation: rise linear infinite;
         opacity: 0;
       }
       @keyframes rise {
-        0%   { transform: translateY(0) translateX(0) scale(.9); opacity: 0; }
-        10%  { opacity: .9; }
-        50%  { transform: translateY(-55vh) translateX(20px) scale(1); }
-        90%  { opacity: .8; }
-        100% { transform: translateY(-118vh) translateX(-10px) scale(1.05); opacity: 0; }
+        0%   { transform: translateY(0) translateX(0) scale(0.88); opacity: 0; }
+        12%  { opacity: 0.78; }
+        50%  { transform: translateY(-54vh) translateX(16px) scale(1); }
+        88%  { opacity: 0.68; }
+        100% { transform: translateY(-114vh) translateX(-10px) scale(1.04); opacity: 0; }
       }
 
-      /* ---------- swimming goldfish ---------- */
-      .fish-lane { position: fixed; left: 0; right: 0; pointer-events: none; z-index: 2; }
-      .fish-lane.l1 { top: 22%; }
-      .fish-lane.l2 { top: 64%; }
+      /* Subtle distant goldfish gliding behind the TV */
+      .fish-lane {
+        position: fixed;
+        left: 0;
+        right: 0;
+        pointer-events: none;
+        z-index: 1;
+      }
+      .fish-lane.l1 { top: 14%; }
+      .fish-lane.l2 { bottom: 16%; }
       .fish {
-        position: absolute; left: -16vw;
-        width: 150px;
-        animation: swim linear infinite;
+        position: absolute;
+        left: -14vw;
+        width: 112px;
+        opacity: 0.58;
+        filter: blur(0.45px) saturate(0.95);
+        animation: swim 34s linear infinite;
         will-change: transform;
       }
-      .fish.small { width: 92px; filter: blur(.4px) saturate(.9); opacity: .82; }
-      .fish .body-bob { animation: bob 3.2s ease-in-out infinite; transform-origin: center; }
-      .fish .tail { animation: wag 0.7s ease-in-out infinite; transform-origin: 86% 50%; }
+      .fish.small { width: 78px; opacity: 0.44; animation-duration: 44s; animation-delay: -18s; }
+      .fish .body-bob { animation: bob 3.4s ease-in-out infinite; transform-origin: center; }
+      .fish .tail { animation: wag 0.75s ease-in-out infinite; transform-origin: 86% 50%; }
       @keyframes swim {
         0%   { transform: translateX(0); }
-        100% { transform: translateX(132vw); }
+        100% { transform: translateX(128vw); }
       }
-      @keyframes bob  { 0%,100% { transform: translateY(-6px) rotate(-2deg); } 50% { transform: translateY(6px) rotate(2deg); } }
-      @keyframes wag  { 0%,100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+      @keyframes bob  { 0%, 100% { transform: translateY(-4px) rotate(-1.5deg); } 50% { transform: translateY(4px) rotate(1.5deg); } }
+      @keyframes wag  { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
 
-      /* ---------- layout ---------- */
-      main {
-        position: relative; z-index: 5;
-        min-height: 100vh;
-        display: flex; flex-direction: column;
-        align-items: center; justify-content: center;
-        gap: 26px; padding: 24px; text-align: center;
-      }
-
-      /* frosted glass card */
-      .card {
+      /* ---------- Stage Layout ---------- */
+      .stage {
         position: relative;
-        padding: 46px 44px 40px;
+        z-index: 5;
+        width: 100%;
+        max-width: 980px;
+        padding: 28px 20px 24px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      /* ---------- Frutiger Aero Retro Crystal-Shell CRT TV ---------- */
+      .tv-unit {
+        position: relative;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      /* Sleek Y2K crystal-tipped chrome twin antennae */
+      .tv-antenna {
+        position: relative;
+        width: 124px;
+        height: 40px;
+        margin-bottom: -6px;
+        z-index: 2;
+        pointer-events: none;
+      }
+      .tv-antenna svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        filter: drop-shadow(0 4px 8px rgba(18, 96, 128, 0.22));
+      }
+
+      /* Outer translucent acrylic rim (iMac G3 / Y2K crystal polycarbonate feel) */
+      .tv-shell {
+        position: relative;
+        width: 100%;
+        padding: 12px;
+        border-radius: 40px;
+        background: linear-gradient(
+          155deg,
+          rgba(255, 255, 255, 0.82) 0%,
+          rgba(196, 240, 252, 0.62) 42%,
+          rgba(130, 218, 240, 0.52) 100%
+        );
+        border: 1.5px solid rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(22px) saturate(1.45);
+        -webkit-backdrop-filter: blur(22px) saturate(1.45);
+        box-shadow:
+          0 32px 76px rgba(15, 92, 122, 0.3),
+          0 10px 24px rgba(18, 108, 138, 0.16),
+          inset 0 2px 1px rgba(255, 255, 255, 0.96),
+          inset 0 -10px 24px rgba(72, 186, 216, 0.3);
+      }
+
+      /* Inner molded pearl-white CRT bezel */
+      .tv-body {
+        position: relative;
         border-radius: 30px;
-        background: linear-gradient(160deg, rgba(255,255,255,.62), rgba(255,255,255,.28));
-        border: 1.5px solid rgba(255,255,255,.7);
-        backdrop-filter: blur(22px) saturate(1.5);
-        -webkit-backdrop-filter: blur(22px) saturate(1.5);
+        padding: 20px 22px 18px;
+        background: linear-gradient(
+          180deg,
+          var(--chassis-light) 0%,
+          #e8f7fc 48%,
+          var(--chassis-mid) 88%,
+          #c4e7f3 100%
+        );
+        border: 1px solid rgba(255, 255, 255, 0.92);
         box-shadow:
-          0 22px 60px rgba(30,110,140,.28),
-          inset 0 1px 0 rgba(255,255,255,.9),
-          inset 0 -22px 40px rgba(120,210,235,.18);
-        max-width: 30rem;
+          inset 0 2px 0 rgba(255, 255, 255, 0.95),
+          inset 0 -14px 28px rgba(126, 198, 222, 0.36),
+          0 4px 14px rgba(17, 94, 122, 0.12);
       }
-      /* glossy top sheen */
-      .card::before {
-        content: ""; position: absolute; left: 6%; right: 6%; top: 5px; height: 42%;
-        border-radius: 26px 26px 60% 60%;
-        background: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,0));
+
+      /* Glossy top polycarbonate sheen arc */
+      .tv-body::before {
+        content: "";
+        position: absolute;
+        left: 24px;
+        right: 24px;
+        top: 6px;
+        height: 44px;
+        border-radius: 24px 24px 50% 50%;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0));
         pointer-events: none;
       }
-      /* dewdrop clinging to the card */
-      .dew {
-        position: absolute; width: 26px; height: 30px; right: 30px; top: -13px;
-        background: radial-gradient(circle at 36% 30%, #fff 0 14%, rgba(170,230,255,.55) 40%, rgba(120,200,235,.35) 70%);
+
+      /* Delicate top dewdrop clinging to shell corner (nod to original page!) */
+      .tv-dew {
+        position: absolute;
+        width: 22px;
+        height: 26px;
+        right: 36px;
+        top: -10px;
+        z-index: 4;
+        background: radial-gradient(circle at 34% 28%, #fff 0 16%, rgba(180, 238, 255, 0.65) 45%, rgba(112, 204, 235, 0.38) 76%);
         border-radius: 50% 50% 50% 50% / 62% 62% 40% 40%;
-        box-shadow: inset 0 -3px 6px rgba(80,170,210,.5), 0 4px 8px rgba(40,120,150,.25);
-        border: 1px solid rgba(255,255,255,.6);
-      }
-
-      h1 {
-        margin: 0 0 6px;
-        font-size: clamp(40px, 9vw, 68px);
-        font-weight: 800; letter-spacing: 1px;
-        background: linear-gradient(180deg, #1fb6c9 0%, #1d8fb8 45%, #2f9e63 100%);
-        -webkit-background-clip: text; background-clip: text; color: transparent;
-        text-shadow: 0 2px 1px rgba(255,255,255,.6);
-        filter: drop-shadow(0 4px 10px rgba(40,150,180,.25));
-      }
-      p.lead {
-        margin: 0 auto; max-width: 24rem;
-        color: #1a6075; font-size: 15px; line-height: 1.75; font-weight: 500;
-      }
-
-      .links { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
-
-      /* glossy gel button */
-      .btn {
-        position: relative; overflow: hidden;
-        display: inline-flex; align-items: center; gap: 10px;
-        padding: 15px 30px; border-radius: 999px;
-        font-size: 16px; font-weight: 700; text-decoration: none; color: #fff;
-        background: linear-gradient(180deg, #6fe0a3 0%, #43c98a 48%, #2aa56e 100%);
-        border: 1px solid rgba(255,255,255,.55);
-        box-shadow:
-          0 10px 24px rgba(34,150,95,.4),
-          inset 0 1px 0 rgba(255,255,255,.9),
-          inset 0 -10px 16px rgba(20,110,70,.35);
-        text-shadow: 0 1px 2px rgba(20,90,60,.35);
-        transition: transform .14s ease, box-shadow .14s ease, filter .14s ease;
-      }
-      .btn::before { /* top gloss */
-        content: ""; position: absolute; left: 8%; right: 8%; top: 3px; height: 45%;
-        border-radius: 999px;
-        background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,0));
+        border: 1px solid rgba(255, 255, 255, 0.78);
+        box-shadow: inset 0 -3px 6px rgba(72, 174, 212, 0.45), 0 4px 10px rgba(24, 108, 138, 0.22);
         pointer-events: none;
       }
-      .btn:hover { transform: translateY(-2px); filter: saturate(1.1) brightness(1.03);
-        box-shadow: 0 16px 30px rgba(34,150,95,.46), inset 0 1px 0 rgba(255,255,255,.95), inset 0 -10px 16px rgba(20,110,70,.35); }
-      .btn:active { transform: translateY(1px); }
-      .btn .icon { font-size: 19px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.2)); }
 
-      /* decorative glossy apple */
-      .apple {
-        position: fixed; z-index: 3; width: 120px; right: 6vw; bottom: 7vh;
-        animation: floaty 6s ease-in-out infinite;
-        filter: drop-shadow(0 14px 22px rgba(40,120,80,.35));
+      /* Recessed dark chrome-teal CRT tube housing */
+      .crt-recess {
+        position: relative;
+        padding: 13px;
+        border-radius: 30px;
+        background: linear-gradient(180deg, #5d95a8 0%, #1f4859 15%, #0f2c39 52%, #295e72 100%);
+        box-shadow:
+          inset 0 7px 18px rgba(3, 18, 26, 0.78),
+          inset 0 -2px 6px rgba(178, 236, 250, 0.38),
+          0 2px 0 rgba(255, 255, 255, 0.88);
       }
-      @keyframes floaty { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-16px) rotate(3deg); } }
 
+      /* Convex CRT Glass Screen */
+      .crt-screen {
+        position: relative;
+        overflow: hidden;
+        border-radius: 24px / 20px;
+        min-height: 452px;
+        background:
+          radial-gradient(95% 75% at 50% 0%, rgba(114, 234, 240, 0.28), transparent 62%),
+          radial-gradient(80% 65% at 85% 100%, rgba(92, 230, 178, 0.22), transparent 62%),
+          linear-gradient(165deg, var(--crt-bg-top) 0%, var(--crt-bg-mid) 52%, var(--crt-bg-bot) 100%);
+        box-shadow:
+          inset 0 0 44px rgba(3, 19, 26, 0.62),
+          inset 0 1px 1px rgba(190, 248, 255, 0.42);
+        display: flex;
+        flex-direction: column;
+        transition: filter 0.24s ease;
+      }
+
+      /* Convex glass tube specular glare + ultra-fine CRT phosphor scanlines */
+      .crt-glass-fx {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 12;
+        border-radius: inherit;
+        background:
+          /* Sweeping convex top-left glass reflection */
+          radial-gradient(110% 42% at 22% -6%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.06) 54%, transparent 72%),
+          /* Subtle bottom inner caustic bounce */
+          linear-gradient(0deg, rgba(145, 245, 232, 0.08) 0%, transparent 18%),
+          /* Crisp fine horizontal phosphor scanlines */
+          repeating-linear-gradient(
+            180deg,
+            rgba(255, 255, 255, 0.032) 0px,
+            rgba(255, 255, 255, 0.032) 1px,
+            rgba(0, 16, 24, 0.045) 1px,
+            rgba(0, 16, 24, 0.045) 3px
+          );
+        box-shadow:
+          inset 0 0 28px rgba(4, 22, 30, 0.45),
+          inset 0 1px 0 rgba(255, 255, 255, 0.32);
+      }
+
+      /* Brief channel-switch static flash overlay */
+      .crt-static {
+        position: absolute;
+        inset: 0;
+        z-index: 14;
+        pointer-events: none;
+        opacity: 0;
+        background:
+          repeating-linear-gradient(
+            180deg,
+            rgba(210, 255, 248, 0.28) 0px,
+            rgba(18, 60, 74, 0.35) 2px,
+            rgba(140, 245, 232, 0.22) 4px
+          );
+        transition: opacity 0.14s ease;
+      }
+      .crt-screen.is-tuning .crt-static {
+        opacity: 1;
+      }
+
+      /* Power-off CRT horizontal line collapse state */
+      .crt-content {
+        position: relative;
+        z-index: 4;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        padding: 18px 20px 20px;
+        transform-origin: center center;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease, filter 0.24s ease;
+      }
+
+      .tv-unit.is-off .crt-screen {
+        background: radial-gradient(circle at 50% 44%, #10242c 0%, #07141a 72%, #040c10 100%);
+      }
+      .tv-unit.is-off .crt-content {
+        transform: scaleY(0.012) scaleX(0.35);
+        opacity: 0;
+        filter: brightness(2.6);
+        pointer-events: none;
+      }
+
+      .crt-standby {
+        position: absolute;
+        inset: 0;
+        z-index: 9;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.3s ease 0.12s;
+      }
+      .tv-unit.is-off .crt-standby {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .standby-pill {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        letter-spacing: 0.16em;
+        color: rgba(134, 224, 212, 0.65);
+        padding: 6px 14px;
+        border-radius: 999px;
+        border: 1px solid rgba(134, 224, 212, 0.24);
+        background: rgba(12, 38, 48, 0.55);
+      }
+      .standby-wake {
+        appearance: none;
+        border: 1px solid rgba(154, 245, 224, 0.45);
+        background: linear-gradient(180deg, rgba(102, 232, 186, 0.3), rgba(44, 168, 148, 0.28));
+        color: #dcfdf5;
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 600;
+        padding: 8px 18px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: transform 0.14s ease, background 0.18s ease;
+      }
+      .standby-wake:hover {
+        transform: translateY(-1px);
+        background: linear-gradient(180deg, rgba(118, 245, 198, 0.44), rgba(52, 186, 162, 0.4));
+      }
+
+      /* ---------- In-Screen Retro Broadcast OSD Header ---------- */
+      .crt-osd {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 14px;
+        margin-bottom: 16px;
+        border-bottom: 1px solid rgba(174, 244, 255, 0.16);
+      }
+
+      .osd-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .osd-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: var(--phosphor);
+        background: rgba(16, 72, 82, 0.64);
+        border: 1px solid rgba(120, 255, 209, 0.34);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 12px rgba(90, 240, 196, 0.18);
+        white-space: nowrap;
+      }
+
+      .osd-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--phosphor);
+        box-shadow: 0 0 8px var(--phosphor);
+        animation: pulse-dot 2.4s ease-in-out infinite;
+      }
+      @keyframes pulse-dot {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.45; }
+      }
+
+      .osd-title {
+        font-family: var(--font-display);
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        color: rgba(238, 252, 255, 0.94);
+        text-shadow: 0 1px 8px rgba(84, 224, 240, 0.35);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .osd-right {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        letter-spacing: 0.08em;
+        color: rgba(196, 242, 248, 0.8);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      /* ---------- Extensible Channel Showcase Grid ---------- */
+      .showcase-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 16px;
+        flex: 1;
+        align-content: stretch;
+      }
+      .showcase-grid[data-count="4"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .channel-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        text-decoration: none;
+        color: #f0fdff;
+        border-radius: 18px;
+        overflow: hidden;
+        background: linear-gradient(165deg, rgba(255, 255, 255, 0.17) 0%, rgba(162, 232, 245, 0.08) 100%);
+        border: 1px solid rgba(214, 249, 255, 0.32);
+        box-shadow:
+          0 12px 28px rgba(4, 26, 36, 0.32),
+          inset 0 1px 0 rgba(255, 255, 255, 0.42);
+        transition:
+          transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+          border-color 0.2s ease,
+          box-shadow 0.2s ease;
+      }
+
+      .channel-card::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 46%;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), transparent);
+        pointer-events: none;
+        z-index: 3;
+      }
+
+      .channel-card:hover,
+      .channel-card:focus-visible {
+        transform: translateY(-3px);
+        border-color: rgba(140, 255, 222, 0.78);
+        box-shadow:
+          0 18px 34px rgba(4, 26, 36, 0.44),
+          0 0 24px rgba(108, 245, 210, 0.24),
+          inset 0 1px 0 rgba(255, 255, 255, 0.72);
+        outline: none;
+      }
+
+      /* Channel Preview Viewport */
+      .channel-thumb {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 10;
+        overflow: hidden;
+        background: #0d3a4b;
+        border-bottom: 1px solid rgba(210, 248, 255, 0.2);
+      }
+
+      .channel-thumb img,
+      .channel-thumb svg.thumb-art {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .channel-card:hover .channel-thumb img,
+      .channel-card:hover .channel-thumb svg.thumb-art {
+        transform: scale(1.045);
+      }
+
+      /* Crisp CRT corner channel badge overlaid on preview */
+      .ch-tag {
+        position: absolute;
+        left: 11px;
+        top: 10px;
+        z-index: 4;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: #e9fff8;
+        background: rgba(7, 34, 46, 0.68);
+        border: 1px solid rgba(164, 248, 232, 0.42);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+
+      .ch-kind {
+        position: absolute;
+        right: 11px;
+        top: 10px;
+        z-index: 4;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        color: rgba(235, 253, 255, 0.94);
+        background: rgba(16, 76, 94, 0.56);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+
+      /* Channel Card Text Footer */
+      .channel-meta {
+        padding: 14px 16px 15px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        flex: 1;
+        background: linear-gradient(180deg, rgba(8, 42, 56, 0.36), rgba(6, 30, 42, 0.58));
+      }
+
+      .channel-name-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .channel-name {
+        margin: 0;
+        font-size: 16.5px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        color: #ffffff;
+        text-shadow: 0 1px 6px rgba(6, 32, 44, 0.45);
+      }
+
+      .channel-enter {
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--phosphor);
+        transition: transform 0.18s ease;
+      }
+
+      .channel-card:hover .channel-enter {
+        transform: translateX(3px);
+      }
+
+      .channel-sub {
+        margin: 0;
+        font-size: 12.5px;
+        line-height: 1.55;
+        color: rgba(212, 244, 250, 0.82);
+      }
+
+      /* ---------- Single-Channel Tuned Spotlight View ---------- */
+      .spotlight-view {
+        display: none;
+        flex: 1;
+        grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+        gap: 20px;
+        align-items: center;
+      }
+      .spotlight-view.is-active {
+        display: grid;
+      }
+      .showcase-grid.is-hidden {
+        display: none;
+      }
+
+      .spot-frame {
+        position: relative;
+        border-radius: 16px;
+        overflow: hidden;
+        aspect-ratio: 16 / 10;
+        border: 1.5px solid rgba(196, 248, 255, 0.44);
+        box-shadow: 0 16px 34px rgba(3, 22, 32, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+        background: #0d3a4b;
+      }
+      .spot-frame img,
+      .spot-frame svg.thumb-art {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .spot-info {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+        color: #f0fdff;
+      }
+      .spot-ch {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        letter-spacing: 0.12em;
+        color: var(--phosphor);
+      }
+      .spot-title {
+        margin: 0;
+        font-size: 24px;
+        font-weight: 700;
+        line-height: 1.25;
+        color: #fff;
+      }
+      .spot-sub {
+        margin: 0;
+        font-size: 13.5px;
+        line-height: 1.7;
+        color: rgba(214, 244, 250, 0.86);
+      }
+      .spot-actions {
+        margin-top: 4px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+
+      /* Classic Frutiger Aero glossy gel button */
+      .gel-cta {
+        position: relative;
+        overflow: hidden;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 11px 22px;
+        border-radius: 999px;
+        font-size: 14px;
+        font-weight: 700;
+        text-decoration: none;
+        color: #fff;
+        background: linear-gradient(180deg, #6be6aa 0%, #39c68d 50%, #209e72 100%);
+        border: 1px solid rgba(255, 255, 255, 0.65);
+        box-shadow:
+          0 10px 22px rgba(10, 96, 76, 0.45),
+          inset 0 1px 0 rgba(255, 255, 255, 0.92),
+          inset 0 -8px 14px rgba(12, 102, 74, 0.38);
+        text-shadow: 0 1px 2px rgba(8, 72, 52, 0.4);
+        transition: transform 0.15s ease, filter 0.15s ease;
+      }
+      .gel-cta::before {
+        content: "";
+        position: absolute;
+        left: 8%;
+        right: 8%;
+        top: 2px;
+        height: 46%;
+        border-radius: 999px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), transparent);
+        pointer-events: none;
+      }
+      .gel-cta:hover {
+        transform: translateY(-1.5px);
+        filter: brightness(1.05) saturate(1.08);
+      }
+
+      .ghost-back {
+        appearance: none;
+        border: 1px solid rgba(196, 244, 252, 0.35);
+        background: rgba(255, 255, 255, 0.1);
+        color: rgba(232, 252, 255, 0.9);
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 600;
+        padding: 10px 16px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: background 0.15s ease;
+      }
+      .ghost-back:hover {
+        background: rgba(255, 255, 255, 0.18);
+      }
+
+      /* ---------- Physical TV Bottom Chin: Logo, Speaker Vents & Tactile Controls ---------- */
+      .tv-chin {
+        margin-top: 15px;
+        padding: 0 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .chin-brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      /* Recessed stereo speaker micro-perforations */
+      .speaker-grille {
+        display: grid;
+        grid-template-columns: repeat(6, 4px);
+        gap: 4px;
+        padding: 4px 2px;
+        opacity: 0.72;
+      }
+      .speaker-grille span {
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: #5b93a8;
+        box-shadow: inset 0 1px 1px rgba(10, 46, 62, 0.55), 0 1px 0 rgba(255, 255, 255, 0.85);
+      }
+
+      .brand-plate {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 12px 5px;
+        border-radius: 999px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(206, 238, 248, 0.65));
+        border: 1px solid rgba(255, 255, 255, 0.9);
+        box-shadow: inset 0 1px 2px rgba(42, 128, 158, 0.14), 0 2px 6px rgba(24, 108, 138, 0.1);
+      }
+
+      .brand-word {
+        font-family: var(--font-display);
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        background: linear-gradient(180deg, #1aaec4 0%, #157fa8 54%, #269868 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+
+      .brand-model {
+        font-family: var(--font-mono);
+        font-size: 9.5px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        color: #4b8ba0;
+      }
+
+      /* Glowing Emerald Power LED Jewel */
+      .power-led {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 32%, #e6fff5 0%, #44eb9d 45%, #16a868 100%);
+        box-shadow: 0 0 10px rgba(56, 235, 152, 0.85), inset 0 1px 1px #fff;
+        transition: background 0.25s ease, box-shadow 0.25s ease;
+      }
+      .tv-unit.is-off .power-led {
+        background: radial-gradient(circle at 35% 32%, #ffe7c2 0%, #f09a3e 55%, #b55a16 100%);
+        box-shadow: 0 0 8px rgba(240, 154, 62, 0.72);
+      }
+
+      /* Tactile Glossy Aqua Hardware Buttons */
+      .chin-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .hw-btn {
+        position: relative;
+        overflow: hidden;
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        height: 32px;
+        padding: 0 13px;
+        border-radius: 999px;
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 700;
+        color: #165d74;
+        background: linear-gradient(180deg, #ffffff 0%, #e1f5fb 52%, #bfe6f3 100%);
+        border: 1px solid rgba(255, 255, 255, 0.94);
+        box-shadow:
+          0 3px 8px rgba(22, 102, 130, 0.18),
+          inset 0 1px 0 #ffffff,
+          inset 0 -3px 6px rgba(96, 178, 206, 0.34);
+        cursor: pointer;
+        transition: transform 0.12s ease, box-shadow 0.14s ease, color 0.14s ease, background 0.14s ease;
+      }
+      .hw-btn.is-icon {
+        width: 34px;
+        padding: 0;
+        font-size: 12px;
+      }
+      .hw-btn:hover {
+        transform: translateY(-1px);
+        color: #0b495e;
+        box-shadow:
+          0 5px 12px rgba(22, 102, 130, 0.24),
+          inset 0 1px 0 #ffffff,
+          inset 0 -3px 6px rgba(84, 184, 214, 0.42);
+      }
+      .hw-btn:active {
+        transform: translateY(1px);
+        box-shadow: inset 0 2px 5px rgba(24, 96, 122, 0.28);
+      }
+      .hw-btn.is-active {
+        color: #ffffff;
+        background: linear-gradient(180deg, #5ce0a8 0%, #32be8a 52%, #1d9a72 100%);
+        border-color: rgba(255, 255, 255, 0.72);
+        box-shadow:
+          0 4px 12px rgba(26, 152, 106, 0.34),
+          inset 0 1px 0 rgba(255, 255, 255, 0.85);
+        text-shadow: 0 1px 2px rgba(10, 74, 52, 0.35);
+      }
+      .hw-btn.is-power {
+        color: #1c6b78;
+      }
+      .tv-unit.is-off .hw-btn.is-power {
+        color: #b25614;
+      }
+
+      /* Sculpted Translucent TV Stand / Pedestal + Glossy Reflection */
+      .tv-stand {
+        width: 220px;
+        height: 16px;
+        margin-top: -2px;
+        border-radius: 0 0 20px 20px;
+        background: linear-gradient(180deg, rgba(164, 224, 242, 0.88), rgba(222, 248, 255, 0.74));
+        border: 1px solid rgba(255, 255, 255, 0.8);
+        border-top: none;
+        box-shadow:
+          0 12px 24px rgba(18, 96, 126, 0.22),
+          inset 0 -4px 8px rgba(90, 184, 214, 0.35);
+      }
+
+      .tv-shadow {
+        width: min(720px, 84%);
+        height: 22px;
+        margin-top: 4px;
+        border-radius: 50%;
+        background: radial-gradient(ellipse at center, rgba(14, 90, 118, 0.28) 0%, rgba(14, 90, 118, 0.08) 54%, transparent 76%);
+        filter: blur(4px);
+      }
+
+      /* Quiet Footer */
       footer {
-        position: fixed; bottom: 14px; left: 0; right: 0; z-index: 5;
-        text-align: center; font-size: 12px; color: #2a7a92;
+        margin-top: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        font-size: 12px;
+        color: rgba(16, 86, 108, 0.84);
       }
-      footer a { color: #166a86; text-decoration: none; font-weight: 600; }
-      footer a:hover { text-decoration: underline; }
+      footer a {
+        color: #0e6580;
+        text-decoration: none;
+        font-weight: 600;
+        transition: opacity 0.15s ease;
+      }
+      footer a:hover {
+        text-decoration: underline;
+      }
+      .foot-sep {
+        opacity: 0.45;
+      }
 
-      @media (max-width: 560px) {
-        .apple { width: 84px; right: 4vw; bottom: 4vh; }
-        .fish { width: 110px; }
-        .card { padding: 38px 26px 34px; }
+      /* ---------- Responsive Mobile Adaptation ---------- */
+      @media (max-width: 720px) {
+        .stage { padding: 18px 12px 20px; }
+        .tv-shell { padding: 8px; border-radius: 30px; }
+        .tv-body { padding: 14px 14px 14px; border-radius: 23px; }
+        .crt-recess { padding: 8px; border-radius: 20px; }
+        .crt-screen { border-radius: 15px; min-height: 380px; }
+        .crt-content { padding: 14px 14px 16px; }
+        .osd-title { font-size: 13.5px; }
+        .osd-right { font-size: 10.5px; gap: 8px; }
+        .showcase-grid { grid-template-columns: 1fr; gap: 12px; }
+        .spotlight-view.is-active { grid-template-columns: 1fr; gap: 14px; }
+        .spot-title { font-size: 20px; }
+        .tv-chin { margin-top: 12px; padding: 0 4px; justify-content: center; gap: 10px; }
+        .speaker-grille { display: none; }
+        .tv-stand { width: 156px; height: 12px; }
+        .tv-dew { right: 22px; width: 18px; height: 22px; }
+        .tv-antenna { width: 96px; height: 30px; margin-bottom: -5px; }
+        .showcase-grid[data-count="4"] { grid-template-columns: 1fr; }
       }
+
       @media (prefers-reduced-motion: reduce) {
-        .bubble, .fish, .fish .tail, .fish .body-bob, .apple { animation: none; }
+        .bubble, .fish, .fish .tail, .fish .body-bob, .osd-dot { animation: none; }
         .fish { display: none; }
+        .channel-card, .crt-content { transition: none; }
       }
     </style>
   </head>
   <body>
-    <!-- bubbles -->
-    <div class="bubbles">
-      <span class="bubble" style="left:6%;  width:18px; height:18px; animation-duration:16s; animation-delay:0s"></span>
-      <span class="bubble" style="left:14%; width:34px; height:34px; animation-duration:22s; animation-delay:3s"></span>
-      <span class="bubble" style="left:22%; width:10px; height:10px; animation-duration:13s; animation-delay:6s"></span>
-      <span class="bubble" style="left:33%; width:48px; height:48px; animation-duration:26s; animation-delay:1s"></span>
-      <span class="bubble" style="left:45%; width:14px; height:14px; animation-duration:15s; animation-delay:8s"></span>
-      <span class="bubble" style="left:54%; width:26px; height:26px; animation-duration:20s; animation-delay:4s"></span>
-      <span class="bubble" style="left:63%; width:12px; height:12px; animation-duration:14s; animation-delay:2s"></span>
-      <span class="bubble" style="left:72%; width:40px; height:40px; animation-duration:24s; animation-delay:7s"></span>
-      <span class="bubble" style="left:81%; width:20px; height:20px; animation-duration:18s; animation-delay:5s"></span>
-      <span class="bubble" style="left:90%; width:30px; height:30px; animation-duration:21s; animation-delay:9s"></span>
-      <span class="bubble" style="left:40%; width:8px;  height:8px;  animation-duration:12s; animation-delay:11s"></span>
-      <span class="bubble" style="left:68%; width:9px;  height:9px;  animation-duration:13s; animation-delay:10s"></span>
+    <!-- Frutiger Aero Atmospheric Layer -->
+    <div class="aero-bg" aria-hidden="true">
+      <div class="bokeh b1"></div>
+      <div class="bokeh b2"></div>
+      <div class="bokeh b3"></div>
+      <div class="aero-horizon"></div>
     </div>
 
-    <!-- goldfish -->
-    <div class="fish-lane l1">
-      <svg class="fish" viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <div class="bubbles" aria-hidden="true">
+      <span class="bubble" style="left:7%;  width:18px; height:18px; animation-duration:18s; animation-delay:0s"></span>
+      <span class="bubble" style="left:16%; width:32px; height:32px; animation-duration:24s; animation-delay:3s"></span>
+      <span class="bubble" style="left:28%; width:12px; height:12px; animation-duration:15s; animation-delay:6s"></span>
+      <span class="bubble" style="left:42%; width:24px; height:24px; animation-duration:21s; animation-delay:1s"></span>
+      <span class="bubble" style="left:58%; width:14px; height:14px; animation-duration:16s; animation-delay:8s"></span>
+      <span class="bubble" style="left:74%; width:36px; height:36px; animation-duration:26s; animation-delay:4s"></span>
+      <span class="bubble" style="left:86%; width:20px; height:20px; animation-duration:19s; animation-delay:2s"></span>
+      <span class="bubble" style="left:92%; width:11px; height:11px; animation-duration:14s; animation-delay:9s"></span>
+    </div>
+
+    <!-- Subtle background goldfish silhouettes -->
+    <div class="fish-lane l1" aria-hidden="true">
+      <svg class="fish" viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <radialGradient id="gf-body" cx="38%" cy="34%" r="75%">
-            <stop offset="0%" stop-color="#ffd58a"/>
-            <stop offset="42%" stop-color="#ff9e3d"/>
-            <stop offset="100%" stop-color="#f2671e"/>
+            <stop offset="0%" stop-color="#ffe1a3"/>
+            <stop offset="46%" stop-color="#ffaa52"/>
+            <stop offset="100%" stop-color="#f27329"/>
           </radialGradient>
           <linearGradient id="gf-fin" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#ffb463" stop-opacity=".95"/>
-            <stop offset="100%" stop-color="#ff7a2e" stop-opacity=".6"/>
+            <stop offset="0%" stop-color="#ffc37a" stop-opacity=".9"/>
+            <stop offset="100%" stop-color="#ff853d" stop-opacity=".5"/>
           </linearGradient>
         </defs>
         <g class="body-bob">
@@ -225,86 +1003,361 @@
           <path d="M70 22 C84 8 96 10 96 24 C90 30 80 32 72 34 Z" fill="url(#gf-fin)"/>
           <path d="M64 64 C74 80 88 80 90 68 C84 64 74 62 70 58 Z" fill="url(#gf-fin)"/>
           <ellipse cx="58" cy="45" rx="50" ry="32" fill="url(#gf-body)"/>
-          <ellipse cx="40" cy="34" rx="22" ry="12" fill="#fff" opacity=".35"/>
-          <circle cx="26" cy="42" r="7.5" fill="#fff"/>
-          <circle cx="24" cy="43" r="4" fill="#16323b"/>
-          <circle cx="22.5" cy="41.5" r="1.4" fill="#fff"/>
-          <path d="M70 40 q14 5 0 10" fill="none" stroke="#e85d18" stroke-width="2.5" stroke-linecap="round" opacity=".5"/>
+          <ellipse cx="40" cy="34" rx="22" ry="12" fill="#fff" opacity=".36"/>
+          <circle cx="26" cy="42" r="7" fill="#fff"/>
+          <circle cx="24" cy="43" r="3.6" fill="#16323b"/>
         </g>
       </svg>
     </div>
-    <div class="fish-lane l2">
-      <svg class="fish small" viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="animation-duration:34s; animation-delay:-12s">
+    <div class="fish-lane l2" aria-hidden="true">
+      <svg class="fish small" viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
         <g class="body-bob">
           <g class="tail">
             <path d="M104 45 C132 18 150 14 156 22 C146 34 150 40 156 45 C150 50 146 56 156 68 C150 76 132 72 104 45 Z" fill="url(#gf-fin)"/>
           </g>
           <path d="M70 22 C84 8 96 10 96 24 C90 30 80 32 72 34 Z" fill="url(#gf-fin)"/>
           <ellipse cx="58" cy="45" rx="50" ry="32" fill="url(#gf-body)"/>
-          <ellipse cx="40" cy="34" rx="22" ry="12" fill="#fff" opacity=".35"/>
-          <circle cx="26" cy="42" r="7.5" fill="#fff"/>
-          <circle cx="24" cy="43" r="4" fill="#16323b"/>
-        </g>
-      </svg>
-    </div>
-    <div class="fish-lane l1">
-      <svg class="fish" viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="animation-duration:26s; animation-delay:-6s; top:140px">
-        <g class="body-bob">
-          <g class="tail">
-            <path d="M104 45 C132 18 150 14 156 22 C146 34 150 40 156 45 C150 50 146 56 156 68 C150 76 132 72 104 45 Z" fill="url(#gf-fin)"/>
-          </g>
-          <path d="M70 22 C84 8 96 10 96 24 C90 30 80 32 72 34 Z" fill="url(#gf-fin)"/>
-          <path d="M64 64 C74 80 88 80 90 68 C84 64 74 62 70 58 Z" fill="url(#gf-fin)"/>
-          <ellipse cx="58" cy="45" rx="50" ry="32" fill="url(#gf-body)"/>
-          <ellipse cx="40" cy="34" rx="22" ry="12" fill="#fff" opacity=".35"/>
-          <circle cx="26" cy="42" r="7.5" fill="#fff"/>
-          <circle cx="24" cy="43" r="4" fill="#16323b"/>
-          <circle cx="22.5" cy="41.5" r="1.4" fill="#fff"/>
+          <ellipse cx="40" cy="34" rx="22" ry="12" fill="#fff" opacity=".34"/>
+          <circle cx="26" cy="42" r="7" fill="#fff"/>
+          <circle cx="24" cy="43" r="3.6" fill="#16323b"/>
         </g>
       </svg>
     </div>
 
-    <!-- glossy green apple -->
-    <svg class="apple" viewBox="0 0 120 130" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <radialGradient id="ap-body" cx="36%" cy="32%" r="72%">
-          <stop offset="0%" stop-color="#d6ff8e"/>
-          <stop offset="45%" stop-color="#8ddb4f"/>
-          <stop offset="100%" stop-color="#3f9e2f"/>
-        </radialGradient>
-        <linearGradient id="ap-leaf" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#a6e86a"/>
-          <stop offset="100%" stop-color="#3f9e3f"/>
-        </linearGradient>
-      </defs>
-      <path d="M60 30 C70 18 86 16 92 24" fill="none" stroke="#7a4a22" stroke-width="6" stroke-linecap="round"/>
-      <path d="M62 30 C76 12 104 14 104 36 C92 50 70 46 62 30 Z" fill="url(#ap-leaf)"/>
-      <path d="M66 32 C82 26 96 30 102 36" fill="none" stroke="#2f7d2f" stroke-width="2" opacity=".5" stroke-linecap="round"/>
-      <path d="M60 36
-               C40 30 16 40 16 70
-               C16 100 38 122 60 116
-               C82 122 104 100 104 70
-               C104 40 80 30 60 36 Z" fill="url(#ap-body)"/>
-      <ellipse cx="42" cy="58" rx="16" ry="22" fill="#fff" opacity=".4"/>
-      <circle cx="48" cy="48" r="5" fill="#fff" opacity=".8"/>
-      <!-- water droplet on the apple -->
-      <path d="M74 76 c0 -7 8 -11 8 -19 c0 8 8 12 8 19 a8 8 0 0 1 -16 0 Z" fill="rgba(220,245,255,.85)" stroke="rgba(255,255,255,.8)" stroke-width="1"/>
-      <circle cx="80" cy="77" r="2.4" fill="#fff"/>
-    </svg>
-
-    <main>
-      <section class="card">
-        <span class="dew"></span>
-        <h1>jellifox</h1>
-        <p class="lead">个人项目入口。下面是基于《5E不全书》实时数据的 DND 5R 自动车卡工具。</p>
-        <div class="links">
-          <a class="btn" href="./dnd/"><span class="icon">🎲</span> DND 5R 自动车卡</a>
+    <main class="stage">
+      <section class="tv-unit" id="tv-unit" aria-label="jellifox 复古电视项目橱窗">
+        <!-- Sleek Y2K chrome rabbit-ear antennae with aqua crystal beads -->
+        <div class="tv-antenna" aria-hidden="true">
+          <svg viewBox="0 0 140 46" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="ant-rod" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="55%" stop-color="#b9dfec"/>
+                <stop offset="100%" stop-color="#5d9cb0"/>
+              </linearGradient>
+              <radialGradient id="ant-orb" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="48%" stop-color="#9cf2eb"/>
+                <stop offset="100%" stop-color="#36b5c4"/>
+              </radialGradient>
+            </defs>
+            <line x1="60" y1="40" x2="22" y2="8" stroke="url(#ant-rod)" stroke-width="3" stroke-linecap="round"/>
+            <line x1="80" y1="40" x2="118" y2="8" stroke="url(#ant-rod)" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="22" cy="8" r="5.5" fill="url(#ant-orb)" stroke="rgba(255,255,255,0.9)" stroke-width="1.2"/>
+            <circle cx="118" cy="8" r="5.5" fill="url(#ant-orb)" stroke="rgba(255,255,255,0.9)" stroke-width="1.2"/>
+            <path d="M44 44 C46 31 94 31 96 44 Z" fill="url(#ant-rod)" stroke="rgba(255,255,255,0.9)" stroke-width="1.2"/>
+          </svg>
         </div>
+
+        <div class="tv-shell">
+          <span class="tv-dew" aria-hidden="true"></span>
+          <div class="tv-body">
+            <div class="crt-recess">
+              <div class="crt-screen" id="crt-screen">
+                <div class="crt-glass-fx" aria-hidden="true"></div>
+                <div class="crt-static" aria-hidden="true"></div>
+
+                <!-- Standby screen when TV is switched off -->
+                <div class="crt-standby" id="crt-standby">
+                  <span class="standby-pill">STANDBY · NO SIGNAL</span>
+                  <button type="button" class="standby-wake" id="btn-wake">开机唤醒</button>
+                </div>
+
+                <!-- Live CRT Content -->
+                <div class="crt-content">
+                  <header class="crt-osd">
+                    <div class="osd-left">
+                      <span class="osd-badge" id="osd-mode">
+                        <span class="osd-dot" aria-hidden="true"></span>
+                        <span id="osd-mode-label">CH GUIDE</span>
+                      </span>
+                      <span class="osd-title">jellifox · 项目橱窗</span>
+                    </div>
+                    <div class="osd-right">
+                      <span id="osd-count">02 CH</span>
+                      <span id="osd-clock">--:--</span>
+                    </div>
+                  </header>
+
+                  <!-- Extensible Multi-Channel Grid (populated from PROJECTS array) -->
+                  <div class="showcase-grid" id="showcase-grid" role="list"></div>
+
+                  <!-- Single-Channel Tuned Spotlight Mode -->
+                  <div class="spotlight-view" id="spotlight-view" aria-live="polite">
+                    <div class="spot-frame" id="spot-frame"></div>
+                    <div class="spot-info">
+                      <span class="spot-ch" id="spot-ch">CH 01</span>
+                      <h2 class="spot-title" id="spot-title"></h2>
+                      <p class="spot-sub" id="spot-sub"></p>
+                      <div class="spot-actions">
+                        <a class="gel-cta" id="spot-link" href="#">进入项目 →</a>
+                        <button type="button" class="ghost-back" id="btn-back-grid">返回全部橱窗</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Physical TV Chin: Speaker Grille, Hardware Nameplate & Tactile Controls -->
+            <div class="tv-chin">
+              <div class="chin-brand">
+                <div class="speaker-grille" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span><span></span><span></span>
+                  <span></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
+                <div class="brand-plate">
+                  <span class="power-led" aria-hidden="true"></span>
+                  <span class="brand-word">jellifox</span>
+                  <span class="brand-model">AERO-CRT</span>
+                </div>
+              </div>
+
+              <div class="chin-controls" role="toolbar" aria-label="电视机频道控制">
+                <button type="button" class="hw-btn is-active" id="btn-grid" aria-pressed="true">橱窗</button>
+                <button type="button" class="hw-btn is-icon" id="btn-prev" title="上一个频道 (←)" aria-label="上一个频道">◀</button>
+                <button type="button" class="hw-btn is-icon" id="btn-next" title="下一个频道 (→)" aria-label="下一个频道">▶</button>
+                <button type="button" class="hw-btn is-icon is-power" id="btn-power" title="电源开关" aria-label="电源开关">⏻</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tv-stand" aria-hidden="true"></div>
+        <div class="tv-shadow" aria-hidden="true"></div>
       </section>
+
+      <footer>
+        <a href="https://github.com/jellifox" target="_blank" rel="noopener">github.com/jellifox</a>
+        <span class="foot-sep">·</span>
+        <span>可用 ◀ / ▶ 换台预览</span>
+      </footer>
     </main>
 
-    <footer>
-      <a href="https://github.com/jellifox" target="_blank" rel="noopener">github.com/jellifox</a>
-    </footer>
+    <script>
+      // ---------------------------------------------------------------------
+      // Extensible Project Showcase List
+      // 日后新增项目只需在此数组末尾追加一项，电视橱窗与换台器会自动扩展。
+      // ---------------------------------------------------------------------
+      const PROJECTS = [
+        {
+          id: 'dnd5r',
+          title: 'DND 5R 自动车卡',
+          kind: '角色构建',
+          href: './dnd/',
+          summary: '基于《5E不全书》实时数据的 DND 5R 自动车卡与面团角色卡交接工具。',
+          thumbHtml: `
+            <svg class="thumb-art" viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DND 5R 自动车卡预览">
+              <defs>
+                <linearGradient id="dnd-bg" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#135d6e"/>
+                  <stop offset="52%" stop-color="#1d8a8e"/>
+                  <stop offset="100%" stop-color="#48c49e"/>
+                </linearGradient>
+                <radialGradient id="dnd-glow" cx="52%" cy="46%" r="54%">
+                  <stop offset="0%" stop-color="#c9fff0" stop-opacity="0.72"/>
+                  <stop offset="55%" stop-color="#58e0c2" stop-opacity="0.16"/>
+                  <stop offset="100%" stop-color="#0d4456" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="d20-top" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#e8fffb"/>
+                  <stop offset="48%" stop-color="#7beed6"/>
+                  <stop offset="100%" stop-color="#28a997"/>
+                </linearGradient>
+                <linearGradient id="d20-side" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#3bc0a8"/>
+                  <stop offset="100%" stop-color="#11676d"/>
+                </linearGradient>
+                <linearGradient id="sheet-card" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+                  <stop offset="100%" stop-color="#d8f7f2" stop-opacity="0.72"/>
+                </linearGradient>
+              </defs>
+              <rect width="800" height="500" fill="url(#dnd-bg)"/>
+              <rect width="800" height="500" fill="url(#dnd-glow)"/>
+              <!-- Soft Aero rings -->
+              <circle cx="400" cy="252" r="196" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+              <circle cx="400" cy="252" r="146" fill="none" stroke="rgba(220,255,248,0.3)" stroke-width="1.2" stroke-dasharray="6 8"/>
+              <!-- Floating frosted character sheet cards -->
+              <g transform="translate(116 128) rotate(-7)">
+                <rect width="210" height="252" rx="18" fill="url(#sheet-card)" stroke="rgba(255,255,255,0.85)" stroke-width="2"/>
+                <rect x="22" y="26" width="94" height="14" rx="7" fill="#1e8e8a" opacity="0.72"/>
+                <rect x="22" y="54" width="166" height="8" rx="4" fill="#3da7a3" opacity="0.4"/>
+                <rect x="22" y="84" width="46" height="46" rx="11" fill="#63d9b8" opacity="0.42"/>
+                <rect x="82" y="84" width="46" height="46" rx="11" fill="#63d9b8" opacity="0.42"/>
+                <rect x="142" y="84" width="46" height="46" rx="11" fill="#63d9b8" opacity="0.42"/>
+                <rect x="22" y="152" width="166" height="9" rx="4.5" fill="#1d8585" opacity="0.34"/>
+                <rect x="22" y="174" width="136" height="9" rx="4.5" fill="#1d8585" opacity="0.28"/>
+                <rect x="22" y="196" width="150" height="9" rx="4.5" fill="#1d8585" opacity="0.22"/>
+              </g>
+              <g transform="translate(476 142) rotate(8)">
+                <rect width="204" height="232" rx="18" fill="url(#sheet-card)" stroke="rgba(255,255,255,0.8)" stroke-width="2"/>
+                <circle cx="52" cy="52" r="24" fill="#32b59c" opacity="0.35"/>
+                <rect x="90" y="38" width="90" height="12" rx="6" fill="#1c7e82" opacity="0.58"/>
+                <rect x="90" y="60" width="66" height="8" rx="4" fill="#2c9a98" opacity="0.36"/>
+                <rect x="26" y="102" width="152" height="44" rx="12" fill="#46c9aa" opacity="0.28"/>
+                <rect x="26" y="162" width="152" height="44" rx="12" fill="#46c9aa" opacity="0.2"/>
+              </g>
+              <!-- Center glossy crystal D20 -->
+              <g transform="translate(400 250)">
+                <polygon points="0,-134 116,-67 116,67 0,134 -116,67 -116,-67" fill="url(#d20-side)" stroke="#e9fffb" stroke-width="2.6"/>
+                <polygon points="0,-134 74,-22 -74,-22" fill="url(#d20-top)" stroke="rgba(255,255,255,0.85)" stroke-width="1.8"/>
+                <polygon points="-74,-22 74,-22 0,94" fill="rgba(224,255,248,0.34)" stroke="rgba(255,255,255,0.78)" stroke-width="1.8"/>
+                <line x1="-116" y1="-67" x2="-74" y2="-22" stroke="rgba(255,255,255,0.72)" stroke-width="1.8"/>
+                <line x1="116" y1="-67" x2="74" y2="-22" stroke="rgba(255,255,255,0.72)" stroke-width="1.8"/>
+                <line x1="-116" y1="67" x2="-74" y2="-22" stroke="rgba(255,255,255,0.58)" stroke-width="1.6"/>
+                <line x1="116" y1="67" x2="74" y2="-22" stroke="rgba(255,255,255,0.58)" stroke-width="1.6"/>
+                <line x1="-116" y1="67" x2="0" y2="94" stroke="rgba(255,255,255,0.55)" stroke-width="1.6"/>
+                <line x1="116" y1="67" x2="0" y2="94" stroke="rgba(255,255,255,0.55)" stroke-width="1.6"/>
+                <line x1="0" y1="94" x2="0" y2="134" stroke="rgba(255,255,255,0.65)" stroke-width="1.8"/>
+                <text x="0" y="34" text-anchor="middle" fill="#ffffff" font-family="Plus Jakarta Sans, sans-serif" font-size="44" font-weight="800" opacity="0.96">20</text>
+              </g>
+              <!-- Specular glossy glass orbs -->
+              <circle cx="196" cy="96" r="18" fill="rgba(255,255,255,0.28)" stroke="rgba(255,255,255,0.7)" stroke-width="1.4"/>
+              <circle cx="628" cy="108" r="12" fill="rgba(255,255,255,0.34)" stroke="rgba(255,255,255,0.75)" stroke-width="1.2"/>
+              <circle cx="612" cy="402" r="22" fill="rgba(255,255,255,0.2)" stroke="rgba(255,255,255,0.55)" stroke-width="1.4"/>
+            </svg>
+          `,
+        },
+        {
+          id: 'strixhaven',
+          title: '斯翠海文 · 3D 校园',
+          kind: '3D 漫游',
+          href: './strixhaven/',
+          summary: '斯翠海文魔法大学六大校区立体可交互漫游地图，含晨曦、暮金与星夜光影。',
+          thumbHtml: `<img src="./strixhaven/assets/preview.jpg" alt="斯翠海文 3D 魔法校园预览" loading="eager" />`,
+        },
+      ];
+
+      const tvUnit = document.getElementById('tv-unit');
+      const crtScreen = document.getElementById('crt-screen');
+      const osdModeLabel = document.getElementById('osd-mode-label');
+      const osdCount = document.getElementById('osd-count');
+      const osdClock = document.getElementById('osd-clock');
+      const showcaseGrid = document.getElementById('showcase-grid');
+      const spotlightView = document.getElementById('spotlight-view');
+      const spotFrame = document.getElementById('spot-frame');
+      const spotCh = document.getElementById('spot-ch');
+      const spotTitle = document.getElementById('spot-title');
+      const spotSub = document.getElementById('spot-sub');
+      const spotLink = document.getElementById('spot-link');
+      const btnGrid = document.getElementById('btn-grid');
+      const btnPrev = document.getElementById('btn-prev');
+      const btnNext = document.getElementById('btn-next');
+      const btnPower = document.getElementById('btn-power');
+      const btnWake = document.getElementById('btn-wake');
+      const btnBackGrid = document.getElementById('btn-back-grid');
+
+      const pad2 = (n) => String(n).padStart(2, '0');
+      let mode = 'grid'; // 'grid' | 'channel'
+      let activeIndex = 0;
+      let tuneTimer = null;
+
+      function updateClock() {
+        const now = new Date();
+        osdClock.textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+      }
+      updateClock();
+      setInterval(updateClock, 15000);
+
+      function scopeSvgIds(html, prefix) {
+        return html
+          .replaceAll('id="', `id="${prefix}-`)
+          .replaceAll('url(#', `url(#${prefix}-`);
+      }
+
+      function renderGrid() {
+        osdCount.textContent = `${pad2(PROJECTS.length)} CH`;
+        showcaseGrid.dataset.count = String(PROJECTS.length);
+        showcaseGrid.innerHTML = PROJECTS.map((p, idx) => {
+          const chNum = `CH ${pad2(idx + 1)}`;
+          return `
+            <a class="channel-card" role="listitem" href="${p.href}">
+              <div class="channel-thumb">
+                <span class="ch-tag">${chNum}</span>
+                <span class="ch-kind">${p.kind}</span>
+                ${scopeSvgIds(p.thumbHtml, `grid-${idx}`)}
+              </div>
+              <div class="channel-meta">
+                <div class="channel-name-row">
+                  <h2 class="channel-name">${p.title}</h2>
+                  <span class="channel-enter">进入 →</span>
+                </div>
+                <p class="channel-sub">${p.summary}</p>
+              </div>
+            </a>
+          `;
+        }).join('');
+      }
+
+      function flashTune() {
+        crtScreen.classList.add('is-tuning');
+        clearTimeout(tuneTimer);
+        tuneTimer = setTimeout(() => crtScreen.classList.remove('is-tuning'), 150);
+      }
+
+      function setGridMode(withFlash = true) {
+        if (tvUnit.classList.contains('is-off')) tvUnit.classList.remove('is-off');
+        mode = 'grid';
+        if (withFlash) flashTune();
+        showcaseGrid.classList.remove('is-hidden');
+        spotlightView.classList.remove('is-active');
+        osdModeLabel.textContent = 'CH GUIDE';
+        btnGrid.classList.add('is-active');
+        btnGrid.setAttribute('aria-pressed', 'true');
+      }
+
+      function tuneChannel(index) {
+        if (tvUnit.classList.contains('is-off')) tvUnit.classList.remove('is-off');
+        activeIndex = (index + PROJECTS.length) % PROJECTS.length;
+        const p = PROJECTS[activeIndex];
+        const chNum = `CH ${pad2(activeIndex + 1)}`;
+        mode = 'channel';
+        flashTune();
+        showcaseGrid.classList.add('is-hidden');
+        spotlightView.classList.add('is-active');
+        osdModeLabel.textContent = `${chNum} · LIVE`;
+        spotCh.textContent = `${chNum} / ${p.kind}`;
+        spotTitle.textContent = p.title;
+        spotSub.textContent = p.summary;
+        spotLink.href = p.href;
+        spotFrame.innerHTML = `<span class="ch-tag">${chNum}</span>${scopeSvgIds(p.thumbHtml, `spot-${activeIndex}`)}`;
+        btnGrid.classList.remove('is-active');
+        btnGrid.setAttribute('aria-pressed', 'false');
+      }
+
+      function togglePower() {
+        const turningOff = !tvUnit.classList.contains('is-off');
+        tvUnit.classList.toggle('is-off', turningOff);
+        if (!turningOff) flashTune();
+      }
+
+      btnGrid.addEventListener('click', () => setGridMode(true));
+      btnBackGrid.addEventListener('click', () => setGridMode(true));
+      btnPrev.addEventListener('click', () => {
+        if (mode === 'grid') tuneChannel(PROJECTS.length - 1);
+        else tuneChannel(activeIndex - 1);
+      });
+      btnNext.addEventListener('click', () => {
+        if (mode === 'grid') tuneChannel(0);
+        else tuneChannel(activeIndex + 1);
+      });
+      btnPower.addEventListener('click', togglePower);
+      btnWake.addEventListener('click', togglePower);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') {
+          if (mode === 'grid') tuneChannel(0);
+          else tuneChannel(activeIndex + 1);
+        } else if (e.key === 'ArrowLeft') {
+          if (mode === 'grid') tuneChannel(PROJECTS.length - 1);
+          else tuneChannel(activeIndex - 1);
+        } else if (e.key === 'Escape' || e.key === 'g' || e.key === 'G') {
+          if (mode !== 'grid') setGridMode(true);
+        }
+      });
+
+      renderGrid();
+    </script>
   </body>
 </html>
